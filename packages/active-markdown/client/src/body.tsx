@@ -2365,9 +2365,15 @@ export function Body({
       if (document.querySelector('.am-component-overlay, .am-drawer-scrim') !== null) return false
       if (find.ownsTarget(target)) return true
       if (target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"]') !== null) return false
-      if (target instanceof Node && container.current?.contains(target) === true) return true
       const root = container.current
-      return document.activeElement === document.body && root !== null && root.getBoundingClientRect().width > 0
+      if (root === null || root.getClientRects().length === 0) return false
+      if (target instanceof Node && root.contains(target)) return true
+      // The pane that hosts this body takes the focus when the reader clicks the
+      // text, and a hidden tab has no rects, so an ancestor holding focus is still
+      // this preview.
+      const active = document.activeElement
+      if (active instanceof Node && (active.contains(root) || root.contains(active))) return true
+      return active === document.body || active === null
     }
     const onKeyDown = (event: KeyboardEvent): void => {
       const mod = event.metaKey || event.ctrlKey
@@ -2426,6 +2432,9 @@ export function Body({
       )}
       {state.status === 'ready' && (
         <>
+          {/* Before the toolbar: a sticky box whose natural top is the scrollport
+              top sticks at the same offset it shows at rest, so no jump on scroll. */}
+          {!editPhase ? <FindBar controller={find} labels={findLabels} /> : null}
           <div className="am-toolbar" ref={toolbar}>
             {editPhase ? (
               <EditToolbar
@@ -2599,7 +2608,6 @@ export function Body({
               </>
             )}
           </div>
-          {state.status === 'ready' && !editPhase ? <FindBar controller={find} labels={findLabels} /> : null}
           {!editPhase && tocOpen && tocPlacement !== null && toc.length > 0 ? (
             <div
               ref={tocPanel}

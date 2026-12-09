@@ -84,7 +84,7 @@ export function MarkdownView({ blocks, labels, actions, components, diff }: Mark
   const doc = useRef<HTMLElement | null>(null)
   return (
     <article ref={doc} className="am-doc" data-active-markdown-doc>
-      {blocks.map((block, index) => renderBlock(block, `b${index}`, labels, actions, components, diff?.statuses[index]))}
+      {blocks.map((block, index) => renderBlock(block, `b${index}`, labels, actions, components, true, diff?.statuses[index]))}
     </article>
   )
 }
@@ -103,6 +103,7 @@ export function MarkdownView({ blocks, labels, actions, components, diff }: Mark
  * @param labels - localized copy.
  * @param actions - link and image behaviour.
  * @param components - annotation and component hooks.
+ * @param numbered - whether this block sits in a numbered reading level.
  * @param status - the block's change mark, when it changed.
  * @returns the row, or the component slot.
  */
@@ -112,13 +113,28 @@ function renderBlock(
   labels: RenderLabels,
   actions: RenderActions,
   components: ComponentContext,
+  numbered: boolean,
   status?: DiffStatus,
 ): ReactNode {
+  const inner = renderBlockInner(block, key, labels, actions, components, numbered, status)
   if (COMPONENT_BLOCKS.has(block.type)) {
-    return renderBlockInner(block, key, labels, actions, components, status)
+    return inner === null || !numbered ? inner : componentRow(block, key, inner)
   }
   // The row is the list item; the block keeps its key for inline ids and marks.
-  return <div key={key} className="am-prose-row">{renderBlockInner(block, key, labels, actions, components, status)}</div>
+  return <div key={key} className="am-prose-row">{inner}</div>
+}
+
+function componentRow(block: Block, key: string, inner: ReactNode): ReactNode {
+  return (
+    <div key={key} className="am-component-row">
+      <span className="am-line-no" aria-hidden="true">{block.sourceStartLine}</span>
+      {inner}
+    </div>
+  )
+}
+
+function lineAttrs(line: number, blockId: string): { 'data-line': number, 'data-block-id': string } {
+  return { 'data-line': line, 'data-block-id': blockId }
 }
 
 function renderBlockInner(
@@ -127,19 +143,41 @@ function renderBlockInner(
   labels: RenderLabels,
   actions: RenderActions,
   components: ComponentContext,
+  numbered: boolean,
   status?: DiffStatus,
 ): ReactNode {
   switch (block.type) {
     case 'heading': {
-      const Tag = `h${Math.min(Math.max(block.level, 1), 6)}` as 'h1'
+      const level = Math.min(Math.max(block.level, 1), 6)
+      const Tag = `h${level}` as 'h1'
       return (
-        <Tag key={key} className="am-heading" data-block-id={block.id} data-block-type="heading" data-source-line={block.sourceStartLine} data-line={block.sourceStartLine} data-anchor={block.anchor} data-diff={status}>
-          {renderInline(block.inline, key, labels, actions)}
+        <Tag key={key} className="am-heading" data-block-id={block.id} data-block-type="heading" data-source-line={block.sourceStartLine} data-anchor={block.anchor} data-diff={status}>
+          {numbered ? <span className="am-line-no" aria-hidden="true">{block.sourceStartLine}</span> : null}
+          <span className="am-h-badge" aria-hidden="true">H{level}</span>
+          <span className="am-heading-text" {...lineAttrs(block.sourceStartLine, block.id)}>
+            {renderInline(block.inline, key, labels, actions)}
+          </span>
         </Tag>
       )
     }
     case 'paragraph': {
       const lines = splitSourceLines(block.inline, block.sourceStartLine)
+      if (numbered) {
+        const rows = renderLineRows(lines, key, labels, actions, block.id)
+        if (block.tight) return <React.Fragment key={key}>{rows}</React.Fragment>
+        return (
+          <p
+            key={key}
+            className="am-paragraph"
+            data-block-id={block.id}
+            data-block-type="paragraph"
+            data-source-line={block.sourceStartLine}
+            data-diff={status}
+          >
+            {rows}
+          </p>
+        )
+      }
       if (block.tight) return <React.Fragment key={key}>{renderLineSpans(lines, key, labels, actions, block.id)}</React.Fragment>
       const single = lines.length === 1
       return (
@@ -186,19 +224,19 @@ function renderBlockInner(
         </ComponentFrame>
       )
     }
-    case 'callout': return renderCallout(block, key, labels, actions, components, status)
+    case 'callout': return renderCallout(block, key, labels, actions, components, numbered, status)
     case 'list': {
-      const items = block.items.map((item, index) => renderItem(item, `${key}-i${index}`, labels, actions, components))
+      const items = block.items.map((item, index) => renderItem(item, `${key}-i${index}`, labels, actions, components, numbered))
       return block.ordered
         ? <ol key={key} className="am-list" start={block.start} data-block-id={block.id} data-block-type="list" data-source-line={block.sourceStartLine} data-diff={status}>{items}</ol>
         : <ul key={key} className="am-list" data-block-id={block.id} data-block-type="list" data-source-line={block.sourceStartLine} data-diff={status}>{items}</ul>
     }
     case 'quote': return (
       <blockquote key={key} className="am-quote" data-block-id={block.id} data-block-type="quote" data-source-line={block.sourceStartLine} data-diff={status}>
-        {block.blocks.map((child, index) => renderBlock(child, `${key}-q${index}`, labels, actions, components))}
+        {block.blocks.map((child, index) => renderBlock(child, `${key}-q${index}`, labels, actions, components, numbered))}
       </blockquote>
     )
-    case 'divider': return <hr key={key} className="am-divider" data-block-id={block.id} data-block-type="divider" data-source-line={block.sourceStartLine} data-line={block.sourceStartLine} data-diff={status} />
+    case 'divider': return <hr key={key} className="am-divider" data-block-type="divider" data-source-line={block.sourceStartLine} {...lineAttrs(block.sourceStartLine, block.id)} data-diff={status} />
   }
 }
 
@@ -208,11 +246,17 @@ function renderItem(
   labels: RenderLabels,
   actions: RenderActions,
   components: ComponentContext,
+  numbered: boolean,
 ): ReactNode {
+  const blocks = item.blocks.map((block, index) => renderBlock(block, `${key}-${index}`, labels, actions, components, numbered))
   return (
-    <li key={key} className={item.task === undefined ? 'am-item' : 'am-item am-item-task'} data-block-id={item.id} data-block-type="list-item" data-source-line={item.sourceStartLine} data-line={item.sourceStartLine}>
-      {item.task === undefined ? null : <input className="am-checkbox" type="checkbox" checked={item.task === 'done'} readOnly tabIndex={-1} aria-hidden="true" />}
-      {item.blocks.map((block, index) => renderBlock(block, `${key}-${index}`, labels, actions, components))}
+    <li key={key} className={item.task === undefined ? 'am-item' : 'am-item am-item-task'} data-block-id={item.id} data-block-type="list-item" data-source-line={item.sourceStartLine}>
+      {item.task === undefined ? blocks : (
+        <React.Fragment>
+          <input className="am-checkbox" type="checkbox" checked={item.task === 'done'} readOnly tabIndex={-1} aria-hidden="true" />
+          <div className="am-item-body">{blocks}</div>
+        </React.Fragment>
+      )}
     </li>
   )
 }
@@ -224,13 +268,14 @@ function renderCallout(
   labels: RenderLabels,
   actions: RenderActions,
   components: ComponentContext,
+  numbered: boolean,
   status?: DiffStatus,
 ): ReactNode {
   const component = componentOf(block)
   const type = resolveCallout(block.kind)
   if (component === null || type === undefined) return null
   const typeLabel = labels.calloutType(block.kind)
-  return (
+  const frame = (
     <ComponentFrame
       key={key}
       block={block}
@@ -249,11 +294,12 @@ function renderCallout(
         ? null
         : (
           <div className="am-callout-body">
-            {block.blocks.map((child, index) => renderBlock(child, `${key}-c${index}`, labels, actions, components))}
+            {block.blocks.map((child, index) => renderBlock(child, `${key}-c${index}`, labels, actions, components, false))}
           </div>
         )}
     </ComponentFrame>
   )
+  return numbered ? componentRow(block, key, frame) : frame
 }
 
 function renderTable(
@@ -296,6 +342,24 @@ function renderCode(block: Extract<Block, { type: 'code' }>, wrap: boolean, labe
   )
 }
 
+/** One numbered row per rendered source line. */
+function renderLineRows(
+  lines: readonly SourceLine[],
+  key: string,
+  labels: RenderLabels,
+  actions: RenderActions,
+  blockId: string,
+): ReactNode[] {
+  return lines.map((line, index) => (
+    <span key={`${key}-l${index}`} className="am-line-row">
+      <span className="am-line-no" aria-hidden="true">{line.line}</span>
+      <span className="am-line-body" {...lineAttrs(line.line, blockId)}>
+        {renderInline(line.inline, `${key}-l${index}`, labels, actions)}
+      </span>
+    </span>
+  ))
+}
+
 /** One element per rendered source line. */
 function renderLineSpans(
   lines: readonly SourceLine[],
@@ -305,7 +369,7 @@ function renderLineSpans(
   blockId: string,
 ): ReactNode[] {
   return lines.map((line, index) => (
-    <span key={`${key}-l${index}`} data-line={line.line} data-block-id={blockId}>
+    <span key={`${key}-l${index}`} {...lineAttrs(line.line, blockId)}>
       {renderInline(line.inline, `${key}-l${index}`, labels, actions)}
       {line.break === undefined ? null : line.break === 'hard' ? <br /> : ' '}
     </span>

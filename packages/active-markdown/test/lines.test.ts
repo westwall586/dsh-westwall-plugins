@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import { parseDocument } from '../client/src/markdown/blocks.ts'
-import { splitSourceLines } from '../client/src/markdown/lines.ts'
+import { maxSourceLine, splitSourceLines } from '../client/src/markdown/lines.ts'
 import { inlineText, type ParagraphBlock } from '../client/src/markdown/model.ts'
 
 function paragraphOf(text: string): ParagraphBlock {
@@ -46,4 +46,10 @@ test('围栏代码的正文从围栏下一行开始，缩进代码从块首行�
   assert.ok(indented !== undefined && indented.type === 'code')
   assert.equal(indented.fence, false)
   assert.equal(indented.sourceStartLine, 1)
+})
+
+test('最大源行号走遍嵌套列表、引用与 callout', () => {
+  const parsed = parseDocument('- 一\n  - 二\n  > 引用\n\n> [!note] 标题\n> 正文\n')
+  assert.equal(maxSourceLine(parsed.blocks), 6)
+  assert.equal(maxSourceLine([]), 0)
 })

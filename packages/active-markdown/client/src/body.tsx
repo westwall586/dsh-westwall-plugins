@@ -74,6 +74,7 @@ import { classifyLink } from './links.ts'
 import { parseDocument, type ParsedDocument } from './markdown/blocks.ts'
 import { calloutLabel, resolveCallout } from './markdown/callout.ts'
 import { diffBlocks, tocEntries, updatedSections, type DocumentDiff } from './markdown/diff.ts'
+import { maxSourceLine } from './markdown/lines.ts'
 import { componentLabel, componentOf, type Block } from './markdown/model.ts'
 import { frontmatterEntries } from './markdown/parse.ts'
 import { MarkdownView, type ComponentContext, type RenderLabels } from './markdown/render.tsx'
@@ -2865,13 +2866,14 @@ interface DocumentViewProps {
 
 /** Parse once in the body so annotations and the rendered tree share one block model. */
 function DocumentView({ parsed, labels, actions, components, t, diff }: DocumentViewProps): ReactNode {
+  const digits = Math.max(2, String(maxSourceLine(parsed.blocks)).length)
   return (
-    <>
+    <div className="am-body" style={{ '--am-ln-digits': digits } as React.CSSProperties}>
       {parsed.frontmatter === undefined
         ? null
         : <FrontmatterCard source={parsed.frontmatter.source} labels={{ title: t('frontmatter'), copy: labels.copy, copied: labels.copied }} />}
       <MarkdownView blocks={parsed.blocks} labels={labels} actions={actions} components={components} diff={diff} />
-    </>
+    </div>
   )
 }
 

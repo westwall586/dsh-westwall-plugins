@@ -4,7 +4,7 @@ import { pointAt, type FindBlock, type FindMatch, type TextRun } from './model.t
 const HIGHLIGHT = 'am-find'
 const CURRENT_HIGHLIGHT = 'am-find-current'
 
-const SKIP = 'svg, .katex, .am-math-inline, .am-math-block, .am-component-head, .am-frontmatter-head, button, script, style'
+const SKIP = 'svg, .katex, .am-math-inline, .am-math-block, .am-component-head, .am-frontmatter-head, .am-line-no, .am-h-badge, button, script, style'
 const BLOCK_BOUNDARY = '[data-block-type], td, th, dt, dd'
 
 /** The front matter card and the article; never the toolbar, pins, or the bar itself. */

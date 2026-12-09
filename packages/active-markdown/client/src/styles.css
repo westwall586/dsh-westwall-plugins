@@ -5,6 +5,7 @@
    against the pane. `flex` would not: a block in a block parent ignores it. */
 [data-active-markdown] {
   --am-pad-x: clamp(16px, 4%, 56px);
+  --am-pad-left: clamp(12px, 2.5%, 36px);
   --am-diff-tick-inset: -5px;
   position: relative;
   container-type: inline-size;
@@ -19,7 +20,7 @@
      the very top, so a gap here would sit above the sticky bar on the first
      screen and again on every scrolled one. The toolbar carries the space below
      itself through its own bottom margin. */
-  padding: 0 var(--am-pad-x) 72px;
+  padding: 0 var(--am-pad-x) 72px var(--am-pad-left);
   color: var(--dsw-alias-label-primary);
   /* The theme's markdown scale is the single source for size, leading, and family. */
   font: var(--dsw-font-markdown-base);
@@ -117,7 +118,7 @@
   left: calc(-1 * var(--am-ln-w));
   top: auto;
   width: var(--am-ln-w);
-  padding-inline-end: 0.7em;
+  padding-inline-end: 1em;
   text-align: end;
   font-weight: 400;
   font-size: 10px;
@@ -1131,7 +1132,7 @@ svg.am-markmap-canvas .markmap-foreign > div {
   height: 44px;
   /* Full-bleed horizontally to read as chrome; the bottom margin is the gap the
      first block gets, now that the pane itself has no top padding. */
-  margin: 0 calc(-1 * var(--am-pad-x)) 20px;
+  margin: 0 calc(-1 * var(--am-pad-x)) 20px calc(-1 * var(--am-pad-left));
   padding: 0 12px;
   background: var(--dsw-alias-bg-layer-1);
   border-bottom: 0.5px solid var(--dsw-alias-border-l1);
@@ -1217,7 +1218,7 @@ svg.am-markmap-canvas .markmap-foreign > div {
   display: flex;
   justify-content: flex-end;
   height: 0;
-  margin: 0 calc(-1 * var(--am-pad-x));
+  margin: 0 calc(-1 * var(--am-pad-x)) 0 calc(-1 * var(--am-pad-left));
   padding: 0 12px;
   box-sizing: border-box;
   pointer-events: none;

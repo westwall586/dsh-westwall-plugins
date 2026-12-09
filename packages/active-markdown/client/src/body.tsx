@@ -64,6 +64,8 @@ import {
   type WriteTextResult,
 } from './edit/model.ts'
 import { ConflictPanel, EditBanner, EditToolbar, useEditCommand } from './edit/panel.tsx'
+import { FindBar } from './find/bar.tsx'
+import { createFindController, type FindController } from './find/controller.ts'
 import { scrollportOf } from './scroll.ts'
 import { dirty as draftDirty, sessionOf, type EditEvent } from './edit/state.ts'
 import { decideLoad, type LoadDecision, type PreviousLoad } from './document-load.ts'
@@ -574,6 +576,18 @@ export function Body({
   const currentTextRef = useRef('')
   if (state.status === 'ready') currentTextRef.current = state.text
 
+  // Find keeps its own store outside React state: typing in the bar must not
+  // re-render the article. The closures read the refs at call time.
+  const findRef = useRef<FindController | null>(null)
+  const find = findRef.current ?? (findRef.current = createFindController({
+    root: () => container.current,
+    scrollport: () => scrollportOf(container.current),
+    topInset: 96,
+  }))
+  useEffect(() => () => {
+    findRef.current?.close()
+  }, [])
+
   const renderer = content.kind === 'renderer' ? content : undefined
   const rendererRef = useRef(renderer)
   rendererRef.current = renderer
@@ -961,6 +975,17 @@ export function Body({
       const type = resolveCallout(id)
       return type === undefined ? id : calloutLabel(type, t)
     },
+  }), [t])
+
+  const findLabels = useMemo(() => ({
+    placeholder: t('find.placeholder'),
+    caseSensitive: t('find.case'),
+    previous: t('find.previous'),
+    next: t('find.next'),
+    close: t('find.close'),
+    position: (current: number, total: number): string => (total === 0
+      ? t('find.noMatches')
+      : t('find.position', { current: current + 1, total })),
   }), [t])
 
   const reload = useCallback(() => { rendererRef.current?.reload() }, [])
@@ -1957,6 +1982,8 @@ export function Body({
   }, [translation, run, absolutePath, instruction])
 
   const chooseView = useCallback((next: View) => {
+    // The search index belongs to the text on screen, so a view switch ends the session.
+    find.close()
     // The crate keeps the view across body unmounts; the local state only drives
     // this render tree. Writing here, and not in an effect on `view`, keeps the
     // mount-time initial value from overwriting the remembered one.
@@ -2115,6 +2142,8 @@ export function Body({
     setAsk(null)
     setErrorOpen(false)
     setNotice(null)
+    // The bar is not rendered while editing, so its store must not stay open.
+    find.close()
     setEditError(null)
     setExitConfirm(false)
     setAdopt({ text: ready.text, token: 0 })
@@ -2327,6 +2356,52 @@ export function Body({
     ? (state.absolutePath.replace(/\\/g, '/').split('/').pop() ?? '')
     : (path ?? '')
 
+  // Find intercepts the browser's own find only while the preview is the reading
+  // surface: a modal owns the screen, another editable control owns the keys, and
+  // the editor is never searched.
+  useEffect(() => {
+    if (state.status !== 'ready' || editPhase) return
+    const intercepts = (target: EventTarget | null): boolean => {
+      if (document.querySelector('.am-component-overlay, .am-drawer-scrim') !== null) return false
+      if (find.ownsTarget(target)) return true
+      if (target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"]') !== null) return false
+      if (target instanceof Node && container.current?.contains(target) === true) return true
+      const root = container.current
+      return document.activeElement === document.body && root !== null && root.getBoundingClientRect().width > 0
+    }
+    const onKeyDown = (event: KeyboardEvent): void => {
+      const mod = event.metaKey || event.ctrlKey
+      const key = event.key.toLowerCase()
+      if (mod && key === 'f') {
+        if (!intercepts(event.target)) return
+        event.preventDefault()
+        // Both surfaces want the top-right corner; find wins because it was just asked for.
+        setTocOpen(false)
+        find.open()
+        return
+      }
+      if (mod && key === 'g' && find.getSnapshot().open) {
+        event.preventDefault()
+        find.step(event.shiftKey ? -1 : 1)
+        return
+      }
+      if (event.key === 'Escape' && find.getSnapshot().open) {
+        const target = event.target
+        const inside = target instanceof Node
+          && (find.ownsTarget(target) || container.current?.contains(target) === true)
+        if (!inside) return
+        event.preventDefault()
+        find.close()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [state.status, editPhase, find])
+
+  useEffect(() => {
+    find.rescan()
+  }, [displayed, state.status, view, find])
+
   return (
     <div className="am-root" ref={scrolling} data-active-markdown data-editing={editPhase ? 'true' : undefined}>
       {state.status === 'loading' && <div className="am-status" role="status"><span className="am-spinner" aria-hidden="true" />{t('loading')}</div>}
@@ -2521,6 +2596,7 @@ export function Body({
               </>
             )}
           </div>
+          {state.status === 'ready' && !editPhase ? <FindBar controller={find} labels={findLabels} /> : null}
           {!editPhase && tocOpen && tocPlacement !== null && toc.length > 0 ? (
             <div
               ref={tocPanel}

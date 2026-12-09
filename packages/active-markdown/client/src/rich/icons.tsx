@@ -32,6 +32,26 @@ function IconShell({ size = 14, children }: IconShellProps): ReactElement {
   )
 }
 
+/** Lead the find bar: a magnifier. */
+export function SearchIcon({ size }: IconProps = {}): ReactElement {
+  return (
+    <IconShell size={size}>
+      <circle cx="7" cy="7" r="4.2" />
+      <path d="m10.4 10.4 3 3" />
+    </IconShell>
+  )
+}
+
+/** Step to the previous find match. */
+export function ChevronUpIcon({ size }: IconProps = {}): ReactElement {
+  return <IconShell size={size}><path d="M4 10.5 8 6l4 4.5" /></IconShell>
+}
+
+/** Step to the next find match. */
+export function ChevronDownIcon({ size }: IconProps = {}): ReactElement {
+  return <IconShell size={size}><path d="M4 6.5 8 11l4-4.5" /></IconShell>
+}
+
 /** Leave the current view for the one it came from: the toolbar's leading button. */
 export function BackIcon({ size }: IconProps = {}): ReactElement {
   return <IconShell size={size}><path d="M9.5 3.5 5 8l4.5 4.5" /></IconShell>

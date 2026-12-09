@@ -2372,7 +2372,7 @@ export function Body({
     const onKeyDown = (event: KeyboardEvent): void => {
       const mod = event.metaKey || event.ctrlKey
       const key = event.key.toLowerCase()
-      if (mod && key === 'f') {
+      if (mod && key === 'f' && !event.shiftKey) {
         if (!intercepts(event.target)) return
         event.preventDefault()
         // Both surfaces want the top-right corner; find wins because it was just asked for.
@@ -2381,6 +2381,9 @@ export function Body({
         return
       }
       if (mod && key === 'g' && find.getSnapshot().open) {
+        // The step keys belong to the preview, not to a composer the reader
+        // wandered into while the bar stayed open.
+        if (!intercepts(event.target)) return
         event.preventDefault()
         find.step(event.shiftKey ? -1 : 1)
         return

@@ -33,12 +33,6 @@ export interface FindMatch {
   end: number
 }
 
-export interface FindIndex<H> {
-  blocks: readonly FindBlock<H>[]
-  /** Recomputed by search, never stored on the index. */
-  matches: readonly FindMatch[]
-}
-
 interface DraftBlock<H> {
   key: string
   text: string

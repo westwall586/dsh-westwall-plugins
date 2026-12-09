@@ -34,7 +34,7 @@ export function FindBar({ controller, labels }: FindBarProps): ReactNode {
     if (node === null) return
     node.focus()
     node.select()
-  }, [snapshot.open])
+  }, [snapshot.focusSeq, snapshot.open])
 
   if (!snapshot.open) return null
 

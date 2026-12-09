@@ -21,6 +21,8 @@ export interface FindSnapshot {
   /** 0-based, -1 when empty. */
   current: number
   total: number
+  /** Bumped by every open, so Cmd/Ctrl+F refocuses the input while it is already open. */
+  focusSeq: number
 }
 
 export interface FindController {
@@ -57,6 +59,7 @@ function sameSnapshot(a: FindSnapshot, b: FindSnapshot): boolean {
     && a.empty === b.empty
     && a.current === b.current
     && a.total === b.total
+    && a.focusSeq === b.focusSeq
 }
 
 function sameMatch(a: FindMatch | null, b: FindMatch | null): boolean {
@@ -72,6 +75,7 @@ export function createFindController(options: FindOptions): FindController {
   let blocks: readonly FindBlock<Text>[] = []
   let matches: readonly FindMatch[] = []
   let current = -1
+  let focusSeq = 0
   let snapshot: FindSnapshot = {
     open: false,
     query: '',
@@ -80,6 +84,7 @@ export function createFindController(options: FindOptions): FindController {
     empty: true,
     current: -1,
     total: 0,
+    focusSeq: 0,
   }
   let queryTimer: ReturnType<typeof setTimeout> | undefined
   let rescanTimer: ReturnType<typeof setTimeout> | undefined
@@ -96,6 +101,7 @@ export function createFindController(options: FindOptions): FindController {
       empty: matches.length === 0,
       current,
       total: matches.length,
+      focusSeq,
     }
     if (sameSnapshot(next, snapshot)) return
     snapshot = next
@@ -177,7 +183,12 @@ export function createFindController(options: FindOptions): FindController {
   }
 
   function openFind(): void {
-    if (open) return
+    // A repeated Cmd/Ctrl+F refocuses the input instead of doing nothing.
+    focusSeq += 1
+    if (open) {
+      publish()
+      return
+    }
     open = true
     publish()
     scan('open')

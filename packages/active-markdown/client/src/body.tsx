@@ -2356,21 +2356,17 @@ export function Body({
     ? (state.absolutePath.replace(/\\/g, '/').split('/').pop() ?? '')
     : (path ?? '')
 
-  // Find intercepts the browser's own find only while the preview is the reading
-  // surface: a modal owns the screen, another editable control owns the keys, and
-  // the editor is never searched.
+  // Claim Cmd/Ctrl+F only while the preview owns the keyboard.
   useEffect(() => {
     if (state.status !== 'ready' || editPhase) return
     const intercepts = (target: EventTarget | null): boolean => {
       if (document.querySelector('.am-component-overlay, .am-drawer-scrim') !== null) return false
-      if (find.ownsTarget(target)) return true
+      if (find.targetInBar(target)) return true
       if (target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"]') !== null) return false
       const root = container.current
       if (root === null || root.getClientRects().length === 0) return false
       if (target instanceof Node && root.contains(target)) return true
-      // The pane that hosts this body takes the focus when the reader clicks the
-      // text, and a hidden tab has no rects, so an ancestor holding focus is still
-      // this preview.
+      // Clicking the text puts focus on the hosting pane, not inside the root.
       const active = document.activeElement
       if (active instanceof Node && (active.contains(root) || root.contains(active))) return true
       return active === document.body || active === null
@@ -2387,8 +2383,7 @@ export function Body({
         return
       }
       if (mod && key === 'g' && find.getSnapshot().open) {
-        // The step keys belong to the preview, not to a composer the reader
-        // wandered into while the bar stayed open.
+        // The step keys belong to the preview, not to a composer elsewhere.
         if (!intercepts(event.target)) return
         event.preventDefault()
         find.step(event.shiftKey ? -1 : 1)
@@ -2397,7 +2392,7 @@ export function Body({
       if (event.key === 'Escape' && find.getSnapshot().open) {
         const target = event.target
         const inside = target instanceof Node
-          && (find.ownsTarget(target) || container.current?.contains(target) === true)
+          && (find.targetInBar(target) || container.current?.contains(target) === true)
         if (!inside) return
         event.preventDefault()
         find.close()
@@ -2432,8 +2427,7 @@ export function Body({
       )}
       {state.status === 'ready' && (
         <>
-          {/* Before the toolbar: a sticky box whose natural top is the scrollport
-              top sticks at the same offset it shows at rest, so no jump on scroll. */}
+          {/* Before the toolbar so the sticky box rests at the offset it sticks at. */}
           {!editPhase ? <FindBar controller={find} labels={findLabels} /> : null}
           <div className="am-toolbar" ref={toolbar}>
             {editPhase ? (

@@ -4,10 +4,6 @@ import { pointAt, type FindBlock, type FindMatch, type TextRun } from './model.t
 const HIGHLIGHT = 'am-find'
 const CURRENT_HIGHLIGHT = 'am-find-current'
 
-/**
- * Component chrome and non-text renderings are not document prose. The callout
- * title is checked before this list because it sits inside `.am-component-head`.
- */
 const SKIP = 'svg, .katex, .am-math-inline, .am-math-block, .am-component-head, .am-frontmatter-head, button, script, style'
 const BLOCK_BOUNDARY = '[data-block-type], td, th, dt, dd'
 
@@ -30,11 +26,7 @@ function blockOf(element: HTMLElement, scope: HTMLElement): HTMLElement {
   return element.closest<HTMLElement>(BLOCK_BOUNDARY) ?? scope
 }
 
-/**
- * A block's stable name. The nearest `data-block-id` alone would merge every
- * cell of a table into one block, so a structural path from that host down to
- * the boundary separates cells while surviving text changes.
- */
+/** Table cells share their table's block id, so the structural path separates them. */
 export function blockKeyOf(element: HTMLElement, scope: HTMLElement): string {
   const host = element.closest<HTMLElement>('[data-block-id]')
   const anchor = host ?? scope

@@ -10,7 +10,6 @@ export interface FindBarLabels {
   previous: string
   next: string
   close: string
-  /** The live-region sentence: a position, or the no-match notice. */
   position(current: number, total: number): string
 }
 
@@ -19,7 +18,6 @@ export interface FindBarProps {
   labels: FindBarLabels
 }
 
-/** Keep focus in the input while a button is pressed. */
 function keepFocus(event: React.MouseEvent): void {
   event.preventDefault()
 }

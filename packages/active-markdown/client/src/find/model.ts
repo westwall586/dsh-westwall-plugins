@@ -1,8 +1,4 @@
-/**
- * In-document find, pure half. Offsets live in one block's joined text, never in
- * the document, so a match cannot cross a block and no separator exists between
- * coordinates. The DOM adapter supplies nodes; tests pass strings as handles.
- */
+/** The pure half of find: offsets live in one block's text, so a match never crosses one. */
 
 export interface TextRun<H> {
   /** Stable identity of the block this text belongs to. */
@@ -39,10 +35,7 @@ interface DraftBlock<H> {
   segments: RunSegment<H>[]
 }
 
-/**
- * Group consecutive runs into blocks. Splitting at a key change keeps the block
- * order equal to the DOM order, which is what the match index points into.
- */
+/** Group consecutive runs by key, in DOM order. */
 export function buildBlocks<H>(runs: readonly TextRun<H>[]): FindBlock<H>[] {
   const blocks: DraftBlock<H>[] = []
   let current: DraftBlock<H> | null = null
@@ -102,10 +95,7 @@ export function stepMatch(current: number, total: number, delta: 1 | -1): number
   return (current + delta + total) % total
 }
 
-/**
- * Keep the reader near the match they had. The block key survives a re-render,
- * and its offsets survive edits elsewhere in the same text.
- */
+/** Re-anchor after a rescan: same block and offset first, then the block, then the first match. */
 export function reanchorMatch(previous: FindMatch | null, matches: readonly FindMatch[]): number {
   if (matches.length === 0) return -1
   if (previous === null) return 0
@@ -116,11 +106,7 @@ export function reanchorMatch(previous: FindMatch | null, matches: readonly Find
   return first === -1 ? 0 : first
 }
 
-/**
- * Map a block offset to a node offset. `end` looks at the character before the
- * offset, so an end sitting on a segment boundary stays in the previous node
- * instead of collapsing onto the start of the next one.
- */
+/** `end` reads the character before the offset, so a segment boundary stays in the previous node. */
 export function pointAt<H>(
   block: FindBlock<H>,
   offset: number,

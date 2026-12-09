@@ -16,12 +16,10 @@ export interface FindSnapshot {
   caseSensitive: boolean
   /** '3/17', or '0/0' when nothing matches. */
   count: string
-  /** No matches for the current query. */
   empty: boolean
   /** 0-based, -1 when empty. */
   current: number
   total: number
-  /** Bumped by every open, so Cmd/Ctrl+F refocuses the input while it is already open. */
   focusSeq: number
 }
 
@@ -35,14 +33,13 @@ export interface FindController {
   step(delta: 1 | -1): void
   /** Rebuild the index from the current DOM, keep the query, reanchor the current match. */
   rescan(): void
-  /** True when the bar owns the keyboard focus. */
-  ownsTarget(target: EventTarget | null): boolean
+  /** True when the event target is inside the bar. */
+  targetInBar(target: EventTarget | null): boolean
 }
 
 export interface FindOptions {
   root(): HTMLElement | null
   scrollport(): HTMLElement | null
-  /** The sticky chrome the match must clear when scrolled into view. */
   topInset: number
 }
 
@@ -148,9 +145,6 @@ export function createFindController(options: FindOptions): FindController {
     observers = []
     observed = next
     for (const scope of next) {
-      // No revision-keyed block memo: a memo would still need this walk to see
-      // DOM-level changes (KaTeX swap, image load, streaming), and the debounce
-      // is what coalesces them.
       const observer = new MutationObserver(() => scheduleRescan())
       observer.observe(scope, { subtree: true, characterData: true, childList: true })
       observers.push(observer)
@@ -240,7 +234,7 @@ export function createFindController(options: FindOptions): FindController {
     scan('rescan')
   }
 
-  function ownsTarget(target: EventTarget | null): boolean {
+  function targetInBar(target: EventTarget | null): boolean {
     if (!(target instanceof Node)) return false
     const element = target instanceof Element ? target : target.parentElement
     return element !== null && element.closest('.am-find-bar') !== null
@@ -257,5 +251,5 @@ export function createFindController(options: FindOptions): FindController {
     return snapshot
   }
 
-  return { subscribe, getSnapshot, open: openFind, close, setQuery, toggleCase, step, rescan, ownsTarget }
+  return { subscribe, getSnapshot, open: openFind, close, setQuery, toggleCase, step, rescan, targetInBar }
 }

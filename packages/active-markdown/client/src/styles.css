@@ -1121,9 +1121,8 @@ svg.am-markmap-canvas .markmap-foreign > div {
   background: var(--dsw-alias-border-l2);
 }
 
-/* Find floats under the sticky toolbar. The layer is zero-height so the reading
-   column keeps its place; only the bar takes the pointer. It sits above the
-   toolbar and the TOC popover, and below every modal surface. */
+/* Zero-height sticky layer: only the bar takes the pointer, and the reading
+   column keeps its place. Above the toolbar, below every modal surface. */
 .am-find-layer {
   position: sticky;
   top: 52px;
@@ -1190,7 +1189,7 @@ svg.am-markmap-canvas .markmap-foreign > div {
   white-space: nowrap;
 }
 
-/* The count is sighted-only; the live region carries the same state to AT. */
+/* Sighted count is aria-hidden; the live region carries the same state to AT. */
 .am-find-status {
   position: absolute;
   width: 1px;

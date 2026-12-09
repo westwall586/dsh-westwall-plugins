@@ -13,7 +13,6 @@ import {
   type TextRun,
 } from '../client/src/find/model.ts'
 
-/** A run whose node handle is just a name, since the model never touches a DOM. */
 function run(blockKey: string, node: string, text: string): TextRun<string> {
   return { blockKey, node, text }
 }

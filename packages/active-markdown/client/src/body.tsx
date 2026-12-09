@@ -1674,7 +1674,8 @@ export function Body({
     setAttachBusy(false)
     if (result.status === 'attached') {
       hub.set({ key: bound.ref, pending: result.pending })
-      setNotice({ text: result.snapshotSaved ? t('annotate.attachHint') : t('annotate.snapshotMissing'), undo: false })
+      // 成功加入本身已经是可见的：按钮变成「已在对话」。只有快照缺失需要提醒。
+      if (!result.snapshotSaved) setNotice({ text: t('annotate.snapshotMissing'), undo: false })
       return
     }
     setAttachError(result.status === 'failed'
@@ -1700,7 +1701,6 @@ export function Body({
     if (result.status === 'detached') {
       hub.remove(bound.ref, current.roundId)
       bound.attachment.forget(current.roundId)
-      setNotice({ text: t('annotate.detached'), undo: false })
       return
     }
     if (result.status === 'failed') setAttachError(t('annotate.attachFailed', { message: result.message }))

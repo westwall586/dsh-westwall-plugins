@@ -93,54 +93,47 @@ export const EXTENSIONS: readonly Extension[]
 - 新增校验引擎要同时改：`validate` 与 `engines` 的联合类型、`Engines` 注入接口、`versions.json` 的引擎段、打包脚本。
 - 数组顺序即索引输出顺序：callout、mermaid、markmap、math。
 
-## 4. 契约 B：组件渲染定义
+## 4. 契约 B：组件定义
 
 唯一事实来源：`client/src/components/registry.ts`。
 
 ```ts
-export interface ComponentRender {
+export interface ComponentDefinition {
   kind: ComponentKind
   /** 外壳能力位，逐项显式声明，没有默认值。 */
   capabilities: ComponentCapabilities
   /** 占用宽度：prose | wide | graphic。 */
   measure: ComponentMeasure
-  /** 表头一行摘要需要的标签。 */
-  label(block: Block): ComponentLabel | null
-  /** 标注还原用的内容指纹；同内容同签名。 */
-  signature(block: Block): string
-  /** 可复制文本；不提供就没有复制能力。 */
-  copyText?(block: Block): string | undefined
-  /** 同步内联视图。 */
-  body(props: BodyProps): ReactNode
   /** 需要重库或交互时声明懒加载 chunk 的种类；元数据见 chunks.ts。 */
   chunk?: ChunkKind
   /** 无法渲染时的降级形态。 */
-  degraded: 'source-with-error' | 'plain' | 'hidden'
+  degraded: 'source-with-error' | 'plain'
 }
+
+export const COMPONENT_REGISTRY: Record<ComponentKind, ComponentDefinition>
 ```
 
 约束：
 
-- 键必须覆盖 `ComponentKind` 全部 6 种：`Record<ComponentKind, ComponentRender>` 由类型强制。
-- `body` 恒为同步视图。需要 chunk 的组件在 `body` 里用 `loadChunk(file)` 触发加载，加载期间渲染降级占位；
-  chunk 元数据（文件名、`globalName`、entryPoint）集中在 `client/src/components/chunks.ts` 的
-  `Record<ChunkKind, { file, globalName, entryPoint }>`：纯数据、不 import React，构建脚本与组件表引用同一份。
-- `BodyProps` 与组件表同文件定义：块本身、本地化文案、展开状态、主题变量、标注动作；视图只接这些，不自己读全局状态。
-- 能力位与 `measure` 必须显式写全，不做默认值合并——新增组件时“忘了声明能力”应当是类型错误，而不是静默少一个按钮。
-- `signature` 的格式是块内容指纹（类型 + 语言/类型名 + 文本哈希 + 长度），改格式必须同时给标注迁移脚本，否则旧标注对不上。
-- `label` 返回 `null` 表示该块不该出现在组件外壳里（当前只有 callout 的未知类型）。
-- `degraded` 为 `source-with-error` 的组件必须能拿到原始源码（mermaid、markmap 的 `content`）；`plain` 表示只显示文本。
-- 视图里不得再判断“我是什么类型”——类型判断留在组件表里，视图只接 `body` 需要的 props。
+- 键必须覆盖 `ComponentKind` 全部 6 种：类型强制。
+- 能力位、`measure`、`degraded` 必须显式写全，不做默认值合并。“忘了声明能力”应当是类型错误，而不是静默少一个按钮。
+- 组件表只回答“这个组件是什么”：能力位、宽度、懒加载种类、降级形态。它不持有视图函数。
+- **视图分派留在 `render.tsx`**：视图需要渲染器的 inline/块回调，把视图放进表会把注册表变成回调集线器。
+  守卫 10 保证每个 `ComponentKind` 都有分派分支。
+- `componentOf(block)` 把块投影成 `ComponentView`，负责 label、签名与可复制文本；`label` 为 `null` 表示该块不进外壳
+  （当前只有 callout 的未知类型）。
+- `degraded` 为 `source-with-error` 的组件必须能拿到原始源码（mermaid、markmap、math 的源码字段）；`plain` 表示只显示文本。
+- 文档注释写在表的条目上，视图里不再判断“我是什么类型”。
 
 ## 5. 两张表怎么对齐
 
 | 关系 | 保证方式 |
 |---|---|
 | 每个扩展有对应组件 | `EXTENSIONS[].renderer` 的集合 = 扩展型组件的集合（测试） |
-| 每个组件都有定义 | `Record<ComponentKind, ComponentRender>`（类型） |
-| 每个 chunk 都有归属 | `COMPONENTS[].chunk` ↔ `chunks.ts` 的键双向一致（测试）；构建脚本从 `chunks.ts` 取入口 |
+| 每个组件都有定义 | `Record<ComponentKind, ComponentDefinition>`（类型） |
+| 每个 chunk 都有归属 | `COMPONENT_REGISTRY[].chunk` ↔ `chunks.ts` 的键双向一致（测试）；构建脚本从 `chunks.ts` 取入口 |
 | table、code 不是扩展 | 测试断言 `EXTENSIONS` 的 `renderer` 不含 `table`、`code` |
-| 新组件漏写扩展 | 测试断言 `COMPONENTS` 的每个非标准键都被某个 `EXTENSIONS[].renderer` 引用 |
+| 新组件漏写扩展 | 测试断言 `COMPONENT_REGISTRY` 的每个非标准键都被某个 `EXTENSIONS[].renderer` 引用 |
 
 ## 6. 组件的面
 
@@ -154,11 +147,11 @@ export interface ComponentRender {
 | 4 | 定位 | 块 `sourceStartLine/EndLine`；行内节点 `line/column`；`MathBlock.texLine/texColumn` | 4 |
 | 5 | 校验 | `validate/<id>.ts` + 正反 fixture | 5、6、14 |
 | 6 | 说明 | `docs/extensions/<id>.md` | 7、8 |
-| 7 | 外壳 | `components/registry.ts` 的能力位与 `measure` | 9 |
-| 8 | 视图与懒加载 | `body` + `chunk` + `rich/<id>/` | 9、12 |
+| 7 | 外壳 | `components/registry.ts` 的能力位、`measure`、`degraded` | 9 |
+| 8 | 视图与懒加载 | `render.tsx` 分派 + `chunk` + `rich/<id>/` | 9、12 |
 | 9 | 降级 | `degraded` + `rich/fallback.tsx` 的使用 | 9 |
 | 10 | 本地化 | `locale/*.json` 两种语言 + `componentLabel` 查表 | 13 |
-| 11 | 签名 | `signature(block)` | 9、16 |
+| 11 | 签名 | `componentOf` 的签名分支 | 10、16 |
 | 12 | 产物与体积 | `versions.json` 的 `engines`、chunk 体积门 | 12 |
 | 13 | 守卫与 fixture | `test/` 与 `test/fixtures/` | 全部 |
 
@@ -173,7 +166,7 @@ export interface ComponentRender {
 3. **文本与定位**：`blockText` 查表加一项（穷尽类型会强制），块上补 `sourceStartLine/EndLine`；行内构造补 `line/column`。验收：新增块能进 TOC/翻译/标注，且行号落在源文件内。
 4. **校验（有语法时）**：写 `validate/<id>.ts`，在 `extensions.ts` 写 `validate`，放正反 fixture。验收：两种样例的退出码、诊断码、行号符合预期。
 5. **说明**：写 `docs/extensions/<id>.md`。验收：H1 与 `title` 一致，源文件 ≤40 行。
-6. **外壳与视图**：`components/registry.ts` 加一项（能力位、measure、label、signature、copyText、degraded），需要交互或重库时加 `chunk` 并在 `rich/<id>/` 写视图。验收：预览里能看到；没有该扩展的文档不多加载字节。
+6. **外壳与视图**：`components/registry.ts` 加一项（能力位、measure、degraded，需要重库或交互时加 `chunk`），在 `render.tsx` 加一条视图分支，在 `rich/<id>/` 写视图。验收：预览里能看到；没有该扩展的文档不多加载字节。
 7. **本地化**：两种语言各加标签键；界面新文件要进 `locales.test.ts` 的 `SOURCES`。验收：键集一致、扫到的 key 双语齐全。
 8. **构建**：重新生成 `assets/cli/`、`versions.json`、技能正文的扩展清单。验收：`git diff` 只有预期改动。
 9. **测试**：`pnpm typecheck && pnpm test`。验收：全绿；CI 校验生成物无 diff。
@@ -241,9 +234,10 @@ export interface ComponentRender {
 6. fixture 端到端：对合法/非法样例跑 `validate`，校验退出码、诊断 code、行列。
 7. 说明文件 H1 与 `title` 一致；源文件 ≤40 行；callout 说明里的类型表与 `CALLOUT_TYPES` 一致。
 8. 生成物无 diff：`assets/cli/**`、`versions.json`、技能正文的扩展清单块。
-9. `COMPONENTS[].chunk` 与 `chunks.ts` 的键双向一致；能力位、`measure`、`degraded` 全部显式；
+9. `COMPONENT_REGISTRY[].chunk` 与 `chunks.ts` 的键双向一致；能力位、`measure`、`degraded` 全部显式；
    带 `chunk` 的组件必须有降级形态。
-10. `blockText`、`componentOf` 对 `Block` 的每个类型都有分支（查表穷尽或 `never` 兜底）。
+10. `blockText`、`componentOf` 对组件型 `Block` 的每个类型都有分支（查表穷尽或 `never` 兜底）；
+    `render.tsx` 的组件分派覆盖 `ComponentKind` 全部 6 种。
 11. `src/format/` 无 DOM 与 React：tsconfig 的 lib 不含 DOM，源码禁词检查（`document`、`window`、`react`）。
 12. 每个 `chunk` 的文件名与 `globalName` 在构建产物里都存在；体积门通过：`client.js` ≤1.5 MiB、
     每个 chunk ≤4 MiB、CLI 入口 `active-markdown.mjs` ≤2 MiB、CLI 引擎 `mermaid-check.mjs` ≤5 MiB。

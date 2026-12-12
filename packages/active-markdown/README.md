@@ -21,7 +21,7 @@
 
 插件随附一个 `active-markdown` 命令，用来查扩展的写法，并在写完后校验一份 Markdown。它读包里的 `assets/cli/`，与插件是否装进 DSH 无关。
 
-在 DSH 里发 `/active-markdown`，技能会先检查命令版本，再问你要安装还是更新。没有 DSH 时，直接运行同一条命令：
+在 DSH 里发 `/active-markdown`，技能会先检查命令版本，再问你要安装或更新命令，还是创建调用它的场景技能。没有 DSH 时，直接运行同一条命令：
 
 ```sh
 node <包目录>/assets/install.mjs install
@@ -29,13 +29,9 @@ node <包目录>/assets/install.mjs install
 
 默认装到 `~/.dsh-active-markdown`，可用 `--target <目录>` 换位置。`node <包目录>/assets/install.mjs --status` 打印已装版本与内置版本；命令的版本与插件版本一致。
 
-安装只写这一个目录，不改 shell 配置，也不往 PATH 里加东西。想在终端里用短名，自己加一行：
+装完就能用短名。在 DSH 里，插件启动时把 `<安装目录>/bin` 加进它的子进程 PATH，技能里直接写 `active-markdown` 即可。在自己的终端里，安装脚本会往当前 shell 的配置写一段带标记的 PATH 块（zsh 的 `~/.zshrc`、bash 的 `~/.bashrc`、fish 的 `config.fish`），重开终端生效。Windows 不自动改 PATH，按安装输出提示把 `<安装目录>\bin` 加进用户 PATH。
 
-```sh
-export PATH="$HOME/.dsh-active-markdown/bin:$PATH"
-```
-
-移除用 `node <包目录>/assets/install.mjs remove`，或直接删掉 `~/.dsh-active-markdown`。卸载插件不会自动删除这个目录。
+移除用 `node <包目录>/assets/install.mjs remove`，它会同时删掉目标目录和 shell 配置里的 PATH 块。卸载插件不会自动删除这些。
 
 ## 配置
 

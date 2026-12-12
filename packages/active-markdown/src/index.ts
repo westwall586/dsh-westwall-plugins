@@ -17,6 +17,8 @@ import {
   type AnnotationStore,
 } from './annotate/store.ts'
 import type { Annotation, AnnotationDraft, PendingReview } from './annotate/schema.ts'
+import { exposeActiveMarkdown } from './shell-path.ts'
+import { registerSkillProvider, type SkillHostContext } from './skill-provider.ts'
 import {
   createReviewStore,
   nodeReviewFiles,
@@ -147,6 +149,8 @@ export default class ActiveMarkdown extends TypertRemoteService {
 
   constructor(ctx: Context) {
     super(ctx, 'activeMarkdown')
+    exposeActiveMarkdown()
+    registerSkillProvider(ctx as unknown as SkillHostContext)
   }
 
   async translate(

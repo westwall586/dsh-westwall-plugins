@@ -1,6 +1,8 @@
 import { RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol';
 import { AnnotationError, canonicalDocumentPath, requireRoundId, requireSessionId } from "./annotate/paths.js";
 import { openAnnotationStore, } from "./annotate/store.js";
+import { exposeActiveMarkdown } from "./shell-path.js";
+import { registerSkillProvider } from "./skill-provider.js";
 import { createReviewStore, nodeReviewFiles, } from "./annotate/reviews.js";
 import { createTranslationCache, openCacheStore, } from "./translate/cache.js";
 import { LANGUAGES } from "./translate/language.js";
@@ -35,6 +37,8 @@ export default class ActiveMarkdown extends TypertRemoteService {
     static Config = Config;
     constructor(ctx) {
         super(ctx, 'activeMarkdown');
+        exposeActiveMarkdown();
+        registerSkillProvider(ctx);
     }
     async translate(sessionId, path, text, lang, provider, model, promptVersion, extraInstruction, translateComments, signal) {
         const request = {

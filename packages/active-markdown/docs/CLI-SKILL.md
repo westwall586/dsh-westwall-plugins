@@ -17,7 +17,7 @@
 - 不校验没有语法的构造（markmap、callout）。
 - 不把渲染组件（table、code）暴露到命令行。
 - 不提供 `--help`。参数少且无互斥，裸命令即完整用法。
-- 不修改用户的 shell 配置。
+- 不接管用户的 shell 配置：只在配置里写一段带标记的 PATH 块，移除时删掉，其他内容不动。
 
 ## 2. 名词与边界
 
@@ -94,6 +94,7 @@ flowchart TB
   active-markdown.mjs     # 入口，ESM，node >= 22.19
   mermaid-check.mjs       # 懒加载引擎：linkedom 垫片 + mermaid，只在出现 mermaid 块时载入
   bin/active-markdown     # POSIX sh 启动器，exec node 入口
+  bin/active-markdown.cmd # Windows 启动器，cmd 与 PowerShell 通过 PATHEXT 解析
   extensions/
     callout.md
     mermaid.md
@@ -102,9 +103,12 @@ flowchart TB
 ```
 
 - 安装目录固定。底座技能与场景技能模板写死它；换路径等于让已装的场景技能失效。
-- **不写任何 shell 配置**。想看 PATH 短名的人，README 给一行：
-  `export PATH="$HOME/.dsh-active-markdown/bin:$PATH"`。非交互 shell 通常不加载 rc，
-  所以场景技能一律用绝对路径 `"$HOME/.dsh-active-markdown/bin/active-markdown"`。
+- **短名分两路生效**。交互终端靠安装脚本写进 shell 配置的 PATH 块：
+  macOS/Linux 按 `$SHELL` 选 `~/.zshrc`、`~/.bashrc` 或 fish 的 `config.fish`，块首尾带标记，
+  重复安装替换同一段，移除时删掉。Windows 不写注册表或用户环境变量，安装输出里给出要加入的目录。
+- **agent 的 shell 靠宿主注入**。DSH 的子进程继承宿主进程的 PATH，且不读 rc，所以宿主半体在启动时
+  把 `<安装目录>/bin` 前置进 `process.env.PATH`。这一步保证底座技能与场景技能直接写 `active-markdown` 就能解析。
+  非 DSH 环境没有这一步，场景技能在解析失败时回退到 `"$HOME/.dsh-active-markdown/bin/active-markdown"`。
 - 目录里没有 `SKILL.md`，不会被任何技能发现机制当成技能。
 - 入口按自身位置定位 `extensions/` 与 `versions.json`（`new URL(..., import.meta.url)`），不依赖当前目录。
 - `versions.json` 是唯一版本文件，不再单独写 `VERSION`：
@@ -340,11 +344,11 @@ JSON 里的 `message` 与人类可读格式一致，不带行号与源码回显�
   模型目录里看不到它，`skill` 工具也会拒绝加载它——这是设计结果，不是缺陷。
 - 模型收到的正文被 `<skill_content>` 的 `<skill_instructions>` 包裹，正文第一行要能独立说明用途；
   provider 的 `resourceBase` 指向 `assets/skill/`，正文里提到的 `scenario-skill.md` 就按它解析。
-- 注册要写在 `ctx.get('skills')` 有值时，服务缺失时跳过，不能让插件在没装技能服务的 profile 里启动失败。
+- 注册用 `ctx.inject(['skills'], …)`，服务出现后注册；服务永不存在时跳过，插件照常工作。
 - bundle 的 rank 是 600，用户技能目录是 500，数字小的优先：用户在 `~/.agents/skills/active-markdown/`
   放一份同名技能就能覆盖内置正文。这是有意的逃生门，不要为了“防止覆盖”调高 rank。
-- 为此新增 `@deepseek-ai/dsh-skill` 的 `peerDependencies`（版本区间按仓库现有 peer 约定写，安装时查
-  `dsh --version`，不在文档里写死基线）。这是 P4 唯一新增的运行期契约。
+- 不新增 `@deepseek-ai/dsh-skill` 依赖：候选与定义的字段按结构化类型声明，和宿主 `serviceOf` 的做法一致。
+  rank 600 与 DSH 的 `BUNDLED_SKILL_RANK` 相同，写成本地常量并注明来源。
 
 ### 7.3 正文结构
 
@@ -441,10 +445,10 @@ description: <description>
   （`mermaid-check.mjs` 有 3.8MB，写到一半就坏）。不能直接把临时目录 rename 到非空目录上。
 - 幂等：重复安装的结果是同一份内容；目标目录里不存放用户数据，替换不会丢东西。
 - 版本比对由底座技能做：读 `--status` 的 `installed` 与 `bundled`，不一致时提示更新，不自动写盘。
-- 移除只删目标目录，不碰 shell 配置、不碰 `~/.agents/skills/`；插件卸载也不自动删除命令。
+- 移除删目标目录与 shell 配置里的 PATH 块，不碰 `~/.agents/skills/`；插件卸载也不自动删除命令。
 - 不提供设置页。插件设置页只保留阅读相关配置。
 - 非 DSH 环境：包内 `assets/cli/` 就是同一份产物，README 给一行脚本命令；也可以手工复制。
-- 包 `README.md` 增加一节用户视角的说明：安装/更新/移除、短名 PATH 一行、卸载后命令不再可用；不写内部设计。
+- 包 `README.md` 增加一节用户视角的说明：安装/更新/移除、短名的两种生效方式、卸载后命令不再可用；不写内部设计。
 - 支持 macOS 与 Linux。Windows 未支持（启动器是 POSIX sh）；需要时用 WSL 或 Git Bash。
 
 ## 9. 构建与产物
@@ -519,7 +523,7 @@ description: <description>
 | 说明文件手写后与代码漂移 | H1、callout 类型表、行数、生成块都有测试比对 |
 | 全局副本落后于插件 | 技能用 `--status` 比对已装与内置版本；场景技能前置检查兜底 |
 | 命令变大 | 入口与 mermaid 校验拆两个文件，按需加载；体积门挡住误内联 |
-| 非交互 shell 不加载 PATH | 场景技能全用绝对路径；PATH 短名只给人用，且不写 rc |
+| 非交互 shell 不加载 PATH | 宿主启动时把 bin 目录前置进 `process.env.PATH`；非 DSH 环境回退绝对路径 |
 | 解释器版本不一致 | 命令与渲染器同包发布，`versions.json` 同源 |
 | 沙箱拒绝写 `~/.agents/skills` | 检查点写明路径；被拒时申请权限或改项目级，不静默失败 |
 

@@ -72,6 +72,7 @@ await bundle('src/format/validate/mermaid/engine.ts', 'mermaid-check.mjs', [], E
 await mkdir(new URL('bin/', out), { recursive: true })
 await copyFile(new URL('tools/cli/active-markdown', root), new URL('bin/active-markdown', out))
 await chmod(new URL('bin/active-markdown', out), 0o755)
+await copyFile(new URL('tools/cli/active-markdown.cmd', root), new URL('bin/active-markdown.cmd', out))
 
 await writeFile(
   new URL('versions.json', out),
@@ -85,3 +86,16 @@ for (const extension of EXTENSIONS) {
   await writeFile(new URL(`extensions/${extension.id}.md`, out), `${body}${versionNote(extension, engines)}\n`)
 }
 console.log(`built assets/cli/versions.json and ${EXTENSIONS.length} extension docs`)
+
+const skillUrl = new URL('assets/skill/active-markdown.md', root)
+const skill = await readFile(skillUrl, 'utf8')
+const generated = `本技能随插件 ${pkg.version} 发布，支持的扩展：${EXTENSIONS.map(extension => extension.id).join('、')}。`
+const nextSkill = skill.replace(
+  /<!-- begin:extensions -->[\s\S]*?<!-- end:extensions -->/,
+  `<!-- begin:extensions -->\n${generated}\n<!-- end:extensions -->`,
+)
+if (!nextSkill.includes('<!-- begin:extensions -->')) {
+  throw new Error('assets/skill/active-markdown.md 缺少生成标记区')
+}
+await writeFile(skillUrl, nextSkill)
+console.log('built assets/skill/active-markdown.md')

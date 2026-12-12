@@ -17,6 +17,26 @@
 4. 点工具栏右侧的「翻译」。预期结果：进入翻译模式，工具栏改为「原文、目录、语言、保存状态、重新翻译」，翻译中显示当前块与总块数。完成后正文换成译文并自动存到工作区。首次翻译不会自动发生，必须点「翻译」。翻译中可点「取消」，取消会中止本次模型调用并回到原文。
 5. 打开侧栏「插件」，在「已安装插件」里点「可交互 Markdown」，页面上会出现「翻译设置」。模型、目标语言与代码注释都在这里配置。
 
+## 命令行
+
+插件随附一个 `active-markdown` 命令，用来查扩展的写法，并在写完后校验一份 Markdown。它读包里的 `assets/cli/`，与插件是否装进 DSH 无关。
+
+在 DSH 里发 `/active-markdown`，技能会先检查命令版本，再问你要安装还是更新。没有 DSH 时，直接运行同一条命令：
+
+```sh
+node <包目录>/assets/install.mjs install
+```
+
+默认装到 `~/.dsh-active-markdown`，可用 `--target <目录>` 换位置。`node <包目录>/assets/install.mjs --status` 打印已装版本与内置版本；命令的版本与插件版本一致。
+
+安装只写这一个目录，不改 shell 配置，也不往 PATH 里加东西。想在终端里用短名，自己加一行：
+
+```sh
+export PATH="$HOME/.dsh-active-markdown/bin:$PATH"
+```
+
+移除用 `node <包目录>/assets/install.mjs remove`，或直接删掉 `~/.dsh-active-markdown`。卸载插件不会自动删除这个目录。
+
 ## 配置
 
 | 项 | 说明 |

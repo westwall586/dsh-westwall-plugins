@@ -63,6 +63,8 @@ flowchart TB
 
 1. **依赖单向**：`src/format/` 不 import `client/`；`client/` 与命令行入口都只 import `src/format/`。
 2. **核心层无 DOM、无 React**：`src/format/` 里不出现 `document`、`window`、`react`。类型检查用一份不含 DOM lib 的 tsconfig 强制（见 §10）。
+   唯一豁免是 `src/format/validate/mermaid/engine.ts`：它只打进 `mermaid-check.mjs`，必须在导入 mermaid 前装 DOM 全局。
+   它不 import `client/`，也不进客户端产物。
 3. **重库不静态进核心层**：`mermaid`（3.3MB）、`katex`（260KB）由上层注入，不在 `format` 里静态 import。否则客户端入口会把懒加载的 mermaid 拉进 `client.js`。
 4. **同源的是版本与配置，不是 bundle**：`mermaid` 的 initialize 配置、`katex` 的选项、各库版本号都只在 `src/format/engines.ts` 写一次；两边各自打包自己的副本。
 
@@ -188,6 +190,8 @@ active-markdown --version
 - `column` 是 1-based 列号；无法确定时输出 `-`。
 - `severity` 取 `error` 或 `warning`。
 - message 不含换行；多行解析器输出（mermaid PEG、KaTeX）压成单行。
+- `extensions` 索引一行一条，字段用制表符分隔：`<id>\t<title>\t<summary>`，顺序即注册表顺序。
+  `extensions <id>` 原样输出安装目录里的说明文件，含构建注入的版本行。
 
 ### 5.6 JSON 格式
 
@@ -434,7 +438,7 @@ description: <description>
 
 1. esbuild 把 `src/format/cli/index.ts` 打成 `active-markdown.mjs`：`platform: 'node'`、`format: 'esm'`、
    `target: 'node22'`、minify，除 `./mermaid-check.mjs` 外全部内联。
-2. esbuild 把 `src/format/validate/mermaid/entry.ts` 打成 `mermaid-check.mjs`：内联 linkedom 与 mermaid，
+2. esbuild 把 `src/format/validate/mermaid/engine.ts` 打成 `mermaid-check.mjs`：内联 linkedom 与 mermaid，
    入口先装 DOM 全局再动态导入 mermaid（§6.2）。
 3. 复制 `tools/cli/active-markdown` 到 `assets/cli/bin/`，`chmod 755`。
 4. 生成 `versions.json`：插件版本取 `package.json`，引擎版本取已安装包的 `package.json`。

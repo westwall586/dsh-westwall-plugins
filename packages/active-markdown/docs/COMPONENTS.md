@@ -28,6 +28,7 @@ client/src/rich       视图实现：mermaid / markmap / math / 外壳 / 降级
 
 1. 核心层不 import `client/`；渲染层与命令行入口都只 import 核心层。
 2. 核心层不出现 `document`、`window`、`react`。`src/format/tsconfig.json` 的 lib 不含 DOM，写了就类型检查失败。
+   唯一豁免是 `validate/mermaid/engine.ts`（Node 引擎入口，必须在 mermaid 求值前装 DOM 全局，只进 `mermaid-check.mjs`）。
 3. 核心层不静态 import 重库（mermaid、katex、linkedom）。核心层只导出**配置与规则**，引擎由上层注入：
 
 ```ts
@@ -238,7 +239,8 @@ export const COMPONENT_REGISTRY: Record<ComponentKind, ComponentDefinition>
    带 `chunk` 的组件必须有降级形态。
 10. `blockText`、`componentOf` 对组件型 `Block` 的每个类型都有分支（查表穷尽或 `never` 兜底）；
     `render.tsx` 的组件分派覆盖 `ComponentKind` 全部 6 种。
-11. `src/format/` 无 DOM 与 React：tsconfig 的 lib 不含 DOM，源码禁词检查（`document`、`window`、`react`）。
+11. `src/format/` 无 DOM 与 React：tsconfig 的 lib 不含 DOM，源码禁词检查（`document`、`window`、`react`）；
+    豁免 `validate/mermaid/engine.ts`，并断言该文件不 import `client/`。
 12. 每个 `chunk` 的文件名与 `globalName` 在构建产物里都存在；体积门通过：`client.js` ≤1.5 MiB、
     每个 chunk ≤4 MiB、CLI 入口 `active-markdown.mjs` ≤2 MiB、CLI 引擎 `mermaid-check.mjs` ≤5 MiB。
 13. `locale/*.json` 两种语言键集一致；`locales.test.ts` 扫到的每个 key 双语齐全，新增界面文件已加进 `SOURCES`。

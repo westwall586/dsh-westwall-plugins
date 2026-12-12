@@ -431,7 +431,7 @@ description: <description>
 
 - 默认不安装。底座技能在用户确认后执行安装；没有 DSH 或不想走技能的人，手工运行同一个脚本。
 - 安装脚本是包内的一份源码：`assets/install.mjs`，不进安装目录，不参与构建生成。
-  它的源是包内 `assets/cli/`，目标是 `~/.dsh-active-markdown`（可用 `--target` 覆盖，供测试与自定义位置）。
+  它的源是包内 `assets/cli/`，目标是 `~/.dsh-active-markdown`（可用 `--target` 覆盖，或设 `DSH_ACTIVE_MARKDOWN_HOME`，供测试与自定义位置）。
 - 子命令：
   - `install`：安装或更新，幂等。
   - `remove`：删除目标目录，缺失时视为已移除。

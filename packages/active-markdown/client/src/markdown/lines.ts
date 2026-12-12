@@ -1,5 +1,5 @@
 /** Map one block's inline run onto the source lines it renders. */
-import type { Block, Inline } from './model.ts'
+import type { Block, Inline } from '../../../src/format/model.ts'
 
 /** A run of inline nodes that renders on one source line. */
 export interface SourceLine {

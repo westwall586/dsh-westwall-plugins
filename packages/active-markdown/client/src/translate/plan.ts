@@ -1,5 +1,5 @@
 /** Split a document into sequential translation chunks at block boundaries. */
-import type { Block } from '../markdown/model.ts'
+import type { Block } from '../../../src/format/model.ts'
 
 /** One request's line budget; calibrated once P1 measures the model's drift. */
 export const LINE_CAP = 2000

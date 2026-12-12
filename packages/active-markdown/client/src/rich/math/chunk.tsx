@@ -1,5 +1,6 @@
 /** KaTeX renderer loaded on demand; the entry bundle never carries KaTeX code. */
 import katex from 'katex'
+import { KATEX_OPTIONS } from '../../../../src/format/engines.ts'
 
 export default {
   /**
@@ -10,6 +11,6 @@ export default {
    * @throws when KaTeX cannot parse the source, so the caller can fall back to it.
    */
   render(tex: string, display: boolean): string {
-    return katex.renderToString(tex, { displayMode: display, throwOnError: true, strict: 'ignore', trust: false })
+    return katex.renderToString(tex, { ...KATEX_OPTIONS, displayMode: display })
   },
 }

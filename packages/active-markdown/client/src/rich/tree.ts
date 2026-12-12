@@ -1,5 +1,5 @@
 /** Turn a document's block tree into the node tree a mind map renders. */
-import { blockText, type Block, type ListBlock } from '../markdown/model.ts'
+import { blockText, type Block, type ListBlock } from '../../../src/format/model.ts'
 
 /** One mind-map node; the first line is the label and later lines are its description. */
 export interface MarkmapNode {

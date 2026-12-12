@@ -2,7 +2,7 @@
 import * as React from 'react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { loadChunk } from '../chunks.ts'
-import { parseDocument } from '../markdown/blocks.ts'
+import { parseDocument } from '../../../src/format/blocks.ts'
 import { RichError } from './fallback.tsx'
 import type { RichLabels } from './labels.ts'
 import { usePalette } from './palette.ts'

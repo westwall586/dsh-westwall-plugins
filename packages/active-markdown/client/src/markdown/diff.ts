@@ -4,7 +4,7 @@
  * re-wrapped prose, a different list marker, or another fence style is not an
  * update; text, links, images, emphasis, code, tables, and heading levels are.
  */
-import type { Block, Inline, TableCell } from './model.ts'
+import type { Block, Inline, TableCell } from '../../../src/format/model.ts'
 
 export type DiffStatus = 'updated'
 

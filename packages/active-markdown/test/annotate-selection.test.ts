@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { parseDocument } from '../client/src/markdown/blocks.ts'
+import { parseDocument } from '../src/format/blocks.ts'
 import {
   atomIndexAt,
   captureAnchor,

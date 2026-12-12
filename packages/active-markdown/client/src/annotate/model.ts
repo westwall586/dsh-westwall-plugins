@@ -2,7 +2,8 @@
  * 批注的数据形状与纯草稿变换。编号只在追加时增大：删除不重排、不回收，
  * 撤销按原 id 与原 seq 放回。草稿身份由 store 生成，这里只处理一份文档的列表。
  */
-import { componentOf, type Block } from '../markdown/model.ts'
+import type { Block } from '../../../src/format/model.ts'
+import { componentOf } from '../components/registry.ts'
 
 export type AnnotationKind = 'text' | 'block'
 

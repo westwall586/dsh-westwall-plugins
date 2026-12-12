@@ -6,7 +6,7 @@
  * 外部修改）。挂载与卸载不碰它：切页签会让 body 卸载，而翻译必须继续。
  */
 import type { DescribeView, HostBridge, ModelChoice, TranslationMeta } from '../../context.ts'
-import { parseDocument } from '../../markdown/blocks.ts'
+import { parseDocument } from '../../../../src/format/blocks.ts'
 import { assembleTranslation, normalize, planTranslation } from '../../translate/plan.ts'
 import type { PromptRun, ReadyTranslation, TranslationState } from '../../translate/state.ts'
 import { readyState } from '../../translate/state.ts'

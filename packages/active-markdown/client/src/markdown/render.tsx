@@ -2,11 +2,12 @@
 import * as React from 'react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CodeBlock, ImageLightbox } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { Inline, Block, ListItem } from './model.ts'
-import { componentOf, COMPONENT_BLOCKS } from './model.ts'
+import type { Inline, Block, ListItem } from '../../../src/format/model.ts'
+import { componentOf, COMPONENT_BLOCKS } from '../components/registry.ts'
 import type { DiffStatus, DocumentDiff } from './diff.ts'
 import { ComponentFrame, type AnnotateHooks, type ComponentFrameLabels } from './component-frame.tsx'
-import { calloutHeadTitle, resolveCallout } from './callout.ts'
+import { CALLOUT_ICONS, calloutHeadTitle } from './callout-ui.ts'
+import { resolveCallout } from '../../../src/format/callout.ts'
 import { splitSourceLines, type SourceLine } from './lines.ts'
 import { isRemoteSource } from '../images.ts'
 import type { AnnotationLabels } from '../annotate/form.tsx'
@@ -285,7 +286,7 @@ function renderCallout(
       {...(components.annotate === undefined ? {} : { annotate: components.annotate })}
       label={typeLabel}
       labelVisible={false}
-      icon={<span dangerouslySetInnerHTML={{ __html: type.icon }} />}
+      icon={<span dangerouslySetInnerHTML={{ __html: CALLOUT_ICONS[type.id] ?? '' }} />}
       title={calloutHeadTitle(block.title, typeLabel)}
       family={block.family}
       labels={frameLabels(labels)}

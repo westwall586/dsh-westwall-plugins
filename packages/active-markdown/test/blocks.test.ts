@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { parseDocument } from '../client/src/markdown/blocks.ts'
-import { frontmatterEntries, splitFrontmatter } from '../client/src/markdown/parse.ts'
+import { parseDocument } from '../src/format/blocks.ts'
+import { frontmatterEntries, splitFrontmatter } from '../src/format/parse.ts'
 
 const DOC = `---
 title: Demo

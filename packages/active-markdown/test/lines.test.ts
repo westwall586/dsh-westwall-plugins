@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { parseDocument } from '../client/src/markdown/blocks.ts'
+import { parseDocument } from '../src/format/blocks.ts'
 import { maxSourceLine, splitSourceLines } from '../client/src/markdown/lines.ts'
-import { inlineText, type ParagraphBlock } from '../client/src/markdown/model.ts'
+import { inlineText, type ParagraphBlock } from '../src/format/model.ts'
 
 function paragraphOf(text: string): ParagraphBlock {
   const block = parseDocument(text).blocks[0]

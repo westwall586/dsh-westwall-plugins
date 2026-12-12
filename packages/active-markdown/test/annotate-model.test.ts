@@ -13,7 +13,7 @@ import {
   type Annotation,
   type AnnotationInput,
 } from '../client/src/annotate/model.ts'
-import { parseDocument } from '../client/src/markdown/blocks.ts'
+import { parseDocument } from '../src/format/blocks.ts'
 
 function input(overrides: Partial<AnnotationInput> = {}): AnnotationInput {
   return {

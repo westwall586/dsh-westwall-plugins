@@ -3,7 +3,8 @@
  * 文本的原子；选区边界落在原子上，跨行时用 `\n` 拼接，列表、引用与软换行
  * 都不会把偏移算歪。恢复只认精确偏移、唯一搜索，绝不把批注糊到相近文本上。
  */
-import { componentOf, type Block, type Inline } from '../markdown/model.ts'
+import type { Block, Inline } from '../../../src/format/model.ts'
+import { componentOf } from '../components/registry.ts'
 import { splitSourceLines } from '../markdown/lines.ts'
 import type { Anchor, Annotation } from './model.ts'
 

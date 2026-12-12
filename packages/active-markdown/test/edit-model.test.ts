@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import type { Block } from '../client/src/markdown/model.ts'
+import type { Block } from '../src/format/model.ts'
 import {
   canEnterEdit,
   conflictFileName,

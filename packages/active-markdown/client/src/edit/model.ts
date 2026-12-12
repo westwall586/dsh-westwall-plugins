@@ -1,4 +1,4 @@
-import type { Block } from '../markdown/model.ts'
+import type { Block } from '../../../src/format/model.ts'
 
 export const MAX_EDIT_BYTES = 1024 * 1024
 

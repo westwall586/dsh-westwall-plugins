@@ -1,5 +1,6 @@
 /** Mermaid renderer loaded on demand; the entry bundle never carries mermaid code. */
 import mermaid from 'mermaid'
+import { MERMAID_CONFIG } from '../../../../src/format/engines.ts'
 
 /** Bounded one-theme SVG cache; a theme change clears it. */
 const CACHE_LIMIT = 24
@@ -18,12 +19,7 @@ function configure(palette: Record<string, string>): string {
   const key = paletteKey(palette)
   if (key !== configured) {
     mermaid.initialize({
-      startOnLoad: false,
-      securityLevel: 'strict',
-      suppressErrorRendering: true,
-      theme: 'base',
-      maxTextSize: 20000,
-      maxEdges: 500,
+      ...MERMAID_CONFIG,
       themeVariables: palette,
     })
     configured = key

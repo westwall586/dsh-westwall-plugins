@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-import { parseDocument } from '../client/src/markdown/blocks.ts'
-import { COMPONENT_BLOCKS, COMPONENT_REGISTRY, componentLabel, componentOf, frameButtons } from '../client/src/markdown/model.ts'
+import { parseDocument } from '../src/format/blocks.ts'
+import { COMPONENT_BLOCKS, COMPONENT_REGISTRY, componentLabel, componentOf, frameButtons } from '../client/src/components/registry.ts'
 import { annotateBlock, blockAnnotationOf, blockAnchor } from '../client/src/annotate/model.ts'
 import { locateBlockAnchor } from '../client/src/annotate/selection.ts'
 

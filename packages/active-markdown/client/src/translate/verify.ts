@@ -2,8 +2,8 @@
  * Heading alignment: compare every heading's source line and level in document
  * order. Paragraph, code, table, and inline content stay outside the check.
  */
-import type { Block } from '../markdown/model.ts'
-import { parseDocument } from '../markdown/blocks.ts'
+import type { Block } from '../../../src/format/model.ts'
+import { parseDocument } from '../../../src/format/blocks.ts'
 import { countLines } from './plan.ts'
 
 export interface HeadingAnchor {

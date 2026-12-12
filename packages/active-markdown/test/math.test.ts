@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { parseDocument } from '../client/src/markdown/blocks.ts'
-import { displayMathAt, inlineMathAt } from '../client/src/markdown/math.ts'
+import { parseDocument } from '../src/format/blocks.ts'
+import { displayMathAt, inlineMathAt } from '../src/format/math.ts'
 import {
-  COMPONENT_REGISTRY, componentLabel, componentOf, frameButtons, inlineText, type Inline,
-} from '../client/src/markdown/model.ts'
+  inlineText, type Inline,
+} from '../src/format/model.ts'
+import { COMPONENT_REGISTRY, componentLabel, componentOf, frameButtons } from '../client/src/components/registry.ts'
 import { en, zh } from '../client/src/locales.ts'
 
 /** The first paragraph's inline tree, which every prose case below starts with. */

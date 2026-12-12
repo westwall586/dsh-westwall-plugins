@@ -1,9 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { parseDocument } from '../client/src/markdown/blocks.ts'
-import { CALLOUT_TYPES, calloutHeadTitle, calloutLabel, resolveCallout } from '../client/src/markdown/callout.ts'
-import { componentLabel, componentOf, type Block } from '../client/src/markdown/model.ts'
+import { parseDocument } from '../src/format/blocks.ts'
+import { CALLOUT_TYPES, resolveCallout } from '../src/format/callout.ts'
+import { CALLOUT_ICONS, calloutHeadTitle, calloutLabel } from '../client/src/markdown/callout-ui.ts'
+import { componentLabel, componentOf } from '../client/src/components/registry.ts'
+import type { Block } from '../src/format/model.ts'
 
 /** Parse a source whose whole body must be one block. */
 function only(source: string): Block {
@@ -134,4 +136,10 @@ test('头部只留一行：有标题用标题，空标题用类型名兜底', ()
   assert.equal(calloutHeadTitle('  说明族  ', '说明'), '说明族')
   assert.equal(calloutHeadTitle('', '说明'), '说明')
   assert.equal(calloutHeadTitle('   ', '说明'), '说明')
+})
+
+test('每个规范类型都有对应图标', () => {
+  for (const type of CALLOUT_TYPES) {
+    assert.ok(CALLOUT_ICONS[type.id], `${type.id} 应有图标`)
+  }
 })

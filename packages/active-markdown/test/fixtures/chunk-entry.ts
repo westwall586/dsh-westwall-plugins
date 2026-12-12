@@ -1,5 +1,5 @@
 /** Fixture entry: load a chunk through the bundle wrapper's loader handle. */
-import { loadChunk } from '../../client/src/chunks.ts'
+import { loadChunk } from '../../client/src/components/load-chunk.ts'
 
 export default {
   async answer(): Promise<unknown> {

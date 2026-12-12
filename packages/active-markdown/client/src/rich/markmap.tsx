@@ -1,7 +1,7 @@
 /** A mind-map fence rendered inside the component frame, with a zoomable expanded view. */
 import * as React from 'react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { loadChunk } from '../chunks.ts'
+import { loadChunk } from '../components/load-chunk.ts'
 import { parseDocument } from '../../../src/format/blocks.ts'
 import { RichError } from './fallback.tsx'
 import type { RichLabels } from './labels.ts'

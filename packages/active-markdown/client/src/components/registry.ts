@@ -2,6 +2,7 @@
 import { hashText, type Block, type ComponentKind } from '../../../src/format/model.ts'
 import { resolveCallout, type CalloutType } from '../../../src/format/callout.ts'
 import { calloutLabel } from '../markdown/callout-ui.ts'
+import type { ChunkKind } from './chunks.ts'
 
 /**
  * What the shared shell offers one component. The header buttons come from
@@ -56,6 +57,10 @@ export interface ComponentDefinition {
   kind: ComponentKind
   capabilities: ComponentCapabilities
   measure: ComponentMeasure
+  /** The lazily loaded chunk family this component renders through, if any. */
+  chunk?: ChunkKind
+  /** What the shell shows instead when the component cannot render. */
+  degraded: 'source-with-error' | 'plain'
 }
 
 export const COMPONENT_REGISTRY: Record<ComponentKind, ComponentDefinition> = {
@@ -63,31 +68,40 @@ export const COMPONENT_REGISTRY: Record<ComponentKind, ComponentDefinition> = {
     kind: 'table',
     measure: 'wide',
     capabilities: { fullscreen: true, clickToExpand: false, zoom: false, pan: false, wrap: false, panelWrap: true, copy: false, annotate: true },
+    degraded: 'plain',
   },
   code: {
     kind: 'code',
     measure: 'wide',
     capabilities: { fullscreen: true, clickToExpand: false, zoom: false, pan: false, wrap: true, panelWrap: false, copy: true, annotate: true },
+    degraded: 'plain',
   },
   callout: {
     kind: 'callout',
     measure: 'prose',
     capabilities: { fullscreen: false, clickToExpand: false, zoom: false, pan: false, wrap: false, panelWrap: false, copy: false, annotate: true },
+    degraded: 'plain',
   },
   mermaid: {
     kind: 'mermaid',
     measure: 'graphic',
     capabilities: { fullscreen: true, clickToExpand: true, zoom: true, pan: true, wrap: false, panelWrap: false, copy: true, annotate: true },
+    chunk: 'mermaid',
+    degraded: 'source-with-error',
   },
   markmap: {
     kind: 'markmap',
     measure: 'graphic',
     capabilities: { fullscreen: true, clickToExpand: true, zoom: true, pan: true, wrap: false, panelWrap: false, copy: true, annotate: true },
+    chunk: 'markmap',
+    degraded: 'source-with-error',
   },
   math: {
     kind: 'math',
     measure: 'wide',
     capabilities: { fullscreen: false, clickToExpand: false, zoom: false, pan: false, wrap: false, panelWrap: false, copy: true, annotate: true },
+    chunk: 'math',
+    degraded: 'source-with-error',
   },
 }
 

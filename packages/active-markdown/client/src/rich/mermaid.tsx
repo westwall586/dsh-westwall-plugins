@@ -1,7 +1,7 @@
 /** A Mermaid fence rendered inside the component frame, with a zoomable expanded view. */
 import * as React from 'react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { loadChunk } from '../chunks.ts'
+import { loadChunk } from '../components/load-chunk.ts'
 import { RichError } from './fallback.tsx'
 import type { RichLabels } from './labels.ts'
 import { paletteKey, usePalette } from './palette.ts'

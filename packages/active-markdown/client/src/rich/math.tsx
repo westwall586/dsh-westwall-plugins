@@ -1,7 +1,7 @@
 /** KaTeX formulas rendered through the on-demand chunk, with a source fallback. */
 import * as React from 'react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { loadChunk } from '../chunks.ts'
+import { loadChunk } from '../components/load-chunk.ts'
 import { errorLine, RichError } from './fallback.tsx'
 import type { RichLabels } from './labels.ts'
 

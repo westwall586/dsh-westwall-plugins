@@ -1,5 +1,5 @@
 /** Build the command line under assets/cli/: entry, lazy Mermaid engine, launcher, versions, docs. */
-import { chmod, copyFile, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, copyFile, cp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 import { EXTENSIONS } from '../src/format/extensions.ts'
@@ -87,7 +87,9 @@ for (const extension of EXTENSIONS) {
 }
 console.log(`built assets/cli/versions.json and ${EXTENSIONS.length} extension docs`)
 
-const skillUrl = new URL('assets/skill/active-markdown.md', root)
+await rm(new URL('assets/skill/', root), { recursive: true, force: true })
+await cp(new URL('skill/', root), new URL('assets/skill/', root), { recursive: true })
+const skillUrl = new URL('assets/skill/active-markdown/SKILL.md', root)
 const skill = await readFile(skillUrl, 'utf8')
 const generated = `本技能随插件 ${pkg.version} 发布，支持的扩展：${EXTENSIONS.map(extension => extension.id).join('、')}。`
 const nextSkill = skill.replace(
@@ -95,7 +97,7 @@ const nextSkill = skill.replace(
   `<!-- begin:extensions -->\n${generated}\n<!-- end:extensions -->`,
 )
 if (!nextSkill.includes('<!-- begin:extensions -->')) {
-  throw new Error('assets/skill/active-markdown.md 缺少生成标记区')
+  throw new Error('skill/active-markdown/SKILL.md 缺少生成标记区')
 }
 await writeFile(skillUrl, nextSkill)
-console.log('built assets/skill/active-markdown.md')
+console.log('built assets/skill/active-markdown/SKILL.md')

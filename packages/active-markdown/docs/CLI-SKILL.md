@@ -7,7 +7,7 @@
 
 1. 提供一条**全局命令**，回答两件事：某个扩展怎么写、一份 Markdown 里认识的扩展有没有语法错误。
    命令装到用户主目录，可被任意 harness 调用，**运行期不依赖 DSH**。
-2. 提供一份 **bundled 技能**，仅在 DSH 内手工调用：安装或更新命令，或指导用户创建基于 Active Markdown 的场景技能。
+2. 提供一份 **bundled 技能**，仅在 DSH 内手工调用：安装或更新命令，并说明它如何在其他技能里使用。
 3. 渲染器、命令、校验器、技能、说明文档的扩展知识来自**同一份注册表**；新增或替换扩展时漏改会被测试挡住。
 
 非目标：
@@ -321,115 +321,60 @@ JSON 里的 `message` 与人类可读格式一致，不带行号与源码回显�
 
 ## 7. 底座技能
 
-### 7.1 缺口
+### 7.1 目标与缺口
 
-默认模型在这件事上有五个稳定的失败方向：
+底座技能只做两件事：安装或更新命令，说明命令如何在其他技能里使用。它不创建技能，不生成文档内容。
+
+默认模型在这件事上的失败方向：
 
 | 缺口 | 表现 | 对应段落 |
 |---|---|---|
-| 缺专有信息 | 不知道命令存在，凭记忆写扩展语法 | 前置检查、安装分支、固定段落 |
-| 缺前提 | 用户没给写作约定时，模型自己发明一套 | 访谈 |
-| 缺边界 | 把围栏、字段、类型表抄进场景技能 | 固定段落、自查 |
-| 缺标准 | 场景技能写完不自查，metadata 或固定段落缺失 | 自查 |
-| 缺反馈 | 场景技能生成文档后不校验 | 模板的校验段 |
+| 不知道命令存在 | 不安装，凭记忆写扩展语法 | 前置检查 |
+| 不确认就写主目录 | 直接覆盖安装目录与 shell 配置 | 安装检查点 |
+| 装完不说明用法 | 用户拿到一行安装结果，不知道下一步 | 命令如何被其他技能使用 |
+| 把格式抄进技能 | 把围栏、类型表抄进别的技能正文 | 不做 |
 
-### 7.2 形态与触发
+### 7.2 形态与文件
 
-- 名称 `active-markdown`（`/active-markdown`）。由本包宿主半体注册一个 bundled 技能 provider：
+- 名称 `active-markdown`（`/active-markdown`）。宿主半体注册一个 bundled provider：
   `source: 'bundled'`、`rank: BUNDLED_SKILL_RANK`、`invocation: { modelInvocable: false, userInvocable: true }`。
   复用现有插件，不新增 bundle 行。
-- 正文是 `assets/skill/active-markdown.md` 的一份 md，**不是**文件系统技能：
-  不解析 frontmatter，`disable-model-invocation` 写了也不生效；能否被模型调用只由 `invocation` 决定。
-- 触发方式只有两条：用户消息**首行**以 `/active-markdown` 开头，或从技能菜单选择。
-  模型目录里看不到它，`skill` 工具也会拒绝加载它——这是设计结果，不是缺陷。
-- 模型收到的正文被 `<skill_content>` 的 `<skill_instructions>` 包裹，正文第一行要能独立说明用途；
-  provider 的 `resourceBase` 指向 `assets/skill/`，正文里提到的 `scenario-skill.md` 就按它解析。
-- 注册用 `ctx.inject(['skills'], …)`，服务出现后注册；服务永不存在时跳过，插件照常工作。
-- bundle 的 rank 是 600，用户技能目录是 500，数字小的优先：用户在 `~/.agents/skills/active-markdown/`
-  放一份同名技能就能覆盖内置正文。这是有意的逃生门，不要为了“防止覆盖”调高 rank。
-- 不新增 `@deepseek-ai/dsh-skill` 依赖：候选与定义的字段按结构化类型声明，和宿主 `serviceOf` 的做法一致。
-  rank 600 与 DSH 的 `BUNDLED_SKILL_RANK` 相同，写成本地常量并注明来源。
+- 源文件是标准的 `skill/active-markdown/SKILL.md`，带 frontmatter：`name`、`description`、`disable-model-invocation: true`。
+- 构建把 `skill/` 复制到 `assets/skill/`，再替换 `assets/skill/active-markdown/SKILL.md` 标记区里的版本与扩展清单。
+  `skill/` 不随包分发，`assets/` 入库。
+- provider 读 `assets/skill/active-markdown/SKILL.md`，解析 frontmatter，只把正文作为 `content` 交给模型，
+  frontmatter 不进上下文。`invocation` 由 `disable-model-invocation` 推导。
+- provider 不引入 `@deepseek-ai/dsh-skill`：候选与定义按结构化类型声明，rank 600 写成本地常量并注明来源。
+- 注册用 `ctx.inject(['skills'], …)`。服务不存在时跳过；正文读不出来时 `list` 返回空、`get` 返回 undefined，
+  不弄崩技能目录。
+- 同一份 `SKILL.md` 也可以直接复制到 `~/.agents/skills/active-markdown/` 当文件系统技能用。
+  frontmatter 与正文都按标准写，这是选标准形态的原因。
 
 ### 7.3 正文结构
 
-1. 一句定位：Markdown 全兼容；支持的扩展清单（构建期生成，见 §9）；本技能装命令、创建场景技能，两件事分开做；
-   并写清触发手势 `/active-markdown`。不做的事：不生成文档内容、不教标准 Markdown、不复制格式细节。
-2. 前置检查：运行 `node "<资源目录>/../install.mjs" --status`。资源目录由运行时给出（`<skill_resources>` 的
-   Base directory），安装脚本就在它的上一级。输出是 JSON：`installed`、`bundled`、`target`。
-   - 两者相等：命令已是最新，直接问用户要做什么。
-   - `installed` 为空：命令未安装，先走安装分支。
-   - `installed` 落后：提示可更新，交给用户决定。
-3. 分诊：问用户要哪一件事。不要替用户二选一。
-   - 安装或更新命令：见第 4 步。
-   - 创建场景技能：先确认命令已装且版本等于 `bundled`，否则先完成安装分支；然后走第 5 步。
-4. 安装或更新（检查点）：先说明目标目录 `<target>` 与体积（约 4MB），用户确认后运行
-   `node "<资源目录>/../install.mjs" install`。脚本负责原子替换、幂等与 `chmod`。
-   完成后重跑 `--status`，`installed` 必须等于 `bundled`，不一致就报失败并把脚本输出贴给用户。
-   移除用 `node "<资源目录>/../install.mjs" remove`，同样先确认。
-5. 访谈：问三件事——场景名与一句话描述、这个场景的写作约定、触发方式（模型触发或用户触发）。
-   - 触发方式决定 description：模型触发写 what + when，用户触发只写 what。
-   - 用户给出写作约定：原话记下；用户没给：场景技能里不写「写作约定」这一节。
-6. 确认（检查点）：列出名称、描述、触发方式、写入路径、写作约定摘要。用户确认后才写文件。
-7. 写文件：复制骨架到 `~/.agents/skills/<name>/SKILL.md`，只填 metadata 与写作约定；
-   「前置」「格式」「校验」三段逐字保留，命令、路径、退出码都不改写。
-   写盘可能被沙箱拒绝（默认 `workspace-write` 只允许写工作区）：先读 §7.5。
-8. 自查：五项全过才算完成（§7.6）；安装分支另要求 `--status` 的 `installed` 等于 `bundled`。
+1. 一句定位：安装或更新命令，并说明它如何在其他技能里复用；写清触发手势 `/active-markdown`。
+2. 前置检查：`node "<技能目录>/../../install.mjs" --status`，读 `installed`、`bundled`、`target`。
+   相等就跳到第 4 步；`null` 进入安装；不等则交给用户决定。
+3. 安装或更新（检查点）：说明目标目录、体积、会写 PATH 块（Windows 不写），用户确认后运行 install；
+   随后复验 `installed` 等于 `bundled`。`[install/failed]` 原样转述并停；`[install/warn]` 说明终端短名可能缺失。
+   移除只在用户明确要求时做，同样先确认。
+4. 命令如何被其他技能使用：三步——前置 `active-markdown --version`、取格式 `active-markdown extensions`、
+   写完 `active-markdown validate <文件>`。说明写法由那个技能决定，格式细节在 `extensions` 的输出里，不抄进正文。
+5. 平台：macOS/Linux 写 shell rc；Windows 给目录让用户自己加。
+6. 不做：不创建技能、不生成文档内容、不教标准 Markdown、不抄扩展语法。
 
-### 7.4 场景技能骨架
+### 7.4 自查
 
-```markdown
----
-name: <name>
-description: <description>
----
-```
+安装分支结束后：
 
-```markdown
-## 前置
-运行 `"$HOME/.dsh-active-markdown/bin/active-markdown" --version`。
-命令不存在或版本低于 <最低版本> 时，先让用户安装或更新，不要继续。
+1. `--status` 的 `installed` 等于 `bundled`。
+2. 没有把 `[install/failed]` 或 `[install/warn]` 当成成功。
+3. 安装前说明过目标目录与体积并得到确认；移除前同样确认。
 
-## 写作约定
-<用户原话；没有则连同本节标题一起删掉>
+正文边界：
 
-## 格式
-写文档前运行 `"$HOME/.dsh-active-markdown/bin/active-markdown" extensions` 取扩展清单。
-需要一个扩展的说明时运行 `"$HOME/.dsh-active-markdown/bin/active-markdown" extensions <id>`。
-
-## 校验
-写完后运行 `"$HOME/.dsh-active-markdown/bin/active-markdown" validate <文件>`。
-退出码 0 才交付；非 0 时按 stderr 首行的 code 修正后重跑。
-```
-
-- 骨架存在 `assets/skill/scenario-skill.md`，与底座技能同目录分发。
-- 用户触发时 frontmatter 另写 `disable-model-invocation: true`（**场景技能是文件系统技能，这行生效**），
-  不含其他键；模型触发时只写 `name`、`description`。
-- `<最低版本>` 由底座技能在生成时用本次安装的 `--version` 输出填入，固定写成具体版本号（如 `0.3.0`），
-  不写区间、不写 `latest`。
-
-### 7.5 场景技能落盘与权限
-
-- 目标路径 `~/.agents/skills/<name>/SKILL.md`，目录名与 `name` 一致，kebab-case，≤64 字符，
-  正则 `^[a-z0-9]+(?:-[a-z0-9]+)*$`（DSH 的技能名规则）。
-- 工具写盘默认受沙箱约束（`workspace-write` 只能写工作区）。**检查点里必须写明目标路径**，写入被拒时：
-  1. 向用户申请更宽的写权限，说明只会创建 `~/.agents/skills/<name>/`；
-  2. 或经用户同意改写到项目级 `.agents/skills/<name>/`（同一套发现机制，只对当前项目生效）；
-  3. 用户不同意就停，不复制到工作区里充当“已完成”。
-- 自查里要包含“路径与检查点一致”一项。
-
-### 7.6 自查项
-
-1. 目录名与 `name` 一致，kebab-case，≤64 字符。
-2. frontmatter 只有 `name`、`description`（用户触发时另有 `disable-model-invocation: true`）。
-3. 「前置」段检查版本且写了具体最低版本；「格式」段调用 `extensions`；「校验」段调用 `validate`。
-4. 全文没有围栏标记、callout 类型表、扩展字段说明。
-5. 「写作约定」来自用户原话，或整节不存在。
-
-### 7.7 不写进正文的内容
-
-- 扩展语法、类型表、字段说明：在 `extensions` 的输出里；正文只保留扩展名清单（构建生成）。
-- 为什么选用户触发、为什么不做格式复制：留在本节，不写进正文。
-- 场景写作建议：不属于底座。
+4. 正文没有扩展语法、类型表与字段说明。
+5. 正文不包含创建技能的步骤或模板。
 
 ## 8. 安装、版本与卸载
 
@@ -464,8 +409,8 @@ description: <description>
 4. 生成 `versions.json`：插件版本取 `package.json`，引擎版本取已安装包的 `package.json`。
 5. 复制 `docs/extensions/*.md` 到 `assets/cli/extensions/`，并在末尾注入一行版本信息
    （格式见 [COMPONENTS.md §9](COMPONENTS.md)；源文件不写版本行，所以 §5.2 的“原文输出”成立）。
-6. 用注册表替换 `assets/skill/active-markdown.md` 里 `<!-- begin:extensions -->` 与
-   `<!-- end:extensions -->` 之间的内容（扩展清单与前置检查的基准版本），标记区之外不生成。
+6. 把 `skill/` 复制到 `assets/skill/`，再替换 `assets/skill/active-markdown/SKILL.md` 的标记区
+   （插件版本与扩展清单），标记区之外不生成。
 7. 体积门：`active-markdown.mjs` ≤ 2 MiB、`mermaid-check.mjs` ≤ 5 MiB，超限让构建失败
    （防止有人把 mermaid 静态打进入口）。
 
@@ -506,7 +451,7 @@ description: <description>
 ## 12. 端到端用法
 
 1. 用户发送 `/active-markdown`，按提示安装或更新命令。
-2. 用户与 Agent 一起写一个场景技能，例如 `codebase-reader`：写作约定由用户定；骨架固定「前置」「格式」「校验」三段。
+2. 用户或别的工具写一个场景技能，例如 `codebase-reader`，按 §7.3 第 4 步的三步调用命令。本技能不生成它。
 3. 场景技能落到 `~/.agents/skills/codebase-reader/`，下一次会话即可用 `/codebase-reader` 调用。
 4. 每次调用：先检查命令版本，再取格式，生成文档后校验。
 5. 在别的 harness 里：命令提供检查、格式与校验，底座技能不参与（它只存在于 DSH 的插件里）。
@@ -525,7 +470,7 @@ description: <description>
 | 命令变大 | 入口与 mermaid 校验拆两个文件，按需加载；体积门挡住误内联 |
 | 非交互 shell 不加载 PATH | 宿主启动时把 bin 目录前置进 `process.env.PATH`；非 DSH 环境回退绝对路径 |
 | 解释器版本不一致 | 命令与渲染器同包发布，`versions.json` 同源 |
-| 沙箱拒绝写 `~/.agents/skills` | 检查点写明路径；被拒时申请权限或改项目级，不静默失败 |
+| 标准 SKILL.md 的 frontmatter 被当正文送进上下文 | provider 解析并剥离；测试断言正文不以 `---` 开头 |
 
 ## 14. 分期
 
@@ -533,8 +478,8 @@ description: <description>
    行为零变化，现有测试全绿，三份 tsconfig 到位。
 2. **P2** 命令行：`extensions`、`validate`、JSON、fixture、打包脚本、体积门。
 3. **P3** 安装脚本：`install` / `remove` / `--status`，原子替换与测试，README 一段。
-4. **P4** 底座技能：provider 注册、正文（安装分支与创建场景技能）、骨架、生成块。
-5. **P5** 示例场景技能、端到端验收；两份维护文档随实现更新。
+4. **P4** 底座技能：provider 注册、标准 SKILL.md、生成块。
+5. **P5** 示例场景技能（不在本技能内生成）与端到端验收；两份维护文档随实现更新。
 
 ## 15. 已定口径
 

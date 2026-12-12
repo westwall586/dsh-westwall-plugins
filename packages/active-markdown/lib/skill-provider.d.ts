@@ -1,12 +1,16 @@
-/** The skill name users type after `/`, and the provider name. */
+/** Provider name. The SKILL.md frontmatter carries the skill name; a test keeps them equal. */
 export declare const SKILL_NAME = "active-markdown";
-/** Catalog description; the skill is user-invocable only, so the model never sees it. */
-export declare const SKILL_DESCRIPTION = "\u5B89\u88C5\u6216\u66F4\u65B0 active-markdown \u547D\u4EE4\uFF0C\u6216\u521B\u5EFA\u8C03\u7528\u5B83\u7684\u573A\u666F\u6280\u80FD\u3002";
 /**
  * Rank shared with DSH's bundled providers (lower wins duplicate names).
  * A user copy under `~/.agents/skills/active-markdown/` uses rank 500 and wins.
  */
 export declare const BUNDLED_SKILL_RANK = 600;
+/** The frontmatter keys this provider reads; everything else is ignored. */
+export interface SkillFrontmatter {
+    name: string;
+    description: string;
+    disableModelInvocation: boolean;
+}
 /** The parts of `SkillCandidate` and `SkillDefinition` this provider fills. */
 export interface SkillEntry {
     name: string;
@@ -32,15 +36,27 @@ export interface SkillsServiceLike {
 export interface SkillProviderLike {
     name: string;
     list(): Promise<SkillEntry[]>;
-    get(candidate: SkillEntry): Promise<SkillEntry>;
+    get(candidate: SkillEntry): Promise<SkillEntry | undefined>;
 }
 /** The context surface registration needs; a real Cordis context satisfies it. */
 export interface SkillHostContext {
     inject(deps: readonly string[], callback: (scoped: unknown) => void): unknown;
 }
 /**
- * Build the provider. The body is read on every load so an updated asset shows
- * up without restarting the host.
+ * Read the `key: value` frontmatter a SKILL.md needs, and return the body
+ * without it. The bundled provider must strip it: a filesystem skill's parser
+ * consumes those lines, while the model would otherwise see raw YAML.
+ * @param text - the whole SKILL.md file.
+ * @returns the keys this provider uses and the instructions body.
+ */
+export declare function parseSkillFile(text: string): {
+    frontmatter: SkillFrontmatter;
+    content: string;
+};
+/**
+ * Build the provider. The body and its frontmatter are read on every call so an
+ * updated asset shows up without restarting the host. An unreadable or invalid
+ * file yields no candidates rather than breaking the whole skill catalog.
  */
 export declare function createSkillProvider(): SkillProviderLike;
 /**

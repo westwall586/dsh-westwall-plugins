@@ -21,7 +21,7 @@
 
 插件随附一个 `active-markdown` 命令，用来查扩展的写法，并在写完后校验一份 Markdown。它读包里的 `assets/cli/`，与插件是否装进 DSH 无关。
 
-在 DSH 里发 `/active-markdown`，技能会先检查命令版本，再问你要安装或更新命令，还是创建调用它的场景技能。没有 DSH 时，直接运行同一条命令：
+在 DSH 里发 `/active-markdown`，技能会检查命令版本，确认后安装或更新，并说明如何在其他技能里调用它。没有 DSH 时，直接运行同一条命令：
 
 ```sh
 node <包目录>/assets/install.mjs install

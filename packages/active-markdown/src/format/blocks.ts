@@ -78,9 +78,14 @@ function matching(tokens: readonly Token[], open: number, openType: string, clos
 }
 
 /** Token after `open` when it is the inline payload. */
-function inlineAfter(tokens: readonly Token[], open: number): Token[] | null | undefined {
+function inlineAfter(tokens: readonly Token[], open: number): Token | undefined {
   const next = tokens[open + 1]
-  return next?.type === 'inline' ? next.children : undefined
+  return next?.type === 'inline' ? next : undefined
+}
+
+/** Where the inline children of one block start, for inline math positions. */
+function inlineSource(context: BuildContext, block: Token): { lineOffset: number, fallbackLine: number } {
+  return { lineOffset: context.lineOffset, fallbackLine: block.map?.[0] ?? 0 }
 }
 
 /** `[!type] title`, anchored to the start of the quote's opening line. */
@@ -126,6 +131,15 @@ function calloutChildren(tokens: readonly Token[], open: number, close: number, 
 
 /** One display formula block, from the token that produced it and its TeX source. */
 function makeMathBlock(token: Token, tex: string, context: BuildContext): MathBlock {
+  const { sourceStartLine } = linesOf(token, context)
+  const meta = token.meta as { texLine?: unknown, texColumn?: unknown } | null
+  // A fence's TeX starts one line below the opening fence; a `$$` block carries
+  // the position of its first non-space character in the token meta.
+  const fenced = token.type !== 'math_block'
+  const texLine = fenced
+    ? sourceStartLine + 1
+    : typeof meta?.texLine === 'number' ? meta.texLine + context.lineOffset + 1 : sourceStartLine
+  const texColumn = !fenced && typeof meta?.texColumn === 'number' ? meta.texColumn : 1
   return {
     id: makeId(context, 'math', tex),
     type: 'math',
@@ -134,6 +148,8 @@ function makeMathBlock(token: Token, tex: string, context: BuildContext): MathBl
     text: tex,
     tex,
     display: true,
+    texLine,
+    texColumn,
   }
 }
 
@@ -146,7 +162,7 @@ function buildBlocks(tokens: readonly Token[], start: number, end: number, conte
     switch (token.type) {
       case 'heading_open': {
         const level = Number(token.tag.slice(1))
-        const inline = inlineOf(inlineAfter(tokens, index))
+        const inline = inlineOf(inlineAfter(tokens, index), inlineSource(context, token))
         const text = inlineText(inline)
         context.headingPath = [...context.headingPath.slice(0, level - 1), text]
         const block: HeadingBlock = {
@@ -164,7 +180,7 @@ function buildBlocks(tokens: readonly Token[], start: number, end: number, conte
         break
       }
       case 'paragraph_open': {
-        const inline = inlineOf(inlineAfter(tokens, index))
+        const inline = inlineOf(inlineAfter(tokens, index), inlineSource(context, token))
         const text = inlineText(inline)
         const block: ParagraphBlock = {
           id: makeId(context, 'paragraph', text),
@@ -378,7 +394,7 @@ function buildTable(tokens: readonly Token[], open: number, context: BuildContex
     else if (token.type === 'tr_open') row = []
     else if (token.type === 'th_open' || token.type === 'td_open') {
       const cell: TableCell = {
-        inline: inlineOf(inlineAfter(tokens, cursor)),
+        inline: inlineOf(inlineAfter(tokens, cursor), inlineSource(context, token)),
         header: token.type === 'th_open',
         align: alignmentOf(token),
       }

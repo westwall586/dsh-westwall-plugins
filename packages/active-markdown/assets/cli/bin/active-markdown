@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+command -v node >/dev/null 2>&1 || {
+  echo '[env/node-missing] 找不到 node：请先安装 Node.js 22.19 或更高版本（启动器）' >&2
+  exit 1
+}
+exec node "$dir/active-markdown.mjs" "$@"

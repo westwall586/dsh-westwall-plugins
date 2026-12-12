@@ -43,11 +43,24 @@ function mathBlock(state: StateBlock, startLine: number, endLine: number, silent
   const found = displayMathAt(lines, 0)
   if (found === null) return false
   if (silent) return true
+  // The validator needs the first TeX character, which may sit after the
+  // opening `$$` on its line or on a later line of the same block.
+  const combined = lines.slice(0, found.lines).join('\n')
+  const open = combined.indexOf('$$')
+  let texStart = open + 2
+  while (/\s/.test(combined[texStart] ?? '')) texStart += 1
+  const before = combined.slice(0, texStart)
+  const lineDelta = before.split('\n').length - 1
+  const relativeColumn = texStart - before.lastIndexOf('\n')
   const token = state.push('math_block', 'math', 0)
   token.block = true
   token.content = found.tex
   token.markup = '$$'
   token.map = [startLine, startLine + found.lines]
+  token.meta = {
+    texLine: startLine + lineDelta,
+    texColumn: state.tShift[startLine + lineDelta] + relativeColumn,
+  }
   state.line = startLine + found.lines
   return true
 }
@@ -65,6 +78,7 @@ function mathInline(state: StateInline, silent: boolean): boolean {
     const token = state.push('math_inline', 'math', 0)
     token.content = found.tex
     token.markup = '$'
+    token.meta = { offset: state.pos }
   }
   state.pos = found.end
   return true
@@ -129,12 +143,40 @@ interface InlineFrame {
   close?: (children: Inline[]) => Inline
 }
 
+/** Where an inline token's text starts in the source file. */
+export interface InlineSource {
+  /** Lines the front matter consumed above the body. */
+  lineOffset: number
+  /** Body-relative first line of the enclosing block, used when the inline token has no map. */
+  fallbackLine: number
+}
+
+/** Position of one inline formula's first TeX character. */
+function inlineMathPosition(token: Token, inline: Token, source: InlineSource): { line: number, column: number } {
+  // An inline token without a map can only be placed at the block start.
+  if (inline.map === null || inline.map === undefined) {
+    return { line: source.fallbackLine + 1 + source.lineOffset, column: 1 }
+  }
+  const offset = typeof token.meta?.offset === 'number' ? token.meta.offset : 0
+  const texOffset = offset + 1
+  const before = inline.content.slice(0, texOffset)
+  const lineDelta = before.split('\n').length - 1
+  return {
+    line: inline.map[0] + lineDelta + 1 + source.lineOffset,
+    // Columns count inside the inline content, so a list or quote marker shifts them.
+    column: texOffset - before.lastIndexOf('\n'),
+  }
+}
+
 /**
  * Turn one inline token's flat children into a tree.
- * @param tokens - an inline token's `children`.
+ * @param inline - the parser's inline token.
+ * @param source - where this block starts, for inline math positions.
  * @returns the inline tree, with unknown markers treated as text.
  */
-export function inlineOf(tokens: readonly Token[] | null | undefined): Inline[] {
+export function inlineOf(inline: Token | null | undefined, source: InlineSource): Inline[] {
+  if (inline === null || inline === undefined) return []
+  const tokens = inline.children
   if (tokens === null || tokens === undefined) return []
   const frames: InlineFrame[] = [{ children: [] }]
   const top = (): InlineFrame => frames[frames.length - 1]
@@ -149,7 +191,7 @@ export function inlineOf(tokens: readonly Token[] | null | undefined): Inline[] 
         push({ kind: 'code', text: token.content })
         break
       case 'math_inline':
-        push({ kind: 'math', tex: token.content })
+        push({ kind: 'math', tex: token.content, ...inlineMathPosition(token, inline, source) })
         break
       case 'softbreak': push({ kind: 'softbreak' }); break
       case 'hardbreak': push({ kind: 'hardbreak' }); break

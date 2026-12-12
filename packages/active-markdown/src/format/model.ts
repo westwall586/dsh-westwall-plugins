@@ -13,7 +13,14 @@ export type Inline =
   | { kind: 'del', children: Inline[] }
   | { kind: 'link', href: string, title?: string, children: Inline[] }
   | { kind: 'image', src: string, title?: string, alt: string }
-  | { kind: 'math', tex: string }
+  | {
+      kind: 'math'
+      tex: string
+      /** 1-based source line of the first TeX character. */
+      line: number
+      /** 1-based column of the first TeX character, counted inside the inline content. */
+      column: number
+    }
 
 export interface BlockBase {
   /** Stable within one document revision: type, text hash, and occurrence. */
@@ -68,6 +75,10 @@ export interface MathBlock extends BlockBase {
   type: 'math'
   tex: string
   display: true
+  /** 1-based source line of the first TeX character. */
+  texLine: number
+  /** 1-based source column of the first TeX character. */
+  texColumn: number
 }
 
 export interface TableCell {

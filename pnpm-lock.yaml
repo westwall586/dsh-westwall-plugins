@@ -84,6 +84,9 @@ importers:
       katex:
         specifier: 0.16.47
         version: 0.16.47
+      linkedom:
+        specifier: 0.18.15
+        version: 0.18.15
       markdown-it:
         specifier: 14.1.0
         version: 14.1.0

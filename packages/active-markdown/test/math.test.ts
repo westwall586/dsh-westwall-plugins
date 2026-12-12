@@ -16,8 +16,9 @@ function paragraphInline(source: string): Inline[] {
   return block.inline
 }
 
-function mathNodes(inline: readonly Inline[]): Inline[] {
-  return inline.filter(node => node.kind === 'math')
+/** Math nodes without their source positions; the position cases live in math-position.test.ts. */
+function mathNodes(inline: readonly Inline[]): { kind: 'math', tex: string }[] {
+  return inline.flatMap(node => (node.kind === 'math' ? [{ kind: 'math' as const, tex: node.tex }] : []))
 }
 
 test('行内 $…$ 切出来，一行可以有多个', () => {

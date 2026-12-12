@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "plugin": "0.0.1",
+  "engines": {
+    "mermaid": "11.15.0",
+    "katex": "0.16.47",
+    "markdownit": "14.1.0",
+    "linkedom": "0.18.15"
+  }
+}

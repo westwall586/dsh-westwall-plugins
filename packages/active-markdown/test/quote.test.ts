@@ -82,6 +82,7 @@ function request(overrides: Partial<QuoteRequest> = {}): QuoteRequest {
     phase: 'plain',
     label: '批注',
     title: '批注 · a.md · 1 条',
+    body: 'a.md · 1 条',
     detail: '1 条批注',
     ...overrides,
   }
@@ -139,7 +140,7 @@ test('插入的文本以人类标题开头并带标记行，摘要与文本首�
     label: '批注',
     title: 'docs/a.md',
     detail: '1 条批注',
-    body: '批注 · a.md · 1 条',
+    body: 'a.md · 1 条',
   })
 })
 

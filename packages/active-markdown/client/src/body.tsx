@@ -624,7 +624,6 @@ export function Body({
     [composeSessionId, path],
   )
   const phase = useInput(state => state.phase)
-  const composerDraft = useInput(state => state.draft)
   const composerBusy = phase === 'sending' || phase === 'submitting'
 
   // The run belongs to the file, not to this body: an unmount leaves it running, and
@@ -1072,7 +1071,9 @@ export function Body({
   const annotations = useMemo<Notes>(() => writer?.notes ?? NO_NOTES, [writer])
   const annotationList = snapshot.annotations
   const pendingReview = snapshot.pending
-  const attached = pendingReview !== null && composerDraft.includes(reviewMarker(pendingReview.roundId))
+  // Selector returns a boolean, so typing in the composer does not re-render the
+  // document; only the marker appearing or leaving does.
+  const attached = useInput(state => pendingReview !== null && state.draft.includes(reviewMarker(pendingReview.roundId)))
 
   // A tab keeps its change marks across a reload; another document starts clean.
   useEffect(() => {
@@ -1703,7 +1704,7 @@ export function Body({
     const current = latest.pending
     // A record whose chip is gone belongs to a removed quote; clear it before
     // this attach can be refused as a duplicate.
-    if (current !== null && !composerDraft.includes(reviewMarker(current.roundId))) {
+    if (current !== null && !attached) {
       const cleared = await bound.quote.detach(current.roundId)
       if (cleared.status === 'failed') {
         setAttachError(t('annotate.attachFailed', { message: cleared.message }))
@@ -1725,6 +1726,7 @@ export function Body({
       phase,
       label: t('annotate.drawer.title'),
       title: t('annotate.quoteTitle', { name, count: latest.annotations.length }),
+      body: t('annotate.quoteBody', { name, count: latest.annotations.length }),
       detail: t('annotate.quoteDetail', { count: latest.annotations.length }),
     })
     setAttachBusy(false)
@@ -1736,7 +1738,7 @@ export function Body({
       ? t('annotate.attachFailed', { message: result.message })
       : refusalText(result.reason, t))
   }, [
-    bound, state, composerBusy, annotations, composerDraft, inputActions, phase,
+    bound, state, composerBusy, annotations, attached, inputActions, phase,
     hub, composeSessionId, displayPath, unlocatableNow, editedSinceOpen, t,
   ])
 
@@ -1894,19 +1896,15 @@ export function Body({
     if (undo !== null) clearTimeout(undo.timer)
     setUndo(null)
     setNotice(null)
+    // With a quote in the composer, clearing the working list keeps the pending
+    // record: the quote is frozen and still owns the send-time clear. Removing
+    // the chip is the only way to drop the round.
     const pending = annotations.getSnapshot().pending
-    if (pending !== null) {
-      const detached = await bound.quote.detach(pending.roundId)
-      if (detached.status === 'failed') {
-        setNotice({ text: t('annotate.attachFailed', { message: detached.message }), undo: false })
-        return
-      }
-      hub.remove(bound.ref, pending.roundId)
-    }
-    void annotations.clear().then((result) => {
+    const write = pending === null ? annotations.clear() : annotations.write([])
+    void write.then((result) => {
       if (result.status === 'failed') setNotice({ text: result.message, undo: false })
     })
-  }, [bound, annotations, undo, composerBusy, hub, t])
+  }, [bound, annotations, undo, composerBusy, t])
 
   const locateAnnotation = useCallback((annotation: Annotation): void => {
     const textStart = annotation.kind === 'text'

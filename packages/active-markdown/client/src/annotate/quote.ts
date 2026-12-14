@@ -35,8 +35,10 @@ export interface QuoteRequest {
   phase: InputPhase
   /** Localized chip label, the drawer title. */
   label: string
-  /** Localized human title; the quote's first line and the chip body. */
+  /** Localized human title; the quote's first line. */
   title: string
+  /** Localized chip body; the label already says 批注, so this repeats only the file and count. */
+  body: string
   /** Localized count line for the chip detail. */
   detail: string
 }
@@ -119,7 +121,7 @@ export function createQuoteController(deps: QuoteDeps): QuoteController {
       label: request.label,
       title: request.sourcePath,
       detail: request.detail,
-      body: request.title,
+      body: request.body,
     }
     let accepted: boolean
     try {

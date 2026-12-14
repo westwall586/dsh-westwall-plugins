@@ -36,7 +36,7 @@ export async function callTranslation(input) {
             provider: input.provider,
             model: input.model,
             system: input.system,
-            messages: [{ role: 'user', content: [{ type: 'text', text: input.text }] }],
+            messages: input.messages,
             temperature: 0,
             maxTokens: input.maxTokens,
             purpose: TRANSLATE_PURPOSE,

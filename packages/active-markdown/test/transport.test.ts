@@ -14,6 +14,10 @@ const WIRE_PARAMETERS: Record<string, string[]> = {
     'sessionId', 'path', 'text', 'lang', 'provider', 'model', 'promptVersion', 'extraInstruction',
     'translateComments',
   ],
+  repair: [
+    'sessionId', 'path', 'sourceText', 'translatedText', 'sectionText', 'expectedLines', 'priorAttempts',
+    'lang', 'provider', 'model', 'promptVersion', 'extraInstruction', 'translateComments',
+  ],
   cacheGet: ['text', 'lang', 'provider', 'model', 'promptVersion', 'extraInstruction', 'translateComments'],
   cachePut: [
     'text', 'translated', 'lang', 'provider', 'model', 'promptVersion', 'extraInstruction',
@@ -37,6 +41,7 @@ const WIRE_PARAMETERS: Record<string, string[]> = {
 const HOST_PARAMETERS: Record<string, string[]> = {
   ...WIRE_PARAMETERS,
   translate: [...WIRE_PARAMETERS.translate, 'signal'],
+  repair: [...WIRE_PARAMETERS.repair, 'signal'],
 }
 
 function parameterNames(method: Function): string[] {
@@ -104,7 +109,7 @@ test('客户端描述符与 Host 的线参数逐项一致', () => {
       assert.equal(parameter.codec, descriptor.result)
     }
     const cancellation = (descriptor as { cancellation?: unknown }).cancellation
-    if (descriptor.method === 'translate') {
+    if (descriptor.method === 'translate' || descriptor.method === 'repair') {
       assert.deepEqual(cancellation, { parameter: 'signal' })
     } else {
       assert.equal(cancellation, undefined, `${descriptor.method} 不声明取消`)
@@ -167,6 +172,10 @@ function recordingNamespace(answers: Answers = {}): { namespace: Namespace, call
     async translate(...args: unknown[]) {
       record('translate', args)
       return { ok: true, value: { text: '译文' } }
+    },
+    async repair(...args: unknown[]) {
+      record('repair', args)
+      return { ok: true, value: { text: '## 节' } }
     },
     async cacheGet(...args: unknown[]) {
       record('cacheGet', args)
@@ -254,6 +263,43 @@ test('桥接方法按 Host 的线序传参', async () => {
 
   await bridge.load({ sessionId: 's1', path: 'a.md', lang: 'zh' })
   assert.deepEqual(calls.at(-1), { method: 'translationLoad', args: ['s1', 'a.md', 'zh'] })
+})
+
+test('修复桥接按 Host 的线序传参，取消信号追加在末尾', async () => {
+  const { namespace, calls } = recordingNamespace()
+  const bridge = createBridge(namespace)
+  const attempts = [{ sectionText: '## 节', expectedLines: 4, output: '旧译' }]
+  const request = {
+    sessionId: 's1',
+    path: 'a.md',
+    sourceText: '原文',
+    translatedText: '初译',
+    sectionText: '## 节',
+    expectedLines: 4,
+    priorAttempts: attempts,
+    lang: 'zh',
+    promptVersion: 'v1',
+    translateComments: true,
+  }
+
+  assert.equal(await bridge.repair(request), '## 节')
+  assert.deepEqual(calls.at(-1), {
+    method: 'repair',
+    args: ['s1', 'a.md', '原文', '初译', '## 节', 4, attempts, 'zh', '', '', 'v1', '', true],
+  })
+
+  const controller = new AbortController()
+  await bridge.repair(
+    { ...request, provider: 'p', model: 'm', extraInstruction: '术语保留英文', translateComments: false },
+    controller.signal,
+  )
+  assert.deepEqual(calls.at(-1), {
+    method: 'repair',
+    args: [
+      's1', 'a.md', '原文', '初译', '## 节', 4, attempts, 'zh', 'p', 'm', 'v1', '术语保留英文', false,
+      controller.signal,
+    ],
+  })
 })
 
 test('批注桥接按 Host 的线序传参，空结果按 null 返回', async () => {

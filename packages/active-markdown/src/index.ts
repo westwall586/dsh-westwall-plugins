@@ -38,10 +38,13 @@ import {
 import { LANGUAGES } from './translate/language.ts'
 import { PROMPT_VERSION } from './translate/prompt.ts'
 import {
+  repairRequest,
   translateRequest,
   TranslateError,
   type DescribeView,
   type ModelSelection,
+  type RepairAttemptInput,
+  type RepairInput,
   type TranslateErrorCode,
   type TranslateInput,
   type TranslateView,
@@ -183,6 +186,48 @@ export default class ActiveMarkdown extends TypertRemoteService {
     }
     return this.call(() =>
       translateRequest({
+        llm: this.llm(),
+        readDefault: () => this.readDefaultSelection(),
+        request,
+        ...(signal === undefined ? {} : { signal }),
+      }),
+    )
+  }
+
+  /** Continue the same translation conversation to re-translate one section. */
+  async repair(
+    sessionId: string,
+    path: string,
+    sourceText: string,
+    translatedText: string,
+    sectionText: string,
+    expectedLines: number,
+    priorAttempts: RepairAttemptInput[],
+    lang: string,
+    provider?: string,
+    model?: string,
+    promptVersion?: string,
+    extraInstruction?: string,
+    translateComments?: boolean,
+    signal?: AbortSignal,
+  ): Promise<TranslateView> {
+    const request: RepairInput = {
+      sessionId,
+      path,
+      sourceText,
+      translatedText,
+      sectionText,
+      expectedLines,
+      priorAttempts,
+      lang,
+      ...(provider === undefined ? {} : { provider }),
+      ...(model === undefined ? {} : { model }),
+      promptVersion: textField(promptVersion),
+      translateComments: this.commentsFor(translateComments),
+      ...(extraInstruction === undefined ? {} : { extraInstruction }),
+    }
+    return this.call(() =>
+      repairRequest({
         llm: this.llm(),
         readDefault: () => this.readDefaultSelection(),
         request,
@@ -548,7 +593,7 @@ function textField(value: unknown): string {
 }
 
 const METHODS = [
-  'describe', 'translate', 'cacheGet', 'cachePut', 'translationSave', 'translationLoad',
+  'describe', 'translate', 'repair', 'cacheGet', 'cachePut', 'translationSave', 'translationLoad',
   'annotationLoad', 'annotationSave', 'annotationClear', 'annotationPending',
   'changeMarks',
   'editCheck', 'writeText',

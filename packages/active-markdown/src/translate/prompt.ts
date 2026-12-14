@@ -5,7 +5,7 @@
 import { languageLabelOf } from './language.ts'
 
 /** Changing the prompt requires bumping this, because it is part of every cache key. */
-export const PROMPT_VERSION = 'am.translate.v5'
+export const PROMPT_VERSION = 'am.translate.v6'
 
 const LANG_PLACEHOLDER = '{{lang}}'
 const COMMENT_RULE_PLACEHOLDER = '{{commentRule}}'
@@ -112,4 +112,43 @@ export function buildSystemPrompt(input: PromptInput): string {
   const extra = input.extraInstruction?.trim() ?? ''
   if (extra === '') return base
   return `${base}\n\n# 本次补充要求\n${extra}`
+}
+
+export interface RepairMessageInput {
+  /** The source lines of the one section that must be translated again. */
+  readonly sectionText: string
+  /** The line count that section must keep. */
+  readonly expectedLines: number
+  /** The best earlier repair output for the same section, when there is one. */
+  readonly previousOutput?: string
+}
+
+/** The line count repair feedback quotes; same normalization as the client's validation. */
+function textLines(text: string): number {
+  return text.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n').length
+}
+
+/**
+ * One repair turn: the problem section and its line budget, never the whole
+ * document again. The system prompt still supplies the language and the
+ * line-for-line contract.
+ * @param input - the section, the lines it must produce, and optional feedback.
+ * @returns the user message for one appended repair turn.
+ */
+export function buildRepairMessage(input: RepairMessageInput): string {
+  const lines = [
+    '# 只重译这一节',
+    `这一节原文共 ${input.expectedLines} 行，译文也必须正好 ${input.expectedLines} 行。`,
+  ]
+  if (input.previousOutput !== undefined) {
+    lines.push(`上一版这一节有 ${textLines(input.previousOutput)} 行，请调整到 ${input.expectedLines} 行。`)
+  }
+  lines.push(
+    '只输出这一节的译文，不要输出整篇文档，不要加任何说明。',
+    '',
+    '--- 这一节的原文 ---',
+    input.sectionText,
+    '--- 原文结束 ---',
+  )
+  return lines.join('\n')
 }

@@ -13,7 +13,7 @@ import { type AnnotationSaveView } from './annotate/store.ts';
 import type { Annotation, AnnotationDraft, PendingReview } from './annotate/schema.ts';
 import { type ChangeMarksView } from './changes.ts';
 import { type CachedTranslation, type CachePutView } from './translate/cache.ts';
-import { type DescribeView, type TranslateView } from './translate/request.ts';
+import { type DescribeView, type RepairAttemptInput, type TranslateView } from './translate/request.ts';
 import { type TranslationLoadView, type TranslationSaveView } from './translate/store.ts';
 import { type EditCheckResult, type WriteIntent, type WriteTextResult } from './edit/write.ts';
 declare module '@deepseek-ai/dsh-typert-protocol' {
@@ -35,6 +35,8 @@ export default class ActiveMarkdown extends TypertRemoteService {
     static Config: unknown;
     constructor(ctx: Context);
     translate(sessionId: string, path: string, text: string, lang: string, provider?: string, model?: string, promptVersion?: string, extraInstruction?: string, translateComments?: boolean, signal?: AbortSignal): Promise<TranslateView>;
+    /** Continue the same translation conversation to re-translate one section. */
+    repair(sessionId: string, path: string, sourceText: string, translatedText: string, sectionText: string, expectedLines: number, priorAttempts: RepairAttemptInput[], lang: string, provider?: string, model?: string, promptVersion?: string, extraInstruction?: string, translateComments?: boolean, signal?: AbortSignal): Promise<TranslateView>;
     describe(): DescribeView;
     /** Read an automatic cache entry without touching the model. */
     cacheGet(text: string, lang: string, provider?: string, model?: string, promptVersion?: string, extraInstruction?: string, translateComments?: boolean): Promise<CachedTranslation | null>;

@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import { readdir, readFile } from 'node:fs/promises'
 
 import { DEFAULT_LANGUAGE, LANGUAGES, languageLabelOf } from '../src/translate/language.ts'
-import { buildSystemPrompt, PROMPT_VERSION } from '../src/translate/prompt.ts'
+import { buildRepairMessage, buildSystemPrompt, PROMPT_VERSION } from '../src/translate/prompt.ts'
 
 test('提示词版本是可进缓存键的固定串', () => {
-  assert.equal(PROMPT_VERSION, 'am.translate.v5')
+  assert.equal(PROMPT_VERSION, 'am.translate.v6')
 })
 
 test('语言表把 code 映射到 label，未知 code 以自身作为 label', () => {
@@ -82,6 +82,24 @@ test('补充要求只在非空时追加到末尾', () => {
 
   const blank = buildSystemPrompt({ lang: 'zh', translateComments: true, extraInstruction: '   ' })
   assert.equal(blank, plain)
+})
+
+test('修复消息只带问题节与目标行数，不带整篇原文', () => {
+  const message = buildRepairMessage({ sectionText: '## Setup\n\nOne.\nTwo.', expectedLines: 4 })
+  assert.match(message, /这一节原文共 4 行/)
+  assert.match(message, /译文也必须正好 4 行/)
+  assert.match(message, /## Setup\n\nOne\.\nTwo\./)
+  assert.doesNotMatch(message, /# Guide/)
+  assert.doesNotMatch(message, /上一版/)
+})
+
+test('同一节有上一版修复输出时给出它的行数', () => {
+  const message = buildRepairMessage({
+    sectionText: '## Setup\n\nOne.\nTwo.',
+    expectedLines: 4,
+    previousOutput: '## 安装\n\n一。\n二。\n三。\n',
+  })
+  assert.match(message, /上一版这一节有 5 行，请调整到 4 行/)
 })
 
 test('提示词正文与语言 label 不在客户端源码图里', async () => {

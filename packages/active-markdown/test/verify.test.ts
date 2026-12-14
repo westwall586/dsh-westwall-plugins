@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { aligned, alignOf, type Alignment } from '../client/src/translate/verify.ts'
+import { aligned, alignOf, mismatchSection, type Alignment } from '../client/src/translate/verify.ts'
 
 const SOURCE = '# Guide\n\nIntro line.\n\n## Setup\n\nBody.\n'
 const TRANSLATED = '# 指南\n\n简介。\n\n## 安装\n\n正文。\n'
@@ -107,4 +107,61 @@ test('标题全对但行数不同也不算对齐', () => {
   assert.equal(alignment.headingBreak, null)
   assert.notEqual(alignment.sourceLines, alignment.translatedLines)
   assert.equal(aligned(alignment), false)
+})
+
+test('总行数一致时就近返回 null，不做定位', () => {
+  assert.equal(mismatchSection(SOURCE, TRANSLATED), null)
+  assert.equal(mismatchSection('# A\n\nBody.\n', '# 甲\n\n正文。\n'), null)
+})
+
+test('中段少一行时定位到该标题区间', () => {
+  const source = '# Guide\n\nIntro.\n\n## Setup\n\nOne.\nTwo.\nThree.\n\n## Usage\n\nUse it.\n'
+  const translated = '# 指南\n\n简介。\n\n## 安装\n\n一。\n二。\n\n## 用法\n\n使用。\n'
+  assert.deepEqual(mismatchSection(source, translated), {
+    source: { start: 4, end: 9 },
+    translated: { start: 4, end: 8 },
+    sectionText: '## Setup\n\nOne.\nTwo.\nThree.',
+    expectedLines: 5,
+  })
+})
+
+test('标题全对、多出的行在结尾时定位到尾部区间', () => {
+  const source = '# A\nIntro.\n\n## B\nBody.\n\n## C\nTail.\n'
+  const translated = '# 甲\n介绍。\n\n## 乙\n正文。\n\n## 丙\n尾巴。\n更多。\n'
+  assert.deepEqual(mismatchSection(source, translated), {
+    source: { start: 6, end: 8 },
+    translated: { start: 6, end: 9 },
+    sectionText: '## C\nTail.',
+    expectedLines: 2,
+  })
+})
+
+test('没有标题时整篇作为一节', () => {
+  assert.deepEqual(mismatchSection('one\ntwo\nthree\n', '一\n二\n'), {
+    source: { start: 0, end: 3 },
+    translated: { start: 0, end: 2 },
+    sectionText: 'one\ntwo\nthree',
+    expectedLines: 3,
+  })
+})
+
+test('标题数量一致但级别不同时仍按区间序号定位', () => {
+  const source = '# A\n\nOne.\n\n## B\n\nTwo.\n'
+  const translated = '# 甲\n\n一。\n\n### 乙\n\n二。\n\n多余。\n'
+  assert.deepEqual(mismatchSection(source, translated), {
+    source: { start: 4, end: 7 },
+    translated: { start: 4, end: 9 },
+    sectionText: '## B\n\nTwo.',
+    expectedLines: 3,
+  })
+})
+
+test('标题数量不一致且没有匹配标题时不猜区间', () => {
+  assert.equal(mismatchSection('# A\n\nOne.\n', '### 甲\n\n一。\n\n## Extra\n\n二。\n'), null)
+})
+
+test('只有空行分隔符不同时不触发修复', () => {
+  const source = '# A\n\nOne.\nTwo.\n\n## B\n\nEnd.\n'
+  const translated = '# 甲\n\n一。\n二。\n\n\n## 乙\n\n尾。\n'
+  assert.equal(mismatchSection(source, translated), null)
 })

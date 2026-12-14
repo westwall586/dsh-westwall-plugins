@@ -1,17 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import type { LlmCallOptions, LlmLike, LlmStreamChunk } from '../src/translate/call.ts'
+import type { LlmCallOptions, LlmLike, LlmMessage, LlmStreamChunk } from '../src/translate/call.ts'
 import { FALLBACK_MAX_TOKENS } from '../src/translate/call.ts'
 import {
+  MAX_PRIOR_ATTEMPTS,
   MAX_TEXT_BYTES,
+  repairRequest,
   resolveModel,
   translateRequest,
   TranslateError,
+  type RepairAttemptInput,
+  type RepairInput,
   type TranslateErrorCode,
   type TranslateInput,
 } from '../src/translate/request.ts'
-import { PROMPT_VERSION } from '../src/translate/prompt.ts'
+import { buildSystemPrompt, PROMPT_VERSION } from '../src/translate/prompt.ts'
 
 interface FakeLlmOptions {
   readonly chunks?: readonly string[]
@@ -232,4 +236,131 @@ test('resolveModel 只看显式半与默认半', () => {
     () => resolveModel({ readDefault: () => null }),
     (error: unknown) => error instanceof TranslateError && error.code === 'no-model',
   )
+})
+
+const REPAIR_SOURCE = '# Guide\n\nIntro.\n\n## Setup\n\nOne.\nTwo.\n'
+const REPAIR_TRANSLATED = '# 指南\n\n简介。\n\n## 安装\n\n一。\n'
+const REPAIR_SECTION = '## Setup\n\nOne.\nTwo.'
+
+function repair(overrides: Partial<RepairInput> = {}): RepairInput {
+  return {
+    sessionId: 'session-1',
+    path: 'docs/README.md',
+    sourceText: REPAIR_SOURCE,
+    translatedText: REPAIR_TRANSLATED,
+    sectionText: REPAIR_SECTION,
+    expectedLines: 4,
+    priorAttempts: [],
+    lang: 'zh',
+    promptVersion: PROMPT_VERSION,
+    translateComments: true,
+    ...overrides,
+  }
+}
+
+/** The only text a message carries. */
+function messageText(message: LlmMessage): string {
+  return message.content.map(part => part.text).join('')
+}
+
+function attempt(overrides: Partial<RepairAttemptInput> = {}): RepairAttemptInput {
+  return { sectionText: REPAIR_SECTION, expectedLines: 4, output: '## 安装\n\n一。\n二。', ...overrides }
+}
+
+test('repair 续同一次会话：全文 user、全文 assistant、历史轮次、当前节', async () => {
+  const { llm, calls } = fakeLlm({ chunks: ['## 安装\n\n一。\n二。\n'] })
+  await repairRequest({
+    llm,
+    readDefault: () => DEFAULT_SELECTION,
+    request: repair({ priorAttempts: [attempt()] }),
+  })
+
+  const messages = calls[0]!.messages
+  assert.equal(messages.length, 5)
+  assert.deepEqual(messages[0], { role: 'user', content: [{ type: 'text', text: REPAIR_SOURCE }] })
+
+  const firstReply = messages[1]!
+  assert.equal(firstReply.role, 'assistant')
+  assert.deepEqual(firstReply.content, [{ type: 'text', text: REPAIR_TRANSLATED }])
+  if (firstReply.role !== 'assistant') throw new Error('unreachable')
+  assert.deepEqual(firstReply.source, { kind: 'model', provider: 'deepseek', model: 'deepseek-chat' })
+  assert.equal(typeof firstReply.id, 'string')
+  assert.ok(firstReply.id.length > 0)
+
+  assert.equal(messages[2]!.role, 'user')
+  assert.match(messageText(messages[2]!), /## Setup/)
+  assert.doesNotMatch(messageText(messages[2]!), /# Guide/, '修复消息不再带整篇原文')
+  assert.doesNotMatch(messageText(messages[2]!), /上一版/, '第一次修复没有上一版')
+
+  assert.equal(messages[3]!.role, 'assistant')
+  assert.deepEqual(messages[3]!.content, [{ type: 'text', text: attempt().output }])
+
+  assert.equal(messages[4]!.role, 'user')
+  assert.match(messageText(messages[4]!), /## Setup/)
+  assert.match(messageText(messages[4]!), /上一版这一节有 4 行/)
+
+  assert.equal(calls[0]!.purpose, 'activeMarkdown.translate')
+  assert.equal(calls[0]!.system, buildSystemPrompt({ lang: 'zh', translateComments: true }))
+})
+
+test('两轮历史按顺序回放，模型身份进入每条 assistant 消息', async () => {
+  const first = attempt()
+  const second = attempt({ sectionText: '## Usage\n\nUse.', expectedLines: 2, output: '## 用法\n\n使用。' })
+  const { llm, calls } = fakeLlm({ chunks: ['## 安装\n\n一。\n二。\n'] })
+  await repairRequest({
+    llm,
+    readDefault: () => DEFAULT_SELECTION,
+    request: repair({ priorAttempts: [first, second] }),
+  })
+
+  const messages = calls[0]!.messages
+  assert.deepEqual(messages.map(message => message.role), [
+    'user', 'assistant', 'user', 'assistant', 'user', 'assistant', 'user',
+  ])
+  assert.deepEqual(messages[3]!.content, [{ type: 'text', text: first.output }])
+  assert.deepEqual(messages[5]!.content, [{ type: 'text', text: second.output }])
+  const last = messages[6]!
+  assert.match(messageText(last), /## Setup/)
+  assert.doesNotMatch(messageText(last), /上一版/, '上一版是另一节，不给行数反馈')
+  for (const message of messages) {
+    if (message.role !== 'assistant') continue
+    assert.deepEqual(message.source, { kind: 'model', provider: 'deepseek', model: 'deepseek-chat' })
+  }
+})
+
+test('修复历史的长度、行数与空文本都在边界拒绝', async () => {
+  const { llm } = fakeLlm({ chunks: ['译文'] })
+  const readDefault = () => DEFAULT_SELECTION
+
+  assert.equal(MAX_PRIOR_ATTEMPTS, 2)
+  await expectCode('invalid-text', () => repairRequest({
+    llm, readDefault, request: repair({ priorAttempts: [attempt(), attempt(), attempt()] }),
+  }))
+  await expectCode('invalid-text', () => repairRequest({
+    llm, readDefault, request: repair({ expectedLines: 0 }),
+  }))
+  await expectCode('invalid-text', () => repairRequest({
+    llm, readDefault, request: repair({ expectedLines: -2 }),
+  }))
+  await expectCode('invalid-text', () => repairRequest({
+    llm, readDefault, request: repair({ expectedLines: 1.5 }),
+  }))
+  await expectCode('invalid-text', () => repairRequest({
+    llm, readDefault, request: repair({ expectedLines: Number.NaN }),
+  }))
+  await expectCode('invalid-text', () => repairRequest({
+    llm, readDefault, request: repair({ sectionText: '   ' }),
+  }))
+  await expectCode('invalid-text', () => repairRequest({
+    llm, readDefault, request: repair({ sourceText: '' }),
+  }))
+  await expectCode('invalid-text', () => repairRequest({
+    llm, readDefault, request: repair({ translatedText: '' }),
+  }))
+  await expectCode('prompt-version', () => repairRequest({
+    llm, readDefault, request: repair({ promptVersion: 'am.translate.v0' }),
+  }))
+  await expectCode('llm-unavailable', () => repairRequest({
+    llm: null, readDefault, request: repair(),
+  }))
 })

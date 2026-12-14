@@ -13,10 +13,28 @@ export interface LlmTextContent {
   readonly text: string
 }
 
-export interface LlmMessage {
+/** The opening turn; a hand-built one-shot user input carries no durable identity. */
+export interface LlmUserMessage {
   readonly role: 'user'
   readonly content: readonly LlmTextContent[]
 }
+
+/** Where a model-produced assistant turn came from, required to replay it as history. */
+export interface LlmModelSource {
+  readonly kind: 'model'
+  readonly provider: string
+  readonly model: string
+}
+
+/** A model reply replayed as conversation history for a later turn in the same call. */
+export interface LlmAssistantMessage {
+  readonly role: 'assistant'
+  readonly id: string
+  readonly content: readonly LlmTextContent[]
+  readonly source: LlmModelSource
+}
+
+export type LlmMessage = LlmUserMessage | LlmAssistantMessage
 
 export interface LlmCallOptions {
   readonly provider: string
@@ -74,7 +92,8 @@ export interface CallTranslationInput {
   readonly model: string
   readonly maxTokens: number
   readonly system: string
-  readonly text: string
+  /** The whole conversation the provider sees, in order. */
+  readonly messages: readonly LlmMessage[]
   readonly signal?: AbortSignal
 }
 
@@ -103,7 +122,7 @@ export async function callTranslation(input: CallTranslationInput): Promise<Call
       provider: input.provider,
       model: input.model,
       system: input.system,
-      messages: [{ role: 'user', content: [{ type: 'text', text: input.text }] }],
+      messages: input.messages,
       temperature: 0,
       maxTokens: input.maxTokens,
       purpose: TRANSLATE_PURPOSE,

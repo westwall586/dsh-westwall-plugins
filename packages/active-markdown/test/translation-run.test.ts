@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import type { HostBridge } from '../client/src/context.ts'
+import type { HostBridge, RepairRequest } from '../client/src/context.ts'
 import { createDocumentStore } from '../client/src/store/document.ts'
 import type { TranslationRun } from '../client/src/store/kernel/translation.ts'
 import type { ReadyTranslation, TranslationState } from '../client/src/translate/state.ts'
+import { aligned } from '../client/src/translate/verify.ts'
 
 const SESSION = 's1'
 const PATH = '/w/a.md'
@@ -17,18 +18,32 @@ interface Harness {
   run: TranslationRun
   calls: string[]
   signals: AbortSignal[]
+  repairs: RepairRequest[]
+  repairSignals: AbortSignal[]
   /** Release one pending translation call with the text it should answer. */
   reply(text: string): void
+  /** Release one pending repair call with the section it should answer. */
+  replyRepair(text: string): void
+}
+
+interface HarnessOptions {
+  /** A stored translation the automatic cache answers with. */
+  readonly cacheHit?: string
+  /** Make the repair call fail with this error instead of waiting. */
+  readonly repairError?: Error
 }
 
 function flush(): Promise<void> {
   return new Promise((resolve) => { setTimeout(resolve, 0) })
 }
 
-function harness(): Harness {
+function harness(options: HarnessOptions = {}): Harness {
   const calls: string[] = []
   const signals: AbortSignal[] = []
+  const repairs: RepairRequest[] = []
+  const repairSignals: AbortSignal[] = []
   const pending: Array<{ resolve: (text: string) => void, reject: (error: unknown) => void }> = []
+  const pendingRepairs: Array<{ resolve: (text: string) => void, reject: (error: unknown) => void }> = []
   const bridge = {
     async describe() {
       return {
@@ -38,7 +53,11 @@ function harness(): Harness {
       }
     },
     async cacheGet() {
-      return null
+      if (options.cacheHit === undefined) return null
+      return {
+        text: options.cacheHit,
+        meta: { promptVersion: 'am.translate.v2', lang: 'zh', provider: 'deepseek', model: 'chat' },
+      }
     },
     async cachePut() {},
     async save(request: { translated: string }) {
@@ -52,6 +71,15 @@ function harness(): Harness {
         signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
       })
     },
+    repair(request: RepairRequest, signal?: AbortSignal) {
+      repairs.push(request)
+      if (signal !== undefined) repairSignals.push(signal)
+      if (options.repairError !== undefined) return Promise.reject(options.repairError)
+      return new Promise<string>((resolve, reject) => {
+        pendingRepairs.push({ resolve, reject })
+        signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+      })
+    },
   }
   const documents = createDocumentStore({ host: async () => bridge as unknown as HostBridge })
   return {
@@ -59,9 +87,16 @@ function harness(): Harness {
     run: documents.runFor(SESSION, PATH),
     calls,
     signals,
+    repairs,
+    repairSignals,
     reply(text) {
       const next = pending.shift()
       assert.ok(next !== undefined, '没有挂起的翻译请求')
+      next.resolve(text)
+    },
+    replyRepair(text) {
+      const next = pendingRepairs.shift()
+      assert.ok(next !== undefined, '没有挂起的修复请求')
       next.resolve(text)
     },
   }
@@ -160,4 +195,90 @@ test('磁盘上的译文只在还没有状态时放进来', async () => {
   h.run.restore(restored)
   const running: TranslationState = h.run.getState()
   assert.equal(running.status, 'running', '正在跑的那次不被旧结果顶掉')
+})
+
+const UNALIGNED = '# 标题\n\n正文。\n'
+
+test('首次翻译行数不一致时续会话修复，拼回后对齐', async () => {
+  const h = harness()
+  h.run.start(source(), '', false, true)
+  await flush()
+  assert.equal(h.calls.length, 1)
+
+  h.reply(UNALIGNED)
+  await flush()
+  assert.equal(h.repairs.length, 1)
+  assert.equal(h.repairs[0]!.translatedText, UNALIGNED, '修复请求带初始译文 chunk')
+  assert.equal(h.repairs[0]!.expectedLines, 5)
+  assert.equal(h.repairs[0]!.sourceText, SOURCE.trimEnd())
+
+  h.replyRepair(TRANSLATED)
+  await flush()
+  await flush()
+
+  const state = h.run.getState() as ReadyTranslation
+  assert.equal(state.status, 'ready')
+  assert.equal(aligned(state.alignment), true)
+  assert.equal(state.text, TRANSLATED.trimEnd())
+})
+
+test('重新翻译（repair=false）不进入修复', async () => {
+  const h = harness()
+  h.run.start(source(), '', false, false)
+  await flush()
+  h.reply(UNALIGNED)
+  await flush()
+  await flush()
+
+  assert.equal(h.repairs.length, 0)
+  const state = h.run.getState() as ReadyTranslation
+  assert.equal(state.status, 'ready')
+  assert.equal(aligned(state.alignment), false)
+})
+
+test('缓存命中不修复，也不调模型', async () => {
+  const h = harness({ cacheHit: TRANSLATED })
+  h.run.start(source(), '', true, true)
+  await flush()
+  await flush()
+  await flush()
+
+  assert.equal(h.calls.length, 0)
+  assert.equal(h.repairs.length, 0)
+  const state = h.run.getState() as ReadyTranslation
+  assert.equal(state.status, 'ready')
+  assert.equal(state.text, TRANSLATED)
+})
+
+test('修复调用失败时整次翻译仍以当前译文结束', async () => {
+  const h = harness({ repairError: new Error('rate limited') })
+  h.run.start(source(), '', false, true)
+  await flush()
+  h.reply(UNALIGNED)
+  await flush()
+  await flush()
+  await flush()
+
+  assert.equal(h.repairs.length, 1)
+  const state = h.run.getState() as ReadyTranslation
+  assert.equal(state.status, 'ready')
+  assert.equal(state.text, UNALIGNED.trimEnd())
+  assert.equal(aligned(state.alignment), false)
+})
+
+test('修复中取消会结束运行，晚到的修复结果不写回', async () => {
+  const h = harness()
+  h.run.start(source(), '', false, true)
+  await flush()
+  h.reply(UNALIGNED)
+  await flush()
+  assert.equal(h.repairs.length, 1)
+
+  h.run.abort()
+  assert.equal(h.run.getState().status, 'idle')
+  assert.equal(h.repairSignals[0]?.aborted, true)
+
+  h.replyRepair(TRANSLATED)
+  await flush()
+  assert.equal(h.run.getState().status, 'idle')
 })

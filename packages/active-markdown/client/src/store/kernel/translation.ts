@@ -8,6 +8,7 @@
 import type { DescribeView, HostBridge, ModelChoice, TranslationMeta } from '../../context.ts'
 import { parseDocument } from '../../../../src/format/blocks.ts'
 import { assembleTranslation, normalize, planTranslation } from '../../translate/plan.ts'
+import { repairChunk } from '../../translate/repair.ts'
 import type { PromptRun, ReadyTranslation, TranslationState } from '../../translate/state.ts'
 import { readyState } from '../../translate/state.ts'
 import { aligned } from '../../translate/verify.ts'
@@ -45,7 +46,12 @@ export interface TranslationRun {
    * 接受一次来自 UI 的运行意图。正在跑且意图一致时什么都不做：重挂载的 body
    * 不能把已经在跑的那次再发一遍。
    */
-  start(source: RunSource, extraInstruction: string, reuseStored: boolean): void
+  /**
+   * @param repair - whether this run may continue the model conversation to fix
+   * an unaligned chunk. First translation only: retranslate, a failed save
+   * retry, and a cache hit never repair.
+   */
+  start(source: RunSource, extraInstruction: string, reuseStored: boolean, repair?: boolean): void
   /**
    * 把一份已完成但没有落盘的译文写进工作区（缓存命中、写失败后的重试）。
    * 有意重发翻译请求：那一轮没有模型调用，只差这一次写。
@@ -61,16 +67,24 @@ interface Intent {
   readonly source: RunSource
   readonly instruction: string
   readonly reuseStored: boolean
+  readonly repair: boolean
 }
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-function sameIntent(intent: Intent, source: RunSource, extraInstruction: string, reuseStored: boolean): boolean {
+function sameIntent(
+  intent: Intent,
+  source: RunSource,
+  extraInstruction: string,
+  reuseStored: boolean,
+  repair: boolean,
+): boolean {
   return intent.source.text === source.text
     && intent.instruction === extraInstruction
     && intent.reuseStored === reuseStored
+    && intent.repair === repair
 }
 
 /** 让一次普通翻译也带上整套模型选择：缓存与落盘的 key 是整份设置，不能只带 lang。 */
@@ -152,8 +166,8 @@ export function createTranslationRun(deps: TranslationRunDeps): TranslationRun {
       }
     },
 
-    start(source, extraInstruction, reuseStored) {
-      if (state.status === 'running' && intent !== null && sameIntent(intent, source, extraInstruction, reuseStored)) return
+    start(source, extraInstruction, reuseStored, repair = false) {
+      if (state.status === 'running' && intent !== null && sameIntent(intent, source, extraInstruction, reuseStored, repair)) return
       const plan = planTranslation(source.text, parseDocument(source.text).blocks)
       if (plan.kind === 'too-large') {
         // 上一轮还在跑的分段已经没有意义。
@@ -166,7 +180,7 @@ export function createTranslationRun(deps: TranslationRunDeps): TranslationRun {
       }
       running?.abort()
       const token = (generation += 1)
-      intent = { source, instruction: extraInstruction, reuseStored }
+      intent = { source, instruction: extraInstruction, reuseStored, repair }
       const controller = new AbortController()
       running = controller
       const sourceLines = normalize(source.text).split('\n')
@@ -218,17 +232,37 @@ export function createTranslationRun(deps: TranslationRunDeps): TranslationRun {
             if (token !== generation) return
             // 已经落地的分段继续显示，新的一段跑起来时进度条前进一步。
             set({ status: 'running', chunk: index + 1, chunks, ...(partial === undefined ? {} : { partial }) })
-            replies.push(await bridge.translate({
+            const chunkText = sourceLines.slice(range.start, range.end).join('\n')
+            let reply = await bridge.translate({
               sessionId: deps.key.session,
               path: documentPath(),
-              text: sourceLines.slice(range.start, range.end).join('\n'),
+              text: chunkText,
               lang: settings.lang,
               ...(model === null ? {} : { provider: model.provider, model: model.model }),
               promptVersion,
               extraInstruction,
               translateComments: settings.translateComments,
-            }, controller.signal))
+            }, controller.signal)
             if (token !== generation) return
+            // 首次翻译才会续会话修复；重新翻译、保存失败重试与缓存命中都不进来。
+            if (repair) {
+              const fixed = await repairChunk({
+                bridge,
+                sessionId: deps.key.session,
+                path: documentPath(),
+                sourceText: chunkText,
+                translatedText: reply,
+                lang: settings.lang,
+                ...(model === null ? {} : { provider: model.provider, model: model.model }),
+                promptVersion,
+                extraInstruction,
+                translateComments: settings.translateComments,
+                signal: controller.signal,
+              })
+              if (token !== generation) return
+              reply = fixed.text
+            }
+            replies.push(reply)
             // 完成的段落一次全部落地，未完成的保留原文，页面以恒定行数逐渐变成译文。
             const pending = plan.ranges.slice(index + 1).map(next => sourceLines.slice(next.start, next.end).join('\n'))
             partial = assembleTranslation(plan.ranges, sourceLines, [...replies, ...pending])

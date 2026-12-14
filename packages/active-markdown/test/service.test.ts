@@ -232,6 +232,58 @@ test('模型失败以 Remote 错误码返回', async () => {
   )
 })
 
+const REPAIR_SOURCE = '# Guide\n\nIntro.\n\n## Setup\n\nOne.\nTwo.\n'
+const REPAIR_TRANSLATED = '# 指南\n\n简介。\n\n## 安装\n\n一。\n'
+const REPAIR_SECTION = '## Setup\n\nOne.\nTwo.'
+
+test('repair 续同一次会话，只送问题节', async () => {
+  const { llm, calls } = fakeLlm({ chunks: ['## 安装\n\n一。\n二。\n'] })
+  const service = serviceWith({ llm })
+  const view = await service.repair(
+    'session-1',
+    'docs/README.md',
+    REPAIR_SOURCE,
+    REPAIR_TRANSLATED,
+    REPAIR_SECTION,
+    4,
+    [],
+    'zh',
+    'deepseek',
+    'chat',
+    PROMPT_VERSION,
+    '',
+  )
+
+  assert.equal(view.text, '## 安装\n\n一。\n二。\n')
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0]!.purpose, 'activeMarkdown.translate')
+  assert.equal(calls[0]!.messages.length, 3)
+  assert.deepEqual(calls[0]!.messages.map(message => message.role), ['user', 'assistant', 'user'])
+  assert.match(calls[0]!.system ?? '', /- 目标语言：简体中文/)
+  assert.match(calls[0]!.system ?? '', /输出行数必须与输入行数完全一致/)
+})
+
+test('repair 的坏输入与模型失败都以 Remote 错误码返回', async () => {
+  const { llm } = fakeLlm({ chunks: ['译文'] })
+  const service = serviceWith({ llm })
+
+  await assert.rejects(
+    service.repair('session-1', 'a.md', REPAIR_SOURCE, REPAIR_TRANSLATED, REPAIR_SECTION, 0, [], 'zh', 'p', 'm', PROMPT_VERSION),
+    (error: unknown) => codeOf(error) === 'activeMarkdown/invalid-request',
+  )
+  await assert.rejects(
+    service.repair('session-1', 'a.md', REPAIR_SOURCE, REPAIR_TRANSLATED, REPAIR_SECTION, 4, [], 'zh', 'p', 'm', 'am.translate.v0'),
+    (error: unknown) => codeOf(error) === 'activeMarkdown/prompt-version',
+  )
+
+  const failed = fakeLlm({ chunks: ['半截'], finish: { kind: 'error', failure: { message: 'rate limited' } } })
+  const failing = serviceWith({ llm: failed.llm })
+  await assert.rejects(
+    failing.repair('session-1', 'a.md', REPAIR_SOURCE, REPAIR_TRANSLATED, REPAIR_SECTION, 4, [], 'zh', 'p', 'm', PROMPT_VERSION),
+    (error: unknown) => codeOf(error) === 'activeMarkdown/model-failed',
+  )
+})
+
 function annotation(): Annotation {
   return {
     id: 'a1',

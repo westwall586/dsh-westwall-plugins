@@ -17,6 +17,8 @@ import type {
   DescribeView,
   HostBridge,
   LoadedTranslation,
+  RepairAttempt,
+  RepairRequest,
   SavedTranslation,
   TranslateRequest,
   TranslationLoadRequest,
@@ -47,6 +49,10 @@ const WIRE = {
     'sessionId', 'path', 'text', 'lang', 'provider', 'model', 'promptVersion', 'extraInstruction',
     'translateComments',
   ],
+  repair: [
+    'sessionId', 'path', 'sourceText', 'translatedText', 'sectionText', 'expectedLines', 'priorAttempts',
+    'lang', 'provider', 'model', 'promptVersion', 'extraInstruction', 'translateComments',
+  ],
   cacheGet: ['text', 'lang', 'provider', 'model', 'promptVersion', 'extraInstruction', 'translateComments'],
   cachePut: [
     'text', 'translated', 'lang', 'provider', 'model', 'promptVersion', 'extraInstruction',
@@ -76,13 +82,14 @@ function descriptor(method: keyof typeof WIRE) {
     invocation: { kind: 'direct' as const },
     parameters: WIRE[method].map(PARAM),
     result: JSON_CODEC,
-    ...(method === 'translate' ? { cancellation: { parameter: 'signal' as const } } : {}),
+    ...(method === 'translate' || method === 'repair' ? { cancellation: { parameter: 'signal' as const } } : {}),
   }
 }
 
 export const DESCRIPTORS = [
   descriptor('describe'),
   descriptor('translate'),
+  descriptor('repair'),
   descriptor('cacheGet'),
   descriptor('cachePut'),
   descriptor('translationSave'),
@@ -123,6 +130,22 @@ export interface Namespace {
     sessionId: string,
     path: string,
     text: string,
+    lang: string,
+    provider: string,
+    model: string,
+    promptVersion: string,
+    extraInstruction: string,
+    translateComments: boolean,
+    signal?: AbortSignal,
+  ): Promise<RemoteOutcome<{ text: string }>>
+  repair(
+    sessionId: string,
+    path: string,
+    sourceText: string,
+    translatedText: string,
+    sectionText: string,
+    expectedLines: number,
+    priorAttempts: readonly RepairAttempt[],
     lang: string,
     provider: string,
     model: string,
@@ -222,6 +245,25 @@ export function createBridge(namespace: Namespace): HostBridge {
     return unwrap(result).text
   }
   const describe = async (): Promise<DescribeView> => unwrap(await namespace.describe())
+  const repair = async (request: RepairRequest, signal?: AbortSignal): Promise<string> => {
+    const args = [
+      request.sessionId,
+      request.path,
+      request.sourceText,
+      request.translatedText,
+      request.sectionText,
+      request.expectedLines,
+      request.priorAttempts,
+      request.lang,
+      request.provider ?? '',
+      request.model ?? '',
+      request.promptVersion,
+      request.extraInstruction ?? '',
+      request.translateComments,
+    ] as const
+    const result = await (signal === undefined ? namespace.repair(...args) : namespace.repair(...args, signal))
+    return unwrap(result).text
+  }
   const cacheGet = async (request: CacheGetRequest): Promise<CachedTranslation | null> => {
     const result = await namespace.cacheGet(
       request.text,
@@ -285,6 +327,7 @@ export function createBridge(namespace: Namespace): HostBridge {
     unwrap(await namespace.writeText(request.sessionId, request.path, request.text, request.intent))
   return {
     translate,
+    repair,
     describe,
     cacheGet,
     cachePut,

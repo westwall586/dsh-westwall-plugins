@@ -7,7 +7,7 @@ import { newestChangeMarks, } from "./changes.js";
 import { createTranslationCache, openCacheStore, } from "./translate/cache.js";
 import { LANGUAGES } from "./translate/language.js";
 import { PROMPT_VERSION } from "./translate/prompt.js";
-import { translateRequest, TranslateError, } from "./translate/request.js";
+import { repairRequest, translateRequest, TranslateError, } from "./translate/request.js";
 import { Config, configSnapshot } from "./settings.js";
 import { createTranslationStore, nodeFiles, } from "./translate/store.js";
 import { editCheck as checkEditable, writeText as writeDocument, } from "./edit/write.js";
@@ -53,6 +53,30 @@ export default class ActiveMarkdown extends TypertRemoteService {
             ...(extraInstruction === undefined ? {} : { extraInstruction }),
         };
         return this.call(() => translateRequest({
+            llm: this.llm(),
+            readDefault: () => this.readDefaultSelection(),
+            request,
+            ...(signal === undefined ? {} : { signal }),
+        }));
+    }
+    /** Continue the same translation conversation to re-translate one section. */
+    async repair(sessionId, path, sourceText, translatedText, sectionText, expectedLines, priorAttempts, lang, provider, model, promptVersion, extraInstruction, translateComments, signal) {
+        const request = {
+            sessionId,
+            path,
+            sourceText,
+            translatedText,
+            sectionText,
+            expectedLines,
+            priorAttempts,
+            lang,
+            ...(provider === undefined ? {} : { provider }),
+            ...(model === undefined ? {} : { model }),
+            promptVersion: textField(promptVersion),
+            translateComments: this.commentsFor(translateComments),
+            ...(extraInstruction === undefined ? {} : { extraInstruction }),
+        };
+        return this.call(() => repairRequest({
             llm: this.llm(),
             readDefault: () => this.readDefaultSelection(),
             request,
@@ -354,7 +378,7 @@ function textField(value) {
     return typeof value === 'string' ? value : '';
 }
 const METHODS = [
-    'describe', 'translate', 'cacheGet', 'cachePut', 'translationSave', 'translationLoad',
+    'describe', 'translate', 'repair', 'cacheGet', 'cachePut', 'translationSave', 'translationLoad',
     'annotationLoad', 'annotationSave', 'annotationClear', 'annotationPending',
     'changeMarks',
     'editCheck', 'writeText',

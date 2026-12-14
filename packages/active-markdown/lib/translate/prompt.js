@@ -4,7 +4,7 @@
  */
 import { languageLabelOf } from "./language.js";
 /** Changing the prompt requires bumping this, because it is part of every cache key. */
-export const PROMPT_VERSION = 'am.translate.v5';
+export const PROMPT_VERSION = 'am.translate.v6';
 const LANG_PLACEHOLDER = '{{lang}}';
 const COMMENT_RULE_PLACEHOLDER = '{{commentRule}}';
 /** The fenced-code comment rule is the only prompt line the setting swaps. */
@@ -100,5 +100,27 @@ export function buildSystemPrompt(input) {
     if (extra === '')
         return base;
     return `${base}\n\n# 本次补充要求\n${extra}`;
+}
+/** The line count repair feedback quotes; same normalization as the client's validation. */
+function textLines(text) {
+    return text.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n').length;
+}
+/**
+ * One repair turn: the problem section and its line budget, never the whole
+ * document again. The system prompt still supplies the language and the
+ * line-for-line contract.
+ * @param input - the section, the lines it must produce, and optional feedback.
+ * @returns the user message for one appended repair turn.
+ */
+export function buildRepairMessage(input) {
+    const lines = [
+        '# 只重译这一节',
+        `这一节原文共 ${input.expectedLines} 行，译文也必须正好 ${input.expectedLines} 行。`,
+    ];
+    if (input.previousOutput !== undefined) {
+        lines.push(`上一版这一节有 ${textLines(input.previousOutput)} 行，请调整到 ${input.expectedLines} 行。`);
+    }
+    lines.push('只输出这一节的译文，不要输出整篇文档，不要加任何说明。', '', '--- 这一节的原文 ---', input.sectionText, '--- 原文结束 ---');
+    return lines.join('\n');
 }
 //# sourceMappingURL=prompt.js.map

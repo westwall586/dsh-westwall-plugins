@@ -115,6 +115,35 @@ export interface TranslateRequest {
   translateComments: boolean
 }
 
+/** One earlier repair turn: the section it sent and the section it got back. */
+export interface RepairAttempt {
+  sectionText: string
+  expectedLines: number
+  output: string
+}
+
+/** One continuation of the same translation conversation, re-translating one section. */
+export interface RepairRequest {
+  sessionId: string
+  path: string
+  /** The source chunk, replayed as the opening user turn. */
+  sourceText: string
+  /** The chunk's first translation, replayed as the opening assistant turn. */
+  translatedText: string
+  /** The one section the model must translate again. */
+  sectionText: string
+  /** The line count that section must keep. */
+  expectedLines: number
+  /** Earlier repair turns of this run, in order, at most two. */
+  priorAttempts: readonly RepairAttempt[]
+  lang: string
+  provider?: string
+  model?: string
+  promptVersion: string
+  extraInstruction?: string
+  translateComments: boolean
+}
+
 /** What identifies one translation's cached result; an absent instruction and '' are the same on the wire. */
 export interface PromptInput {
   promptVersion: string
@@ -262,6 +291,7 @@ export interface LoadedTranslation {
 /** The Host half as the Body sees it. */
 export interface HostBridge {
   translate(request: TranslateRequest, signal?: AbortSignal): Promise<string>
+  repair(request: RepairRequest, signal?: AbortSignal): Promise<string>
   describe(): Promise<DescribeView>
   cacheGet(request: CacheGetRequest): Promise<CachedTranslation | null>
   cachePut(request: CachePutRequest): Promise<void>

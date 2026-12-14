@@ -2075,7 +2075,7 @@ export function Body({
   const retrySave = useCallback(() => {
     const ready = needsSave(translation)
     if (ready === undefined) return
-    run?.start({ text: ready.source, absolutePath }, instruction, false)
+    run?.start({ text: ready.source, absolutePath }, instruction, false, false)
   }, [translation, run, absolutePath, instruction])
 
   const chooseView = useCallback((next: View) => {
@@ -2111,7 +2111,8 @@ export function Body({
           return
         case 'idle':
         case 'failed':
-          run.start(source, instruction, true)
+          // The first click may still hit the cache; only a fresh translation repairs.
+          run.start(source, instruction, true, true)
       }
     }
     const probe = probeRef.current
@@ -2133,7 +2134,7 @@ export function Body({
     setAsk(null)
     setInstruction(nextInstruction)
     chooseView('translated')
-    run?.start({ text: state.text, absolutePath: state.absolutePath }, nextInstruction, false)
+    run?.start({ text: state.text, absolutePath: state.absolutePath }, nextInstruction, false, false)
   }, [state, run])
 
   const cancelTranslation = useCallback(() => {
@@ -2672,6 +2673,14 @@ export function Body({
                         <span className="am-toolbar-note" title={t('translate.stale')}>
                           <AlertIcon />
                           {t('translate.staleShort')}
+                        </span>
+                      ) : null}
+                      {/* An unaligned result stays readable, but line peek is off and the
+                          toolbar says so. The hint carries no counts or section location. */}
+                      {translation.status === 'ready' && !lineAligned(translation) ? (
+                        <span className="am-toolbar-note">
+                          <AlertIcon />
+                          {t('translate.unalignedShort')}
                         </span>
                       ) : null}
                       {/* Saving is automatic, so a successful one is the expected outcome and

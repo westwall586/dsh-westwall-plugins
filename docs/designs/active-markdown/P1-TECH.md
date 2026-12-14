@@ -303,10 +303,10 @@ lines(text) = normalize(text).split('\n').length
 
 | 级别 | 位置 | 触发 | 生命周期 |
 |---|---|---|---|
-| 工作区镜像 | `.dsh-active-markdown/translate/<code>/` | 每次翻译成功自动写 | 用户可见、可手动删；被根 `.gitignore` 挡在版本库外 |
+| 工作区镜像 | `.dsh-active-markdown/translate/<code>/` | 每次翻译成功自动写 | 用户可见、可手动删；`.gitignore` 只在目录首次创建时写入，删掉它即可纳入版本库，删掉整个目录恢复默认 |
 | 自动缓存 | `ctx.storageDomain`（插件存储） | 同一时刻写一份 | 可丢；只补落盘失败的那一次 |
 
-镜像目录**不脏 git**：`.dsh-active-markdown/.gitignore` 忽略整棵树，Agent 跑一次 `git add -A` 也提交不进译文。这是自动落盘能成立的前提——代价是译文默认不进版本库，要交付得手动复制。
+镜像目录**默认不脏 git**：`.dsh-active-markdown/` 首次创建时写入 `.gitignore`，忽略整棵树，Agent 跑一次 `git add -A` 也提交不进译文。`.gitignore` 只在目录首次创建时写一次，之后无论它是否存在，保存都不再读取、写入或覆盖它。删掉 `.gitignore` 就是用户选择把译文纳入版本库；要恢复默认，删掉整个 `.dsh-active-markdown/` 目录，下次保存会重新创建目录和 `.gitignore`。
 
 自动缓存按整篇记录保存，单份译文上限 4 MiB，是原文读取上限 2 MiB 的两倍。旧实现另有 64 KiB 的记录上限，长文档译文会被静默跳过；P1.1 删掉这条独立上限，只保留译文自身的 4 MiB 边界。落盘是另一条边界（16 MiB）：能翻译出来的结果就该能存下来，缓存的上限不该决定译文能不能保存。
 
@@ -318,7 +318,7 @@ lines(text) = normalize(text).split('\n').length
 
 ```text
 <工作区>/.dsh-active-markdown/
-  .gitignore                       # 内容为 "*" 与 "!.gitignore"
+  .gitignore                       # 仅在目录首次创建时写入，内容为 "*" 与 "!.gitignore"
   translate/
     zh/
       docs/designs/active-markdown/P1-TECH.md     # 译文；文件名与源文件完全一致
@@ -361,7 +361,7 @@ lines(text) = normalize(text).split('\n').length
 | `aligned` | 是否与原文逐行对齐 |
 | `savedAt` | 时间 |
 
-镜像目录里只放插件产生的文件：`.gitignore` 在根上挡掉全部内容，源文件目录不受影响。源文件被移动或删除时镜像不会自动消失，孤儿由用户清理（删目录即可），不做自动回收。
+镜像目录里只放插件产生的文件。`.gitignore` 只在 `.dsh-active-markdown/` 首次创建时写入，在根上挡掉全部内容，源文件目录不受影响；之后保存不检查也不覆盖它。删掉 `.gitignore` 即选择把译文纳入版本库，要恢复默认忽略就删掉整个 `.dsh-active-markdown/` 目录。源文件被移动或删除时镜像不会自动消失，孤儿由用户清理（删目录即可），不做自动回收。
 
 ### 8.2 过期与清理
 
@@ -503,6 +503,7 @@ S1.1 是 spike：先证明第三方 client 能消费自建 Host 的 unary RPC；
 
 ## 15. 变更记录
 
+- 2026-12-14：`.dsh-active-markdown/.gitignore` 改为只在 `.dsh-active-markdown/` 目录首次创建时写入，目录已存在时保存不再读取、写入或覆盖它。删掉 `.gitignore` 即可把译文纳入版本库，删掉整个目录后下次保存会恢复默认忽略。
 - 2026-12-14：无语言标记的围栏改为按内容判断，提示词与说明翻译，命令、日志、数据保留；提示词加三组围栏判断示例，版本升到 `am.translate.v4`。
 - 2026-12-14：围栏规则按内容分两类。`text`、`txt`、`plaintext`、`prompt` 说明围栏里的提示词翻译，技能名、命令、行内代码、路径、URL、版本号保留；其他语言标记的围栏仍按代码处理，只译注释。提示词版本升到 `am.translate.v3`。
 - 2026-11-20：翻译改为自动落盘。去掉「保存」按钮，译文视图右侧改为「保存中…」/「已保存」（不可点）/「保存失败」（可点重试）的状态位；原文视图的「翻译」按钮在有译文时显示主题色，过期时多一个圆点，打开文档时异步探测并在点击时等同一次探测，避免快速点击白跑一次模型请求。顺带修掉自动缓存从未落盘的问题（键含 `:` 与 `.`，per-record 后端只接受 `[a-zA-Z0-9_-]+`），缓存键改为内容身份的 SHA-256；落盘上限与缓存上限分开（16 MiB / 4 MiB）。

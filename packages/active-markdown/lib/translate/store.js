@@ -154,9 +154,9 @@ export function createTranslationStore(deps) {
                 throw new TranslateError('invalid-path', `镜像路径越出保存目录：${mirror.relative}`);
             }
             try {
-                const gitignorePath = resolve(workspace, STORE_ROOT, '.gitignore');
-                if (!(await deps.files.exists(gitignorePath))) {
-                    await deps.files.write(gitignorePath, STORE_GITIGNORE);
+                const storeRoot = resolve(workspace, STORE_ROOT);
+                if (!(await deps.files.exists(storeRoot))) {
+                    await deps.files.write(resolve(storeRoot, '.gitignore'), STORE_GITIGNORE);
                 }
                 await deps.files.write(markdownPath, translated);
                 await deps.files.write(metadataPath, `${JSON.stringify(meta, null, 2)}\n`);

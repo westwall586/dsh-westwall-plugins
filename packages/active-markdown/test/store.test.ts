@@ -213,6 +213,53 @@ test('同一份文档换语言写到不同语言目录，互不覆盖', async (t
   assert.equal((await h.store.load({ sessionId: SESSION, path: 'docs/a/README.md', lang: 'zh' }))?.text, TRANSLATED)
 })
 
+test('删掉 .gitignore 后再保存不会重建它，译文照常写入', async (t) => {
+  const h = await harness(t)
+  await save(h.store)
+  const gitignore = join(h.workspace, '.dsh-active-markdown/.gitignore')
+  await rm(gitignore)
+
+  const saved = (await save(h.store, { translated: '# 第二版\n' })) as { file: string }
+
+  await assert.rejects(readFile(gitignore, 'utf8'), { code: 'ENOENT' })
+  assert.equal(await readFile(join(h.workspace, saved.file), 'utf8'), '# 第二版\n')
+})
+
+test('删掉整个 .dsh-active-markdown 后再保存会重新写入 .gitignore', async (t) => {
+  const h = await harness(t)
+  await save(h.store)
+  const root = join(h.workspace, '.dsh-active-markdown')
+  await rm(root, { recursive: true, force: true })
+
+  const saved = (await save(h.store)) as { file: string }
+
+  assert.equal(await readFile(join(root, '.gitignore'), 'utf8'), STORE_GITIGNORE)
+  assert.equal(await readFile(join(h.workspace, saved.file), 'utf8'), TRANSLATED)
+})
+
+test('目录已存在但没有 .gitignore 时保存不补写它', async (t) => {
+  const h = await harness(t)
+  await mkdir(join(h.workspace, '.dsh-active-markdown'), { recursive: true })
+
+  const saved = (await save(h.store)) as { file: string }
+
+  await assert.rejects(readFile(join(h.workspace, '.dsh-active-markdown/.gitignore'), 'utf8'), { code: 'ENOENT' })
+  assert.equal(await readFile(join(h.workspace, saved.file), 'utf8'), TRANSLATED)
+})
+
+test('已有的 .gitignore 内容不会被覆盖', async (t) => {
+  const h = await harness(t)
+  const dir = join(h.workspace, '.dsh-active-markdown')
+  const custom = '# 自定义忽略规则\n*.tmp\n'
+  await mkdir(dir, { recursive: true })
+  await writeFile(join(dir, '.gitignore'), custom, 'utf8')
+
+  const saved = (await save(h.store)) as { file: string }
+
+  assert.equal(await readFile(join(dir, '.gitignore'), 'utf8'), custom)
+  assert.equal(await readFile(join(h.workspace, saved.file), 'utf8'), TRANSLATED)
+})
+
 test('不同目录的同名文档各自镜像，互不覆盖', async (t) => {
   const h = await harness(t)
   const first = (await save(h.store, { path: 'docs/a/README.md', translated: '# A\n' })) as { file: string }

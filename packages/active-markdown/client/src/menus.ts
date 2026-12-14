@@ -29,14 +29,21 @@ export interface SelectionMenuValue {
   /** False when the translation is not line-aligned. */
   readonly canShowSource: boolean
   readonly anchor?: Anchor
+  /**
+   * The annotation the selection lands on. A highlight maps to exactly one
+   * annotation, so an overlapping selection edits it instead of adding a second.
+   */
+  readonly overlap?: { id: string, seq: number }
 }
 
-export type SelectionAction = 'annotate' | 'copy' | 'show-source'
+export type SelectionAction = 'annotate' | 'edit' | 'copy' | 'show-source'
 
 export interface SelectionLabels {
   annotate: string
   copy: string
   showSource: string
+  /** The action's name when the selection lands on an existing annotation. */
+  edit(seq: number): string
 }
 
 export type SelectionHandler = (value: SelectionMenuValue, action: SelectionAction) => void
@@ -67,6 +74,12 @@ export function selectionActions(value: SelectionMenuValue, labels: SelectionLab
       : [copy]
   }
   if (value.anchor === undefined) return [copy]
+  if (value.overlap !== undefined) {
+    return [
+      { id: 'edit-annotation', label: labels.edit(value.overlap.seq), run: () => dispatchSelection(value, 'edit') },
+      copy,
+    ]
+  }
   return [
     { id: 'annotate', label: labels.annotate, run: () => dispatchSelection(value, 'annotate') },
     copy,

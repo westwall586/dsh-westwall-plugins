@@ -1,8 +1,23 @@
+/* The frame is the pane's box and the only element that knows its height: it
+   holds the scroller and the drawer, so the drawer's top and bottom are the
+   pane's, not the window's. A fixed drawer would resolve against the viewport
+   and cover the tab strip, the chat, and the reader's own top bar. */
+.am-frame {
+  /* The pinned toolbar is 44px tall, so the drawer starts where it ends and the
+     toolbar stays on screen: that is what keeps the toggle and the actions
+     reachable while the list is open. */
+  --am-toolbar-height: 44px;
+  --am-drawer-top: var(--am-toolbar-height);
+  position: relative;
+  height: 100%;
+  min-height: 0;
+}
+
 /* The body owns its scrolling: the host's own body scroller above it stays at
    rest, so a reading position has exactly one owner and one coordinate space.
-   The slot anchor between the two is `display: contents`, so this element's
-   parent for layout is the host body itself and a percentage height resolves
-   against the pane. `flex` would not: a block in a block parent ignores it. */
+   The slot anchor between the two is `display: contents`, so the frame's parent
+   for layout is the host body itself and a percentage height resolves against
+   the pane. `flex` would not: a block in a block parent ignores it. */
 [data-active-markdown] {
   --am-pad-x: clamp(16px, 4%, 56px);
   --am-pad-left: clamp(12px, 2.5%, 36px);
@@ -1126,7 +1141,7 @@ svg.am-markmap-canvas .markmap-foreign > div {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 44px;
+  height: var(--am-toolbar-height);
   /* Full-bleed horizontally to read as chrome; the bottom margin is the gap the
      first block gets, now that the pane itself has no top padding. */
   margin: 0 calc(-1 * var(--am-pad-x)) 20px calc(-1 * var(--am-pad-left));
@@ -1723,21 +1738,26 @@ svg.am-markmap-canvas .markmap-foreign > div {
   background: var(--dsw-alias-interactive-bg-hover);
 }
 
+/* Both layers are absolute inside the frame, so they end where the pane does:
+   the tab strip above and everything outside the pane keep working. */
 .am-drawer-scrim {
-  position: fixed;
-  inset: 0;
+  position: absolute;
+  top: var(--am-drawer-top);
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 34;
 }
 
 .am-drawer {
-  position: fixed;
-  top: 0;
+  position: absolute;
+  top: var(--am-drawer-top);
   right: 0;
   bottom: 0;
   z-index: 35;
   display: flex;
   flex-direction: column;
-  width: min(360px, 92vw);
+  width: min(360px, 92%);
   border-left: 0.5px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-layer-1);
   box-shadow: -6px 0 20px var(--dsw-alias-border-l1);
@@ -1815,6 +1835,11 @@ svg.am-markmap-canvas .markmap-foreign > div {
   border-style: dashed;
 }
 
+/* The item editing in place: the accent edge marks which one owns the form. */
+.am-drawer-item[data-editing] {
+  border-color: var(--dsw-alias-link);
+}
+
 .am-drawer-item-head {
   display: flex;
   align-items: center;
@@ -1852,6 +1877,11 @@ svg.am-markmap-canvas .markmap-foreign > div {
   margin: 6px 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* The in-place editor: only its fields are dense enough to need air above. */
+.am-drawer-editor {
+  margin-top: 8px;
 }
 
 .am-drawer-actions {

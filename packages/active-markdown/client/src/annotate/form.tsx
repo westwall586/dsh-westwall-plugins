@@ -16,7 +16,8 @@ export interface AnnotationLabels extends AnnotationFormLabels {
 }
 
 export interface AnnotationFormProps {
-  quote: string
+  /** Omitted where the surface already shows the quote, such as a drawer item. */
+  quote?: string
   initial: string
   labels: AnnotationFormLabels
   /** Present only when editing an annotation that already exists. */
@@ -46,8 +47,12 @@ export function AnnotationForm({ quote, initial, labels, onDelete, onSave, onCan
   }
   return (
     <>
-      <div className="am-annotate-quote-label">{labels.quote}</div>
-      <blockquote className="am-annotate-quote">{quote}</blockquote>
+      {quote === undefined ? null : (
+        <>
+          <div className="am-annotate-quote-label">{labels.quote}</div>
+          <blockquote className="am-annotate-quote">{quote}</blockquote>
+        </>
+      )}
       <textarea
         ref={input}
         className="am-annotate-input"

@@ -38,6 +38,12 @@ import {
   type JoinedLines,
   type TextLineAtom,
 } from './annotate/selection.ts'
+import {
+  innermostAnnotation,
+  overlappingAnnotation,
+  type AnnotationSpan,
+  type Span,
+} from './annotate/overlap.ts'
 import { EMPTY_SNAPSHOT, refFrom, useEdit, useNotes, useTranslation, useViewPreferences } from './store/index.ts'
 import type { DocumentRef, DocumentStore, Notes, Reading, Registration, TranslationRun, View } from './store/index.ts'
 import type {
@@ -309,12 +315,17 @@ function offsetWithin(element: HTMLElement, node: Node, offset: number): number 
   return range.toString().length
 }
 
+/** The line box of a range a point falls in, if any; a wrapped range has one rect per line. */
+function rectInRange(range: Range, x: number, y: number): DOMRect | undefined {
+  for (const rect of range.getClientRects()) {
+    if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return rect
+  }
+  return undefined
+}
+
 /** Whether a right-click landed inside the selected text, not merely elsewhere on the page. */
 function pointInRange(range: Range, x: number, y: number): boolean {
-  for (const rect of range.getClientRects()) {
-    if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return true
-  }
-  return false
+  return rectInRange(range, x, y) !== undefined
 }
 
 function textPoint(root: HTMLElement, offset: number): { node: Node, offset: number } | null {
@@ -540,6 +551,8 @@ export function Body({
   const [tocPlacement, setTocPlacement] = useState<PanelPlacement | null>(null)
   const [activeToc, setActiveToc] = useState<string | undefined>(undefined)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  /** The item the drawer is editing in place, if any. */
+  const [editingId, setEditingId] = useState<string | null>(null)
   const [editor, setEditor] = useState<Editor | null>(null)
   const [undo, setUndo] = useState<UndoState | null>(null)
   const [pinTops, setPinTops] = useState<Readonly<Record<string, number>>>({})
@@ -558,6 +571,8 @@ export function Body({
   const tocButton = useRef<HTMLButtonElement | null>(null)
   const tocPanel = useRef<HTMLDivElement | null>(null)
   const toolbar = useRef<HTMLDivElement | null>(null)
+  /** The painted range of every text annotation, for hit-testing a click. */
+  const annotationRanges = useRef(new Map<string, Range>())
   const pointerOver = useRef(false)
   const revealCenter = useRef(false)
   const errorChip = useRef<HTMLButtonElement | null>(null)
@@ -1333,6 +1348,26 @@ export function Body({
     if (documentRef !== null) annotations.load()
   }, [annotations, documentRef])
 
+  /** Where every text annotation sits in the joined source right now. */
+  const textSpans = useMemo(() => {
+    const map = new Map<string, Span>()
+    for (const annotation of annotationList) {
+      if (annotation.kind !== 'text') continue
+      const location = locateAnchor(annotation, sourceJoined)
+      if (location.status === 'located') map.set(annotation.id, { start: location.startOffset, end: location.endOffset })
+    }
+    return map
+  }, [annotationList, sourceJoined])
+
+  const textEntries = useMemo(() => {
+    const entries: AnnotationSpan[] = []
+    for (const annotation of annotationList) {
+      const span = textSpans.get(annotation.id)
+      if (span !== undefined) entries.push({ annotation, span })
+    }
+    return entries
+  }, [annotationList, textSpans])
+
   const showSourceRange = useCallback((lineStart: number, lineEnd: number): void => {
     const root = container.current
     if (root === null || lineEnd < lineStart) return
@@ -1371,6 +1406,19 @@ export function Body({
       showSourceRange(value.lineStart, value.lineEnd)
       return
     }
+    if (action === 'edit') {
+      const id = value.overlap?.id
+      const annotation = id === undefined
+        ? undefined
+        : annotations.getSnapshot().annotations.find(entry => entry.id === id)
+      if (annotation === undefined) return
+      openEditorAt(
+        { mode: 'edit', annotation },
+        { top: value.rect.top, left: value.rect.left, height: Math.max(0, value.rect.bottom - value.rect.top) },
+        value.rect.left,
+      )
+      return
+    }
     if (composerBusy) {
       setNotice({ text: t('annotate.composerBusy'), undo: false })
       return
@@ -1381,7 +1429,7 @@ export function Body({
       { top: value.rect.top, left: value.rect.left, height: Math.max(0, value.rect.bottom - value.rect.top) },
       value.rect.left,
     )
-  }, [showSourceRange, t, composerBusy, openEditorAt])
+  }, [showSourceRange, t, composerBusy, openEditorAt, annotations])
 
   // The menu action runs against the body instance that opened it, not the last one mounted.
   useEffect(() => registerSelectionHandler(instanceId, onSelectionAction), [onSelectionAction])
@@ -1440,6 +1488,12 @@ export function Body({
           if (componentSelected(range)) setNotice({ text: t('annotate.componentOnly'), undo: false })
           return
         }
+        // A highlight maps to one annotation, so a selection that lands on one
+        // edits it instead of adding a second, overlapping note.
+        const landed = overlappingAnnotation(textEntries, {
+          start: anchor.startOffset,
+          end: anchor.startOffset + anchor.quote.length,
+        })
         openSelectionMenu(event, {
           instanceId: instanceId,
           view: 'source',
@@ -1449,6 +1503,7 @@ export function Body({
           rect: area,
           canShowSource: true,
           anchor,
+          ...(landed === undefined ? {} : { overlap: { id: landed.id, seq: landed.seq } }),
         })
         return
       }
@@ -1476,7 +1531,7 @@ export function Body({
     }
     root.addEventListener('contextmenu', onContextMenu)
     return () => root.removeEventListener('contextmenu', onContextMenu)
-  }, [state.status, edit.status, view, sourceAtoms, translatedAtoms, componentRanges, peekable, openMenu, t])
+  }, [state.status, edit.status, view, sourceAtoms, translatedAtoms, componentRanges, textEntries, peekable, openMenu, t])
 
   // A long source line can make the panel taller than the estimate; flip it once
   // the measured height says it would leave the viewport.
@@ -1529,11 +1584,11 @@ export function Body({
     const map = new Map<string, boolean>()
     for (const annotation of annotationList) {
       map.set(annotation.id, annotation.kind === 'text'
-        ? locateAnchor(annotation, sourceJoined).status === 'located'
+        ? textSpans.has(annotation.id)
         : locateBlockAnchor(annotation, parsed.blocks).status === 'located')
     }
     return map
-  }, [annotationList, sourceJoined, parsed])
+  }, [annotationList, textSpans, parsed])
 
   /** The label a block's annotation records, and the text its frame head shows. */
   const labelOf = useCallback((block: Block): string => {
@@ -1736,6 +1791,15 @@ export function Body({
     if (result.status === 'failed') setAttachError(t('annotate.attachFailed', { message: result.message }))
   }, [bound, composerBusy, annotations, inputActions, phase, hub, t])
 
+  /** Write the draft, then rebuild a pending attachment from it; every surface lands here. */
+  const commitAnnotations = useCallback((next: readonly Annotation[], keepUndo: boolean): void => {
+    void annotations.write(next).then((result) => {
+      if (result.status === 'too-large') setNotice({ text: t('annotate.tooLarge'), undo: keepUndo })
+      else if (result.status === 'failed') setNotice({ text: result.message, undo: keepUndo })
+      else void syncAttachment(annotations.getSnapshot().annotations)
+    })
+  }, [annotations, syncAttachment, t])
+
   /** Write one block's annotation; the panel drawer and the popover both land here. */
   const writeBlockAnnotation = useCallback((block: Block, body: string): void => {
     const text = body.trim()
@@ -1755,12 +1819,8 @@ export function Body({
       seq: nextSeq(base, latest.nextSeq),
       createdAt: new Date().toISOString(),
     }, labelOf(block))
-    void annotations.write(next).then((result) => {
-      if (result.status === 'too-large') setNotice({ text: t('annotate.tooLarge'), undo: false })
-      else if (result.status === 'failed') setNotice({ text: result.message, undo: false })
-      else void syncAttachment(annotations.getSnapshot().annotations)
-    })
-  }, [documentRef, annotations, composerBusy, t, labelOf, syncAttachment])
+    commitAnnotations(next, false)
+  }, [documentRef, annotations, composerBusy, t, labelOf, commitAnnotations])
 
   const saveEditor = useCallback((body: string): void => {
     const current = editor
@@ -1792,12 +1852,27 @@ export function Body({
       ? editAnnotation(base, current.annotation.id, text)
       : addAnnotation(base, { ...current.anchor, kind: 'text', body: text }, options)
     setEditor(null)
-    void annotations.write(next).then((result) => {
-      if (result.status === 'too-large') setNotice({ text: t('annotate.tooLarge'), undo: false })
-      else if (result.status === 'failed') setNotice({ text: result.message, undo: false })
-      else void syncAttachment(annotations.getSnapshot().annotations)
-    })
-  }, [documentRef, editor, annotations, t, composerBusy, syncAttachment, writeBlockAnnotation])
+    commitAnnotations(next, false)
+  }, [documentRef, editor, annotations, t, composerBusy, commitAnnotations, writeBlockAnnotation])
+
+  /** Save one drawer item's text in place; the floating editor is not involved. */
+  const saveInlineAnnotation = useCallback((id: string, body: string): void => {
+    const text = body.trim()
+    if (bound === null || text === '') return
+    if (composerBusy) {
+      setEditingId(null)
+      setNotice({ text: t('annotate.composerBusy'), undo: false })
+      return
+    }
+    const latest = annotations.getSnapshot()
+    if (latest.status !== 'ready') {
+      setEditingId(null)
+      setNotice({ text: t('annotate.loading'), undo: false })
+      return
+    }
+    setEditingId(null)
+    commitAnnotations(editAnnotation(latest.annotations, id, text), false)
+  }, [documentRef, annotations, composerBusy, commitAnnotations, t])
 
   const deleteAnnotation = useCallback((annotation: Annotation): void => {
     if (bound === null) return
@@ -1808,15 +1883,11 @@ export function Body({
     if (undo !== null) clearTimeout(undo.timer)
     const latest = annotations.getSnapshot().annotations
     if (!latest.some(entry => entry.id === annotation.id)) return
-    void annotations.write(removeAnnotation(latest, annotation.id)).then((result) => {
-      if (result.status === 'too-large') setNotice({ text: t('annotate.tooLarge'), undo: true })
-      else if (result.status === 'failed') setNotice({ text: result.message, undo: true })
-      else void syncAttachment(annotations.getSnapshot().annotations)
-    })
+    commitAnnotations(removeAnnotation(latest, annotation.id), true)
     const timer = setTimeout(() => setUndo(current => (current?.annotation.id === annotation.id ? null : current)), UNDO_WINDOW_MS)
     setUndo({ annotation, ref: bound.ref, timer })
     setNotice({ text: t('annotate.deleted'), undo: true })
-  }, [documentRef, annotations, undo, t, composerBusy, syncAttachment])
+  }, [documentRef, annotations, undo, t, composerBusy, commitAnnotations])
 
   /** Delete a block's annotation from the panel drawer; the undo toast is the same one. */
   const deleteBlockAnnotation = useCallback((block: Block): void => {
@@ -1952,6 +2023,8 @@ export function Body({
   }, [annotationList, sourceAtoms, sourceJoined, view, state.status])
 
   useEffect(() => {
+    const ranges = annotationRanges.current
+    ranges.clear()
     if (typeof CSS === 'undefined' || CSS.highlights === undefined || typeof Highlight === 'undefined') return
     const registry = CSS.highlights
     if (view !== 'source' || state.status !== 'ready') {
@@ -1962,17 +2035,88 @@ export function Body({
     if (root === null) return
     const highlight = new Highlight()
     for (const annotation of annotationList) {
-      if (annotation.kind !== 'text') continue
-      const location = locateAnchor(annotation, sourceJoined)
-      if (location.status !== 'located') continue
-      const range = rangeForOffsets(root, sourceAtoms, sourceJoined.starts, location.startOffset, location.endOffset)
-      if (range !== null) highlight.add(range)
+      const span = textSpans.get(annotation.id)
+      if (span === undefined) continue
+      const range = rangeForOffsets(root, sourceAtoms, sourceJoined.starts, span.start, span.end)
+      if (range === null) continue
+      highlight.add(range)
+      // Kept for the click hit test: the highlight itself has no DOM to click.
+      ranges.set(annotation.id, range)
     }
     registry.set(ANNOTATION_HIGHLIGHT, highlight)
     return () => {
       registry.delete(ANNOTATION_HIGHLIGHT)
+      ranges.clear()
     }
-  }, [annotationList, sourceAtoms, sourceJoined, view, state.status])
+  }, [annotationList, textSpans, sourceAtoms, sourceJoined, view, state.status])
+
+  // A highlight is painted, not an element, so a click lands on the text under it.
+  // Hit-test the stored ranges and open that note where the reader clicked.
+  useEffect(() => {
+    if (view !== 'source' || state.status !== 'ready' || edit.status !== 'reading') return
+    const root = container.current
+    if (root === null) return
+    const onClick = (event: MouseEvent): void => {
+      const target = event.target
+      if (!(target instanceof Element)) return
+      // Only the prose is hit-tested: a floating editor or the toolbar sits above it.
+      if (target.closest('.am-doc') === null) return
+      // A link or a control under the highlight keeps its own click.
+      if (target.closest('a, button, input, textarea, select, [contenteditable="true"]') !== null) return
+      // A double click selects a word, and a drag that ends in the text is a selection.
+      if (event.detail > 1) return
+      const selection = window.getSelection()
+      if (selection !== null && !selection.isCollapsed) return
+      const ranges = annotationRanges.current
+      if (ranges.size === 0) return
+      const hits: AnnotationSpan[] = []
+      const rects = new Map<string, DOMRect>()
+      for (const entry of textEntries) {
+        const range = ranges.get(entry.annotation.id)
+        const rect = range === undefined ? undefined : rectInRange(range, event.clientX, event.clientY)
+        if (rect === undefined) continue
+        hits.push(entry)
+        rects.set(entry.annotation.id, rect)
+      }
+      const picked = innermostAnnotation(hits)
+      const rect = picked === undefined ? undefined : rects.get(picked.id)
+      if (picked === undefined || rect === undefined) return
+      openEditorAt(
+        { mode: 'edit', annotation: picked },
+        { top: rect.top, left: rect.left, height: rect.height },
+        rect.left,
+      )
+    }
+    root.addEventListener('click', onClick)
+    return () => root.removeEventListener('click', onClick)
+  }, [view, state.status, edit.status, textEntries, openEditorAt])
+
+  // Editing belongs to the open drawer and to an item still in the draft.
+  useEffect(() => {
+    if (!drawerOpen) setEditingId(null)
+  }, [drawerOpen])
+
+  useEffect(() => {
+    if (editingId === null) return
+    if (!annotationList.some(annotation => annotation.id === editingId)) setEditingId(null)
+  }, [annotationList, editingId])
+
+  // Sending blocks every edit, so an open item closes with the drawer's buttons.
+  useEffect(() => {
+    if (composerBusy) setEditingId(null)
+  }, [composerBusy])
+
+  // Escape closes the drawer. A field inside it consumes its own Escape first,
+  // which leaves `defaultPrevented` set and the drawer open.
+  useEffect(() => {
+    if (!drawerOpen) return
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      setDrawerOpen(false)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [drawerOpen])
 
   /**
    * Write a finished translation into the workspace mirror. Every successful
@@ -2412,373 +2556,420 @@ export function Body({
   }, [displayed, state.status, view, find])
 
   return (
-    <div className="am-root" ref={scrolling} data-active-markdown data-editing={editPhase ? 'true' : undefined}>
-      {state.status === 'loading' && <div className="am-status" role="status"><span className="am-spinner" aria-hidden="true" />{t('loading')}</div>}
-      {state.status === 'too-large' && (
-        <EmptyState
-          title={t('error.tooLarge.title')}
-          body={t('error.tooLarge.body', { limit: formatBytes(state.limit) })}
-          hint={t('hint.switchNative')}
-        />
-      )}
-      {state.status === 'not-text' && <EmptyState title={t('error.notText.title')} body={t('error.notText.body')} hint={t('hint.switchNative')} />}
-      {state.status === 'failed' && (
-        <EmptyState
-          title={t('error.failed.title')}
-          body={t('error.failed.body', { message: state.message })}
-          hint={t('hint.switchNative')}
-          action={{ label: t('retry'), run: reload }}
-        />
-      )}
-      {state.status === 'ready' && (
-        <>
-          {/* Before the toolbar so the sticky box rests at the offset it sticks at. */}
-          {!editPhase ? <FindBar controller={find} labels={findLabels} /> : null}
-          <div className="am-toolbar" ref={toolbar}>
-            {editPhase ? (
-              <EditToolbar
-                dirty={editDirty}
-                saving={editBusy}
-                lineCount={editLineCount}
-                labels={{
-                  save: t('edit.save'),
-                  saving: t('edit.saving'),
-                  back: t('edit.back'),
-                  lines: t('edit.lines'),
-                  dirty: t('edit.dirty'),
-                }}
-                onSave={requestSave}
-                onExit={requestExit}
-              />
-            ) : view === 'source' ? (
-              <>
-                <button
-                  ref={tocButton}
-                  type="button"
-                  className="am-toolbar-button am-toolbar-button--quiet"
-                  aria-label={t('toc.label')}
-                  aria-expanded={tocOpen}
-                  title={t('toc.label')}
-                  disabled={toc.length === 0}
-                  onClick={() => setTocOpen(value => !value)}
-                >
-                  <TocIcon />
-                  <span className="am-toolbar-label">{t('toc.label')}</span>
-                  {updatedAnchors.size === 0 ? null : <span className="am-toolbar-dot" aria-hidden="true" />}
-                </button>
-                <span className="am-toolbar-spacer" />
-                <button
-                  type="button"
-                  className={stored.status === 'saved'
-                    ? 'am-toolbar-button am-toolbar-button--accent'
-                    : 'am-toolbar-button am-toolbar-button--quiet'}
-                  aria-label={t('translate.entry')}
-                  title={stored.status === 'saved'
-                    ? (stored.stale ? t('translate.stale') : t('translate.entry.saved'))
-                    : t('translate.entry')}
-                  onClick={() => chooseView('translated')}
-                >
-                  <GlobeIcon />
-                  <span className="am-toolbar-label">{t('translate.entry')}</span>
-                  {stored.status === 'saved' && stored.stale ? <span className="am-toolbar-dot" aria-hidden="true" /> : null}
-                </button>
-                {showEditAction ? (
+    <div className="am-frame">
+      <div className="am-root" ref={scrolling} data-active-markdown data-editing={editPhase ? 'true' : undefined}>
+        {state.status === 'loading' && <div className="am-status" role="status"><span className="am-spinner" aria-hidden="true" />{t('loading')}</div>}
+        {state.status === 'too-large' && (
+          <EmptyState
+            title={t('error.tooLarge.title')}
+            body={t('error.tooLarge.body', { limit: formatBytes(state.limit) })}
+            hint={t('hint.switchNative')}
+          />
+        )}
+        {state.status === 'not-text' && <EmptyState title={t('error.notText.title')} body={t('error.notText.body')} hint={t('hint.switchNative')} />}
+        {state.status === 'failed' && (
+          <EmptyState
+            title={t('error.failed.title')}
+            body={t('error.failed.body', { message: state.message })}
+            hint={t('hint.switchNative')}
+            action={{ label: t('retry'), run: reload }}
+          />
+        )}
+        {state.status === 'ready' && (
+          <>
+            {/* Before the toolbar so the sticky box rests at the offset it sticks at. */}
+            {!editPhase ? <FindBar controller={find} labels={findLabels} /> : null}
+            <div className="am-toolbar" ref={toolbar}>
+              {editPhase ? (
+                <EditToolbar
+                  dirty={editDirty}
+                  saving={editBusy}
+                  lineCount={editLineCount}
+                  labels={{
+                    save: t('edit.save'),
+                    saving: t('edit.saving'),
+                    back: t('edit.back'),
+                    lines: t('edit.lines'),
+                    dirty: t('edit.dirty'),
+                  }}
+                  onSave={requestSave}
+                  onExit={requestExit}
+                />
+              ) : view === 'source' ? (
+                <>
+                  <button
+                    ref={tocButton}
+                    type="button"
+                    className="am-toolbar-button am-toolbar-button--quiet"
+                    aria-label={t('toc.label')}
+                    aria-expanded={tocOpen}
+                    title={t('toc.label')}
+                    disabled={toc.length === 0}
+                    onClick={() => setTocOpen(value => !value)}
+                  >
+                    <TocIcon />
+                    <span className="am-toolbar-label">{t('toc.label')}</span>
+                    {updatedAnchors.size === 0 ? null : <span className="am-toolbar-dot" aria-hidden="true" />}
+                  </button>
+                  <span className="am-toolbar-spacer" />
+                  <button
+                    type="button"
+                    className={stored.status === 'saved'
+                      ? 'am-toolbar-button am-toolbar-button--accent'
+                      : 'am-toolbar-button am-toolbar-button--quiet'}
+                    aria-label={t('translate.entry')}
+                    title={stored.status === 'saved'
+                      ? (stored.stale ? t('translate.stale') : t('translate.entry.saved'))
+                      : t('translate.entry')}
+                    onClick={() => chooseView('translated')}
+                  >
+                    <GlobeIcon />
+                    <span className="am-toolbar-label">{t('translate.entry')}</span>
+                    {stored.status === 'saved' && stored.stale ? <span className="am-toolbar-dot" aria-hidden="true" /> : null}
+                  </button>
+                  {showEditAction ? (
+                    <button
+                      type="button"
+                      className="am-toolbar-button am-toolbar-button--quiet"
+                      aria-label={t('edit.action')}
+                      title={t('edit.action')}
+                      onClick={() => { void enterEdit() }}
+                    >
+                      <EditIcon />
+                      <span className="am-toolbar-label">{t('edit.action')}</span>
+                    </button>
+                  ) : null}
+                  {diff.counts.updated > 0 ? (
+                    <>
+                      <span className="am-toolbar-rule" />
+                      <button type="button" className="am-update-chip" title={t('diff.next')} onClick={stepUpdate}>
+                        <span className="am-update-dot" aria-hidden="true" />
+                        {updateCursor === 0 || diff.counts.updated === 1
+                          ? <>{t('diff.chipCount', { count: diff.counts.updated })}<span className="am-update-unit">{t('diff.unit')}</span></>
+                          : t('diff.index', { current: updateCursor, total: diff.counts.updated })}
+                      </button>
+                    </>
+                  ) : null}
+                  <span className="am-toolbar-rule" />
                   <button
                     type="button"
                     className="am-toolbar-button am-toolbar-button--quiet"
-                    aria-label={t('edit.action')}
-                    title={t('edit.action')}
-                    onClick={() => { void enterEdit() }}
+                    aria-label={`${t('annotate.drawer.title')} ${annotationList.length}`}
+                    title={t('annotate.drawer.title')}
+                    aria-expanded={drawerOpen}
+                    onClick={() => setDrawerOpen(value => !value)}
                   >
-                    <EditIcon />
-                    <span className="am-toolbar-label">{t('edit.action')}</span>
+                    <CommentIcon />
+                    <span className="am-annotate-label">{t('annotate.drawer.title')}</span>
+                    <span className="am-count">{annotationList.length}</span>
                   </button>
+                  <button
+                    type="button"
+                    className={attached ? 'am-primary am-primary--muted' : 'am-primary'}
+                    disabled={annotationList.length === 0 || composerBusy || attachBusy || attached}
+                    title={attached ? t('annotate.attached') : t('annotate.attach')}
+                    onClick={() => { void attachFeedback() }}
+                  >
+                    {attached ? t('annotate.attached') : t('annotate.attach')}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button type="button" className="am-toolbar-button am-toolbar-button--quiet" onClick={exitTranslation}>
+                    <BackIcon />
+                    {t('view.source')}
+                  </button>
+                  <button
+                    ref={tocButton}
+                    type="button"
+                    className="am-toolbar-button am-toolbar-button--quiet"
+                    aria-label={t('toc.label')}
+                    aria-expanded={tocOpen}
+                    title={t('toc.label')}
+                    disabled={toc.length === 0}
+                    onClick={() => setTocOpen(value => !value)}
+                  >
+                    <TocIcon />
+                    <span className="am-toolbar-label">{t('toc.label')}</span>
+                  </button>
+                  <span className="am-toolbar-spacer" />
+                  <span className="am-lang"><GlobeIcon />{langLabel}</span>
+                  {translation.status === 'running' ? (
+                    <>
+                      <span className="am-spinner" aria-hidden="true" />
+                      <span className="am-progress">
+                        {translation.chunks > 1
+                          ? t('translate.progress', { current: translation.chunk, total: translation.chunks })
+                          : t('translate.running')}
+                      </span>
+                      <button type="button" className="am-toolbar-button am-toolbar-button--quiet" onClick={cancelTranslation}>
+                        {t('translate.cancel')}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      {toolbarError !== null ? (
+                        <button
+                          ref={errorChip}
+                          type="button"
+                          className="am-error-chip"
+                          aria-expanded={errorOpen}
+                          aria-haspopup="dialog"
+                          onClick={() => setErrorOpen(value => !value)}
+                        >
+                          <AlertIcon />
+                          {toolbarError.kind === 'translate' ? t('translate.failedShort') : t('translate.tooLargeShort')}
+                        </button>
+                      ) : staleTranslation ? (
+                        <span className="am-toolbar-note" title={t('translate.stale')}>
+                          <AlertIcon />
+                          {t('translate.staleShort')}
+                        </span>
+                      ) : null}
+                      {/* Saving is automatic, so a successful one is the expected outcome and
+                          gets no receipt; only a failure still needs the reader, and it is the
+                          one that can be retried. `saveFlagOf` keeps reporting `saved` and
+                          `saving` because the state machine still needs them. */}
+                      {saveFlag !== null && saveFlag.kind === 'retry' ? (
+                        <button
+                          type="button"
+                          className="am-toolbar-note am-toolbar-note--action"
+                          title={`${saveFlag.message}${'\n'}${t('translate.saveRetry')}`}
+                          onClick={retrySave}
+                        >
+                          <AlertIcon />
+                          {t('translate.saveFailedShort')}
+                        </button>
+                      ) : null}
+                      <button type="button" className="am-toolbar-button" onClick={(event) => openAsk(event.currentTarget)}>
+                        {t('translate.retranslate')}
+                      </button>
+                    </>
+                  )}
+                  {toolbarError?.kind === 'translate'
+                    ? <button type="button" className="am-primary" onClick={retryToolbarError}>{t('translate.retry')}</button>
+                    : null}
+                </>
+              )}
+            </div>
+            {!editPhase && tocOpen && tocPlacement !== null && toc.length > 0 ? (
+              <div
+                ref={tocPanel}
+                className="am-toc-popover"
+                style={{ left: tocPlacement.left, top: tocPlacement.top, width: tocPlacement.width, maxHeight: tocPlacement.maxHeight }}
+                onPointerEnter={() => { pointerOver.current = true }}
+                onPointerLeave={() => { pointerOver.current = false }}
+              >
+                <MarkdownToc
+                  rows={rows}
+                  collapsed={collapsed}
+                  updated={view === 'source' ? updatedAnchors : EMPTY_ANCHORS}
+                  label={t('toc.label')}
+                  updatedLabel={t('toc.updated')}
+                  expandLabel={t('toc.expand')}
+                  collapseLabel={t('toc.collapse')}
+                  onJump={jumpToSection}
+                  onToggle={toggleFold}
+                />
+              </div>
+            ) : null}
+            {!editPhase && errorOpen && toolbarError !== null && errorPlacement !== null ? (
+              <div
+                className="am-error-popover"
+                style={{ left: errorPlacement.left, top: errorPlacement.top }}
+                role="dialog"
+                aria-label={toolbarError.kind === 'translate' ? t('translate.failedShort') : t('translate.tooLargeShort')}
+              >
+                <div className="am-error-title">
+                  {toolbarError.kind === 'translate' ? t('translate.failedShort') : t('translate.tooLargeShort')}
+                </div>
+                <div className="am-error-message">{toolbarError.message}</div>
+                <div className="am-error-actions">
+                  <button
+                    type="button"
+                    className="am-toolbar-button am-toolbar-button--quiet"
+                    onClick={() => {
+                      const clipboard = navigator.clipboard
+                      if (clipboard === undefined) return
+                      void clipboard.writeText(toolbarError.message)
+                        .then(() => setNotice({ text: t('code.copied'), undo: false }))
+                        .catch(() => {})
+                    }}
+                  >
+                    {t('code.copy')}
+                  </button>
+                  {toolbarError.kind === 'too-large' ? null : (
+                    <button type="button" className="am-toolbar-button" onClick={retryToolbarError}>{t('translate.retry')}</button>
+                  )}
+                  <button type="button" className="am-toolbar-button am-toolbar-button--quiet" onClick={() => setErrorOpen(false)}>
+                    {t('diff.dismiss')}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+            {editPhase ? (
+              <>
+                {exitConfirm ? (
+                  <EditBanner
+                    text={t('edit.exitConfirm')}
+                    primary={{ label: t('edit.discard'), run: leaveEdit, danger: true }}
+                    secondary={{ label: t('edit.conflict.close'), run: () => setExitConfirm(false) }}
+                  />
                 ) : null}
-                {diff.counts.updated > 0 ? (
-                  <>
-                    <span className="am-toolbar-rule" />
-                    <button type="button" className="am-update-chip" title={t('diff.next')} onClick={stepUpdate}>
-                      <span className="am-update-dot" aria-hidden="true" />
-                      {updateCursor === 0 || diff.counts.updated === 1
-                        ? <>{t('diff.chipCount', { count: diff.counts.updated })}<span className="am-update-unit">{t('diff.unit')}</span></>
-                        : t('diff.index', { current: updateCursor, total: diff.counts.updated })}
-                    </button>
-                  </>
-                ) : null}
-                <span className="am-toolbar-rule" />
-                <button
-                  type="button"
-                  className="am-toolbar-button am-toolbar-button--quiet"
-                  aria-label={`${t('annotate.drawer.title')} ${annotationList.length}`}
-                  title={t('annotate.drawer.title')}
-                  aria-expanded={drawerOpen}
-                  onClick={() => setDrawerOpen(value => !value)}
-                >
-                  <CommentIcon />
-                  <span className="am-annotate-label">{t('annotate.drawer.title')}</span>
-                  <span className="am-count">{annotationList.length}</span>
-                </button>
-                <button
-                  type="button"
-                  className={attached ? 'am-primary am-primary--muted' : 'am-primary'}
-                  disabled={annotationList.length === 0 || composerBusy || attachBusy || attached}
-                  title={attached ? t('annotate.attached') : t('annotate.attach')}
-                  onClick={() => { void attachFeedback() }}
-                >
-                  {attached ? t('annotate.attached') : t('annotate.attach')}
-                </button>
+                {editError === null ? null : (
+                  <EditBanner
+                    text={editError}
+                    primary={editErrorSaveAs ? { label: t('edit.conflict.saveAs'), run: saveAsCopy } : undefined}
+                    secondary={{ label: t('diff.dismiss'), run: () => setEditError(null) }}
+                  />
+                )}
+                <div className="am-edit-shell" ref={editHost}>
+                  <SourceEditor
+                    key={editSeq}
+                    initialText={editSessionValue?.draft ?? ''}
+                    entryLine={editSessionValue?.entryLine ?? 1}
+                    adopt={adopt}
+                    readOnly={editBusy || edit.status === 'conflict'}
+                    label={`${t('edit.action')} ${editFileName}`}
+                    onUpdate={onEditorUpdate}
+                    onSave={onEditorSave}
+                    onExit={requestExit}
+                  />
+                </div>
+                <ConflictPanel
+                  open={edit.status === 'conflict'}
+                  busy={editBusy}
+                  labels={{
+                    title: t('edit.conflict.title'),
+                    body: t('edit.conflict.body'),
+                    reload: t('edit.conflict.reload'),
+                    overwrite: t('edit.conflict.overwrite'),
+                    overwriteWarning: t('edit.conflict.overwriteConfirm'),
+                    saveAs: t('edit.conflict.saveAs'),
+                    close: t('edit.conflict.close'),
+                    cancel: t('annotate.cancel'),
+                  }}
+                  onReload={reloadFromConflict}
+                  onOverwrite={overwriteConflict}
+                  onSaveAs={saveAsCopy}
+                  onClose={() => applyEdit({ type: 'conflict-close' })}
+                />
               </>
             ) : (
-              <>
-                <button type="button" className="am-toolbar-button am-toolbar-button--quiet" onClick={exitTranslation}>
-                  <BackIcon />
-                  {t('view.source')}
-                </button>
-                <button
-                  ref={tocButton}
-                  type="button"
-                  className="am-toolbar-button am-toolbar-button--quiet"
-                  aria-label={t('toc.label')}
-                  aria-expanded={tocOpen}
-                  title={t('toc.label')}
-                  disabled={toc.length === 0}
-                  onClick={() => setTocOpen(value => !value)}
-                >
-                  <TocIcon />
-                  <span className="am-toolbar-label">{t('toc.label')}</span>
-                </button>
-                <span className="am-toolbar-spacer" />
-                <span className="am-lang"><GlobeIcon />{langLabel}</span>
-                {translation.status === 'running' ? (
-                  <>
-                    <span className="am-spinner" aria-hidden="true" />
-                    <span className="am-progress">
-                      {translation.chunks > 1
-                        ? t('translate.progress', { current: translation.chunk, total: translation.chunks })
-                        : t('translate.running')}
-                    </span>
-                    <button type="button" className="am-toolbar-button am-toolbar-button--quiet" onClick={cancelTranslation}>
-                      {t('translate.cancel')}
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    {toolbarError !== null ? (
-                      <button
-                        ref={errorChip}
-                        type="button"
-                        className="am-error-chip"
-                        aria-expanded={errorOpen}
-                        aria-haspopup="dialog"
-                        onClick={() => setErrorOpen(value => !value)}
-                      >
-                        <AlertIcon />
-                        {toolbarError.kind === 'translate' ? t('translate.failedShort') : t('translate.tooLargeShort')}
-                      </button>
-                    ) : staleTranslation ? (
-                      <span className="am-toolbar-note" title={t('translate.stale')}>
-                        <AlertIcon />
-                        {t('translate.staleShort')}
-                      </span>
-                    ) : null}
-                    {/* Saving is automatic, so a successful one is the expected outcome and
-                        gets no receipt; only a failure still needs the reader, and it is the
-                        one that can be retried. `saveFlagOf` keeps reporting `saved` and
-                        `saving` because the state machine still needs them. */}
-                    {saveFlag !== null && saveFlag.kind === 'retry' ? (
-                      <button
-                        type="button"
-                        className="am-toolbar-note am-toolbar-note--action"
-                        title={`${saveFlag.message}${'\n'}${t('translate.saveRetry')}`}
-                        onClick={retrySave}
-                      >
-                        <AlertIcon />
-                        {t('translate.saveFailedShort')}
-                      </button>
-                    ) : null}
-                    <button type="button" className="am-toolbar-button" onClick={(event) => openAsk(event.currentTarget)}>
-                      {t('translate.retranslate')}
-                    </button>
-                  </>
-                )}
-                {toolbarError?.kind === 'translate'
-                  ? <button type="button" className="am-primary" onClick={retryToolbarError}>{t('translate.retry')}</button>
-                  : null}
-              </>
+              <RenderBoundary
+                labels={{ title: t('error.render.title'), body: t('error.render.body'), reload: t('reload') }}
+                onReload={reload}
+              >
+                <DocumentView
+                  parsed={displayed}
+                  labels={labels}
+                  actions={actions}
+                  components={componentContext}
+                  t={t}
+                  diff={view === 'source' ? diff : undefined}
+                />
+              </RenderBoundary>
             )}
+          </>
+        )}
+        {view === 'source' && !editPhase ? (
+          <div className="am-pins">
+            {annotationList.map(annotation => (
+              annotation.kind !== 'text' || pinTops[annotation.id] === undefined
+                ? null
+                : (
+                  <button
+                    key={annotation.id}
+                    type="button"
+                    className="am-pin"
+                    style={{ top: pinTops[annotation.id] }}
+                    title={annotation.quote}
+                    onClick={(event) => openEditor(annotation, event.currentTarget)}
+                  >
+                    {annotation.seq}
+                  </button>
+                )
+            ))}
           </div>
-          {!editPhase && tocOpen && tocPlacement !== null && toc.length > 0 ? (
-            <div
-              ref={tocPanel}
-              className="am-toc-popover"
-              style={{ left: tocPlacement.left, top: tocPlacement.top, width: tocPlacement.width, maxHeight: tocPlacement.maxHeight }}
-              onPointerEnter={() => { pointerOver.current = true }}
-              onPointerLeave={() => { pointerOver.current = false }}
-            >
-              <MarkdownToc
-                rows={rows}
-                collapsed={collapsed}
-                updated={view === 'source' ? updatedAnchors : EMPTY_ANCHORS}
-                label={t('toc.label')}
-                updatedLabel={t('toc.updated')}
-                expandLabel={t('toc.expand')}
-                collapseLabel={t('toc.collapse')}
-                onJump={jumpToSection}
-                onToggle={toggleFold}
-              />
+        ) : null}
+        {peek === null ? null : (
+          <div
+            ref={peekPanel}
+            className="am-peek"
+            style={peek.above ? { left: peek.left, bottom: peek.bottom } : { left: peek.left, top: peek.top }}
+          >
+            <div className="am-peek-head">
+              {peek.lineStart === peek.lineEnd
+                ? t('peek.line', { line: peek.lineStart })
+                : t('peek.range', { start: peek.lineStart, end: peek.lineEnd })}
             </div>
-          ) : null}
-          {!editPhase && errorOpen && toolbarError !== null && errorPlacement !== null ? (
-            <div
-              className="am-error-popover"
-              style={{ left: errorPlacement.left, top: errorPlacement.top }}
-              role="dialog"
-              aria-label={toolbarError.kind === 'translate' ? t('translate.failedShort') : t('translate.tooLargeShort')}
-            >
-              <div className="am-error-title">
-                {toolbarError.kind === 'translate' ? t('translate.failedShort') : t('translate.tooLargeShort')}
-              </div>
-              <div className="am-error-message">{toolbarError.message}</div>
-              <div className="am-error-actions">
-                <button
-                  type="button"
-                  className="am-toolbar-button am-toolbar-button--quiet"
-                  onClick={() => {
-                    const clipboard = navigator.clipboard
-                    if (clipboard === undefined) return
-                    void clipboard.writeText(toolbarError.message)
-                      .then(() => setNotice({ text: t('code.copied'), undo: false }))
-                      .catch(() => {})
-                  }}
-                >
-                  {t('code.copy')}
-                </button>
-                {toolbarError.kind === 'too-large' ? null : (
-                  <button type="button" className="am-toolbar-button" onClick={retryToolbarError}>{t('translate.retry')}</button>
+            <div className="am-peek-text">{peek.text}</div>
+          </div>
+        )}
+        {ask === null ? null : (
+          <InstructionAsk
+            left={ask.left}
+            top={ask.top}
+            initial={instruction}
+            labels={{
+              label: t('translate.ask.label'),
+              placeholder: t('translate.ask.placeholder'),
+              cancel: t('translate.ask.cancel'),
+              confirm: t('translate.retranslate'),
+            }}
+            onCancel={() => setAsk(null)}
+            onConfirm={value => retranslate(value)}
+          />
+        )}
+        {editor === null || editPhase ? null : (
+          <AnnotationPopover
+            left={editor.left}
+            top={editor.top}
+            above={editor.above}
+            panelRef={editorPanel}
+            quote={editor.mode === 'edit' ? editor.annotation.quote : editor.mode === 'new-block' ? componentContext.labelOf(editor.block) : editor.anchor.quote}
+            initial={editor.mode === 'edit' ? editor.annotation.body : ''}
+            labels={labels.annotation}
+            onSave={saveEditor}
+            onCancel={() => setEditor(null)}
+          />
+        )}
+        {/* The toast can report a delete made from the expanded panel, which is
+            portaled to the body; its own copy is portaled for the same reason. */}
+        {notice === null
+          ? null
+          : createPortal(
+            <div className="am-toast" role="status">
+              <span>{notice.text}</span>
+              {notice.copyPath === undefined
+                ? null
+                : (
+                  <button
+                    type="button"
+                    className="am-toast-action"
+                    onClick={() => {
+                      const copy = notice.copyPath
+                      const clipboard = navigator.clipboard
+                      if (copy === undefined || clipboard === undefined) return
+                      void clipboard.writeText(copy)
+                        .then(() => setNotice({ text: t('code.copied'), undo: false }))
+                        .catch(() => {})
+                    }}
+                  >
+                    {t('edit.copyPath')}
+                  </button>
                 )}
-                <button type="button" className="am-toolbar-button am-toolbar-button--quiet" onClick={() => setErrorOpen(false)}>
-                  {t('diff.dismiss')}
-                </button>
-              </div>
-            </div>
-          ) : null}
-          {editPhase ? (
-            <>
-              {exitConfirm ? (
-                <EditBanner
-                  text={t('edit.exitConfirm')}
-                  primary={{ label: t('edit.discard'), run: leaveEdit, danger: true }}
-                  secondary={{ label: t('edit.conflict.close'), run: () => setExitConfirm(false) }}
-                />
-              ) : null}
-              {editError === null ? null : (
-                <EditBanner
-                  text={editError}
-                  primary={editErrorSaveAs ? { label: t('edit.conflict.saveAs'), run: saveAsCopy } : undefined}
-                  secondary={{ label: t('diff.dismiss'), run: () => setEditError(null) }}
-                />
-              )}
-              <div className="am-edit-shell" ref={editHost}>
-                <SourceEditor
-                  key={editSeq}
-                  initialText={editSessionValue?.draft ?? ''}
-                  entryLine={editSessionValue?.entryLine ?? 1}
-                  adopt={adopt}
-                  readOnly={editBusy || edit.status === 'conflict'}
-                  label={`${t('edit.action')} ${editFileName}`}
-                  onUpdate={onEditorUpdate}
-                  onSave={onEditorSave}
-                  onExit={requestExit}
-                />
-              </div>
-              <ConflictPanel
-                open={edit.status === 'conflict'}
-                busy={editBusy}
-                labels={{
-                  title: t('edit.conflict.title'),
-                  body: t('edit.conflict.body'),
-                  reload: t('edit.conflict.reload'),
-                  overwrite: t('edit.conflict.overwrite'),
-                  overwriteWarning: t('edit.conflict.overwriteConfirm'),
-                  saveAs: t('edit.conflict.saveAs'),
-                  close: t('edit.conflict.close'),
-                  cancel: t('annotate.cancel'),
-                }}
-                onReload={reloadFromConflict}
-                onOverwrite={overwriteConflict}
-                onSaveAs={saveAsCopy}
-                onClose={() => applyEdit({ type: 'conflict-close' })}
-              />
-            </>
-          ) : (
-            <RenderBoundary
-              labels={{ title: t('error.render.title'), body: t('error.render.body'), reload: t('reload') }}
-              onReload={reload}
-            >
-              <DocumentView
-                parsed={displayed}
-                labels={labels}
-                actions={actions}
-                components={componentContext}
-                t={t}
-                diff={view === 'source' ? diff : undefined}
-              />
-            </RenderBoundary>
+              {notice.undo && undo !== null && !editPhase
+                ? <button type="button" className="am-toast-action" onClick={undoDelete}>{t('annotate.undo')}</button>
+                : null}
+            </div>,
+            document.body,
           )}
-        </>
-      )}
-      {view === 'source' && !editPhase ? (
-        <div className="am-pins">
-          {annotationList.map(annotation => (
-            annotation.kind !== 'text' || pinTops[annotation.id] === undefined
-              ? null
-              : (
-                <button
-                  key={annotation.id}
-                  type="button"
-                  className="am-pin"
-                  style={{ top: pinTops[annotation.id] }}
-                  title={annotation.quote}
-                  onClick={(event) => openEditor(annotation, event.currentTarget)}
-                >
-                  {annotation.seq}
-                </button>
-              )
-          ))}
-        </div>
-      ) : null}
-      {peek === null ? null : (
-        <div
-          ref={peekPanel}
-          className="am-peek"
-          style={peek.above ? { left: peek.left, bottom: peek.bottom } : { left: peek.left, top: peek.top }}
-        >
-          <div className="am-peek-head">
-            {peek.lineStart === peek.lineEnd
-              ? t('peek.line', { line: peek.lineStart })
-              : t('peek.range', { start: peek.lineStart, end: peek.lineEnd })}
-          </div>
-          <div className="am-peek-text">{peek.text}</div>
-        </div>
-      )}
-      {ask === null ? null : (
-        <InstructionAsk
-          left={ask.left}
-          top={ask.top}
-          initial={instruction}
-          labels={{
-            label: t('translate.ask.label'),
-            placeholder: t('translate.ask.placeholder'),
-            cancel: t('translate.ask.cancel'),
-            confirm: t('translate.retranslate'),
-          }}
-          onCancel={() => setAsk(null)}
-          onConfirm={value => retranslate(value)}
-        />
-      )}
+      </div>
       <AnnotationDrawer
         open={drawerOpen && !editPhase}
         annotations={annotationList}
+        editingId={editingId}
         readOnly={view === 'translated'}
         located={located}
         persistence={snapshot.persistence}
@@ -2803,58 +2994,17 @@ export function Body({
           line: line => t('annotate.line', { line }),
           range: (start, end) => t('annotate.range', { start, end }),
         }}
+        formLabels={labels.annotation}
         onClose={() => setDrawerOpen(false)}
         onLocate={locateAnnotation}
-        onEdit={openEditor}
+        onEdit={annotation => setEditingId(annotation.id)}
+        onSaveEdit={saveInlineAnnotation}
+        onCancelEdit={() => setEditingId(null)}
         onDelete={deleteAnnotation}
         onClear={() => { void clearAnnotations() }}
         onAttach={() => { void attachFeedback() }}
         onRemoveAttachment={() => { void removeAttachment() }}
       />
-      {editor === null || editPhase ? null : (
-        <AnnotationPopover
-          left={editor.left}
-          top={editor.top}
-          above={editor.above}
-          panelRef={editorPanel}
-          quote={editor.mode === 'edit' ? editor.annotation.quote : editor.mode === 'new-block' ? componentContext.labelOf(editor.block) : editor.anchor.quote}
-          initial={editor.mode === 'edit' ? editor.annotation.body : ''}
-          labels={labels.annotation}
-          onSave={saveEditor}
-          onCancel={() => setEditor(null)}
-        />
-      )}
-      {/* The toast can report a delete made from the expanded panel, which is
-          portaled to the body; its own copy is portaled for the same reason. */}
-      {notice === null
-        ? null
-        : createPortal(
-          <div className="am-toast" role="status">
-            <span>{notice.text}</span>
-            {notice.copyPath === undefined
-              ? null
-              : (
-                <button
-                  type="button"
-                  className="am-toast-action"
-                  onClick={() => {
-                    const copy = notice.copyPath
-                    const clipboard = navigator.clipboard
-                    if (copy === undefined || clipboard === undefined) return
-                    void clipboard.writeText(copy)
-                      .then(() => setNotice({ text: t('code.copied'), undo: false }))
-                      .catch(() => {})
-                  }}
-                >
-                  {t('edit.copyPath')}
-                </button>
-              )}
-            {notice.undo && undo !== null && !editPhase
-              ? <button type="button" className="am-toast-action" onClick={undoDelete}>{t('annotate.undo')}</button>
-              : null}
-          </div>,
-          document.body,
-        )}
     </div>
   )
 }

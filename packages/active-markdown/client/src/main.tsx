@@ -101,6 +101,7 @@ export default {
           annotate: t('annotate.action'),
           copy: t('code.copy'),
           showSource: t('peek.action'),
+          edit: (seq: number) => t('annotate.editSeq', { seq }),
         }),
       }), 'active-markdown selection menu')
     })

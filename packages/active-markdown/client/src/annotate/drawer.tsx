@@ -1,8 +1,13 @@
-/** The annotation drawer: grouped by heading path, with locate, edit, delete and attach. */
+/**
+ * The annotation drawer: grouped by heading path, with locate, edit, delete and
+ * attach. Editing happens in the item itself; the floating editor belongs to the
+ * prose, where an anchor on screen gives it a place to point at.
+ */
 import * as React from 'react'
 import type { ReactNode } from 'react'
 import type { Annotation } from './model.ts'
 import type { AnnotationPersistence } from '../store/index.ts'
+import { AnnotationForm, type AnnotationFormLabels } from './form.tsx'
 
 export interface AnnotationDrawerLabels {
   title: string
@@ -26,6 +31,8 @@ export interface AnnotationDrawerLabels {
 export interface AnnotationDrawerProps {
   open: boolean
   annotations: readonly Annotation[]
+  /** The item showing its editor in place, if any. */
+  editingId: string | null
   /** True in the translated view: locate still works, editing does not. */
   readOnly: boolean
   located: ReadonlyMap<string, boolean>
@@ -35,9 +42,13 @@ export interface AnnotationDrawerProps {
   busy: boolean
   attachError: string | null
   labels: AnnotationDrawerLabels
+  /** The in-place form's copy, shared with the floating editor. */
+  formLabels: AnnotationFormLabels
   onClose(): void
   onLocate(annotation: Annotation): void
   onEdit(annotation: Annotation): void
+  onSaveEdit(id: string, body: string): void
+  onCancelEdit(): void
   onDelete(annotation: Annotation): void
   onClear(): void
   onAttach(): void
@@ -64,6 +75,7 @@ function groupBySection(annotations: readonly Annotation[], top: string): Sectio
 export function AnnotationDrawer({
   open,
   annotations,
+  editingId,
   readOnly,
   located,
   persistence,
@@ -71,9 +83,12 @@ export function AnnotationDrawer({
   busy,
   attachError,
   labels,
+  formLabels,
   onClose,
   onLocate,
   onEdit,
+  onSaveEdit,
+  onCancelEdit,
   onDelete,
   onClear,
   onAttach,
@@ -98,8 +113,14 @@ export function AnnotationDrawer({
                   <div className="am-drawer-section-title">{section.title}</div>
                   {section.annotations.map(annotation => {
                     const placeable = located.get(annotation.id) === true
+                    const editing = annotation.id === editingId
                     return (
-                      <article key={annotation.id} className="am-drawer-item" data-missing={placeable ? undefined : ''}>
+                      <article
+                        key={annotation.id}
+                        className="am-drawer-item"
+                        data-missing={placeable ? undefined : ''}
+                        data-editing={editing ? '' : undefined}
+                      >
                         <div className="am-drawer-item-head">
                           <span className="am-drawer-seq">{annotation.seq}</span>
                           <span className="am-drawer-lines">
@@ -110,22 +131,38 @@ export function AnnotationDrawer({
                           {placeable ? null : <span className="am-drawer-missing">{labels.missing}</span>}
                         </div>
                         <blockquote className="am-drawer-quote">{annotation.quote}</blockquote>
-                        <p className="am-drawer-body">{annotation.body}</p>
-                        <div className="am-drawer-actions">
-                          <button type="button" className="am-drawer-action" disabled={!placeable} onClick={() => onLocate(annotation)}>
-                            {labels.locate}
-                          </button>
-                          {readOnly ? null : (
-                            <button type="button" className="am-drawer-action" disabled={busy} onClick={() => onEdit(annotation)}>
-                              {labels.edit}
-                            </button>
+                        {editing
+                          ? (
+                            <div className="am-drawer-editor">
+                              <AnnotationForm
+                                initial={annotation.body}
+                                labels={formLabels}
+                                onDelete={() => onDelete(annotation)}
+                                onSave={body => onSaveEdit(annotation.id, body)}
+                                onCancel={onCancelEdit}
+                              />
+                            </div>
+                          )
+                          : (
+                            <>
+                              <p className="am-drawer-body">{annotation.body}</p>
+                              <div className="am-drawer-actions">
+                                <button type="button" className="am-drawer-action" disabled={!placeable} onClick={() => onLocate(annotation)}>
+                                  {labels.locate}
+                                </button>
+                                {readOnly ? null : (
+                                  <button type="button" className="am-drawer-action" disabled={busy} onClick={() => onEdit(annotation)}>
+                                    {labels.edit}
+                                  </button>
+                                )}
+                                {readOnly ? null : (
+                                  <button type="button" className="am-drawer-action am-drawer-delete" disabled={busy} onClick={() => onDelete(annotation)}>
+                                    {labels.delete}
+                                  </button>
+                                )}
+                              </div>
+                            </>
                           )}
-                          {readOnly ? null : (
-                            <button type="button" className="am-drawer-action am-drawer-delete" disabled={busy} onClick={() => onDelete(annotation)}>
-                              {labels.delete}
-                            </button>
-                          )}
-                        </div>
                       </article>
                     )
                   })}

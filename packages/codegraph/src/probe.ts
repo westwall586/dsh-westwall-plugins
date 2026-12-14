@@ -36,11 +36,10 @@ export function createProbeRunner(
     try {
       const handle = deps.openMcpClient(scope.ctx, mcpConfigFor(deps as never, root, command) as McpClient.Config)
       await handle.await()
-      const tool = scope.ctx.tools.executable(PROBE_TOOL)
+      const tool = scope.ctx.tools.get(PROBE_TOOL) as ProbeTool | undefined
       if (tool === undefined) return { ok: false, reason: `连接建立后没有 ${PROBE_TOOL} 工具` }
-      const output = tool.output as { render: (args: unknown, value: unknown) => Array<{ type: string; text?: string }> }
       const text = await withTimeout(
-        executeTool(tool, scope.ctx, symbol).then(value => output.render({ query: symbol }, value)),
+        executeTool(tool, scope.ctx, symbol).then(value => tool.output.render({ query: symbol }, value)),
         PROBE_CALL_TIMEOUT_MS,
       )
       const body = text.map(block => block.text ?? '').join('\n')
@@ -57,12 +56,21 @@ export function createProbeRunner(
 }
 
 async function executeTool(
-  tool: { execute: unknown },
+  tool: ProbeTool,
   ctx: Context,
   query: string,
 ): Promise<unknown> {
-  const run = tool.execute as (args: unknown, exec: unknown) => Promise<unknown>
-  return run({ query }, { ctx, signal: new AbortController().signal })
+  return tool.execute({ query }, { ctx, signal: new AbortController().signal })
+}
+
+/**
+ * 探针直接调工具体，不走 `ctx.tools.execute()`：后者按 Agent 选 root，
+ * 而探针是临时作用域里的独立调用，没有 Agent，会落到未作用域的 root 上、
+ * 看不见刚挂进临时作用域的 MCP 工具。工具体只读 `exec.ctx` 与 `exec.signal`。
+ */
+interface ProbeTool {
+  output: { render: (args: unknown, value: unknown) => Array<{ type: string; text?: string }> }
+  execute: (args: unknown, exec: { ctx: Context; signal: AbortSignal }) => Promise<unknown>
 }
 
 function withTimeout<T>(work: Promise<T>, timeoutMs: number): Promise<T> {

@@ -13,14 +13,12 @@
     "manifestVersion": 1,
     "bundle": {
       "patch": "./cordis.patch.yml"
-    },
-    "engines": {
-      "dsh": ">=0.2.2-rc.2"
     }
   },
   "scripts": {
     "aggregate": "node scripts/aggregate.mjs",
     "aggregate:check": "node scripts/aggregate.mjs --check",
+    "manifests:check": "node scripts/check-manifests.mjs",
     "create-plugin": "node scripts/create-plugin.mjs",
     "build": "pnpm -r --if-present build",
     "typecheck": "pnpm -r --if-present typecheck",
@@ -30,7 +28,8 @@
   },
   "engines": {
     "node": ">=22.19.0",
-    "pnpm": ">=10"
+    "pnpm": ">=10",
+    "dsh": "^0.3.0-rc.1"
   },
   "packageManager": "pnpm@11.3.0",
   "license": "Apache-2.0",

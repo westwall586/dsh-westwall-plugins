@@ -23,9 +23,15 @@ export function registerReminder(ctx, deps, store) {
             return result;
         if (result.sections.some(section => section.name === SECTION_NAME))
             return result;
-        return { ...result, sections: [...result.sections, { name: SECTION_NAME, text: REMINDER_BLOCK }] };
+        // 0.3 起 `AssembledSection` 必须带数值 `order`；放在 MCP 工具段（3100）旁边。
+        return {
+            ...result,
+            sections: [...result.sections, { name: SECTION_NAME, order: REMINDER_ORDER, text: REMINDER_BLOCK }],
+        };
     });
 }
+/** 与内置 `SECTION_ORDERS.MCP_SERVERS` 对齐，说明紧跟着 MCP 工具段出现。 */
+const REMINDER_ORDER = 3100;
 /** 从会话目录向上找最近的已开启工作区；说明只在真正打开过的项目里出现。 */
 function entryFor(store, directory) {
     let cursor = directory;

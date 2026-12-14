@@ -5,7 +5,8 @@
   "description": "可交互 Markdown：接管右侧栏的 Markdown 预览正文，按块渲染标题、列表、表格、代码、图片与 front matter，并保留原生的路径、刷新、外部打开与全屏。",
   "type": "module",
   "engines": {
-    "node": ">=22.19.0"
+    "node": ">=22.19.0",
+    "dsh": "^0.3.0-rc.1"
   },
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
@@ -23,9 +24,6 @@
     "manifestVersion": 1,
     "bundle": {
       "patch": "./cordis.patch.yml"
-    },
-    "engines": {
-      "dsh": ">=0.2.2-rc.2"
     },
     "client": {
       "platform": "web",
@@ -48,16 +46,16 @@
     "@codemirror/language": "6.13.1",
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.43.15",
-    "@deepseek-ai/cordis": "^4.0.4",
-    "@deepseek-ai/dsh-client-ui-primitives": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-storage-domain": "0.2.2-rc.2",
-    "@deepseek-ai/dsh-typert-protocol": "0.2.2-rc.2",
-    "@deepseek-ai/schemastery": "^3.19.0",
+    "@deepseek-ai/cordis": "^4.2.0",
+    "@deepseek-ai/dsh-client-ui-primitives": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-storage-domain": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-typert-protocol": "0.3.0-rc.1",
+    "@deepseek-ai/schemastery": "^3.20.0",
     "@lezer/highlight": "1.2.5",
     "@types/markdown-it": "^14.1.2",
     "@types/node": "^24.0.0",
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.3.0",
+    "@types/react": "~19.3.0",
+    "@types/react-dom": "~19.3.0",
     "esbuild": "^0.25.0",
     "katex": "0.16.47",
     "linkedom": "0.18.15",
@@ -83,11 +81,11 @@
     "registry": "https://registry.npmjs.org/"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "^4.0.4",
-    "@deepseek-ai/dsh": "^0.2.2-rc.2",
-    "@deepseek-ai/dsh-storage-domain": ">=0.2.2-rc.2 <0.3.0",
-    "@deepseek-ai/dsh-typert-protocol": ">=0.1.0-rc <0.3.0",
-    "@deepseek-ai/schemastery": "^3.19.0"
+    "@deepseek-ai/cordis": "^4.2.0",
+    "@deepseek-ai/dsh": "^0.3.0-rc.1",
+    "@deepseek-ai/dsh-storage-domain": ">=0.3.0-rc.1 <0.4.0",
+    "@deepseek-ai/dsh-typert-protocol": ">=0.3.0-rc.1 <0.4.0",
+    "@deepseek-ai/schemastery": "^3.20.0"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh": {

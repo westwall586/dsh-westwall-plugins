@@ -28,9 +28,6 @@
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
-    "engines": {
-      "dsh": ">=0.2.2-rc.2"
-    },
     "client": {
       "platform": "web",
       "immediately": true,
@@ -40,7 +37,8 @@
     }
   },
   "engines": {
-    "node": ">=22.19.0"
+    "node": ">=22.19.0",
+    "dsh": "^0.3.0-rc.1"
   },
   "scripts": {
     "build": "node tools/build.mjs",
@@ -53,15 +51,15 @@
     "esbuild": "^0.25.0",
     "linkedom": "^0.18.13",
     "typescript": "^5.9.3",
-    "@deepseek-ai/cordis": "^4.1.0",
-    "@deepseek-ai/dsh-typert-protocol": "0.2.2-rc.2",
-    "@deepseek-ai/schemastery": "^3.19.0"
+    "@deepseek-ai/cordis": "^4.2.0",
+    "@deepseek-ai/dsh-typert-protocol": "0.3.0-rc.1",
+    "@deepseek-ai/schemastery": "^3.20.0"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh": "^0.2.2-rc.2",
-    "@deepseek-ai/cordis": "^4.1.0",
-    "@deepseek-ai/dsh-typert-protocol": ">=0.1.0-rc <0.3.0",
-    "@deepseek-ai/schemastery": "^3.19.0"
+    "@deepseek-ai/dsh": "^0.3.0-rc.1",
+    "@deepseek-ai/cordis": "^4.2.0",
+    "@deepseek-ai/dsh-typert-protocol": ">=0.3.0-rc.1 <0.4.0",
+    "@deepseek-ai/schemastery": "^3.20.0"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh": {

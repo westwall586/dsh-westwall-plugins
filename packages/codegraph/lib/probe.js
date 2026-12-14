@@ -20,11 +20,10 @@ export function createProbeRunner(ctx, deps) {
         try {
             const handle = deps.openMcpClient(scope.ctx, mcpConfigFor(deps, root, command));
             await handle.await();
-            const tool = scope.ctx.tools.executable(PROBE_TOOL);
+            const tool = scope.ctx.tools.get(PROBE_TOOL);
             if (tool === undefined)
                 return { ok: false, reason: `连接建立后没有 ${PROBE_TOOL} 工具` };
-            const output = tool.output;
-            const text = await withTimeout(executeTool(tool, scope.ctx, symbol).then(value => output.render({ query: symbol }, value)), PROBE_CALL_TIMEOUT_MS);
+            const text = await withTimeout(executeTool(tool, scope.ctx, symbol).then(value => tool.output.render({ query: symbol }, value)), PROBE_CALL_TIMEOUT_MS);
             const body = text.map(block => block.text ?? '').join('\n');
             const verdict = answerProvesProject(body, symbol);
             return verdict.ok
@@ -40,8 +39,7 @@ export function createProbeRunner(ctx, deps) {
     };
 }
 async function executeTool(tool, ctx, query) {
-    const run = tool.execute;
-    return run({ query }, { ctx, signal: new AbortController().signal });
+    return tool.execute({ query }, { ctx, signal: new AbortController().signal });
 }
 function withTimeout(work, timeoutMs) {
     return new Promise((resolve, reject) => {

@@ -4,7 +4,7 @@
 
 - Node.js ≥ 22.19（测试用 Node 原生类型剥离直接跑 `src`；运行时加载入库的 `lib/`）
 - pnpm ≥ 10
-- DSH：满足本包 `peerDependencies` / `dsh.engines.dsh` 的版本
+- DSH：满足本包 `peerDependencies` / 顶层 `engines.dsh` 的版本
 
 ## 装进验证用 profile
 

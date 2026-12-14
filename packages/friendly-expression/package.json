@@ -20,7 +20,8 @@
   ],
   "type": "module",
   "engines": {
-    "node": ">=22.19.0"
+    "node": ">=22.19.0",
+    "dsh": "^0.3.0-rc.1"
   },
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
@@ -39,9 +40,6 @@
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
-    "engines": {
-      "dsh": ">=0.2.2-rc.2"
-    },
     "client": {
       "platform": "web"
     }
@@ -55,12 +53,12 @@
     "zod": "4.6.6"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "^4.0.4",
-    "@deepseek-ai/dsh-agent": "0.2.2-rc.2",
-    "@deepseek-ai/dsh-storage-domain": "0.2.2-rc.2",
-    "@deepseek-ai/schemastery": "^3.19.0",
+    "@deepseek-ai/cordis": "^4.2.0",
+    "@deepseek-ai/dsh-agent": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-storage-domain": "0.3.0-rc.1",
+    "@deepseek-ai/schemastery": "^3.20.0",
     "@types/node": "^24.0.0",
-    "@types/react": "^19.0.0",
+    "@types/react": "~19.3.0",
     "esbuild": "^0.25.0",
     "mermaid": "11.15.0",
     "typescript": "~5.9.3"
@@ -84,10 +82,10 @@
     "registry": "https://registry.npmjs.org/"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "^4.0.4",
-    "@deepseek-ai/dsh": "^0.2.2-rc.2",
-    "@deepseek-ai/dsh-storage-domain": ">=0.2.2-rc.2 <0.3.0",
-    "@deepseek-ai/schemastery": "^3.19.0"
+    "@deepseek-ai/cordis": "^4.2.0",
+    "@deepseek-ai/dsh": "^0.3.0-rc.1",
+    "@deepseek-ai/dsh-storage-domain": ">=0.3.0-rc.1 <0.4.0",
+    "@deepseek-ai/schemastery": "^3.20.0"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh": {

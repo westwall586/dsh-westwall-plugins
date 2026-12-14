@@ -29,7 +29,7 @@ type PromptContext = Context & { systemPrompt: PromptService }
 interface AgentLike {
   session: {
     id: string
-    header: { origin?: 'subagent'; isSeeded: boolean }
+    header: { origin?: string; isSeeded: boolean }
     surface: { nodes: readonly unknown[] }
   }
   ctx: Context

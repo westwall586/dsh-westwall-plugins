@@ -60,10 +60,17 @@ export class CodegraphAdminService extends TypertRemoteService {
                     if (agent === undefined)
                         return [sessionId, []];
                     // 工具注册在 Agent 自己的作用域里，查询也要用 Agent 的作用域 key。
-                    const names = this.ctx.tools.schemas(agent)
-                        .map(schema => schema.name)
+                    // 0.3 起 `ctx.tools` 只有 get/getAll；没有可用 root 时按空列表处理。
+                    let names;
+                    try {
+                        names = this.ctx.tools.getAll(agent).map(tool => tool.name);
+                    }
+                    catch {
+                        names = [];
+                    }
+                    const filtered = names
                         .filter(name => name.startsWith('mcp__codegraph__'));
-                    return [sessionId, names];
+                    return [sessionId, filtered];
                 })),
                 ...globalInstall === undefined ? {} : { globalInstall },
             },

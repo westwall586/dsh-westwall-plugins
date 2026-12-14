@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
+  annotationDraftDomain,
   createAnnotationStore,
   createMemoryAnnotationTable,
   openAnnotationStore,
@@ -9,7 +10,12 @@ import {
   type AnnotationTable,
 } from '../src/annotate/store.ts'
 import { AnnotationError, draftKeyOf, MAX_DRAFT_BYTES } from '../src/annotate/paths.ts'
-import type { Annotation, AnnotationDraft, PendingReview } from '../src/annotate/schema.ts'
+import type {
+  Annotation,
+  AnnotationDraft,
+  LegacyPendingReview,
+  PendingReview,
+} from '../src/annotate/schema.ts'
 
 const PATH = '/workspace/docs/a.md'
 
@@ -35,6 +41,15 @@ function annotation(overrides: Partial<Annotation> = {}): Annotation {
 }
 
 function pending(roundId: string): PendingReview {
+  return {
+    roundId,
+    annotations: [annotation()],
+    createdAt: '2026-11-17T00:00:00.000Z',
+  }
+}
+
+/** 旧版把反馈存成文件附件时写下的记录。 */
+function legacyPending(roundId: string): LegacyPendingReview {
   return {
     roundId,
     draftAttachmentId: `draft-${roundId}`,
@@ -182,6 +197,22 @@ test('待发送草稿按会话过滤，普通草稿不出现', async () => {
   const found = await store.pending('s1')
   assert.deepEqual(found.map(item => item.pending?.roundId), ['r1'])
   assert.deepEqual((await store.pending('s3')), [])
+})
+
+test('旧版文件附件的 pending 在读边界上丢掉，批注保留', async () => {
+  const table = createMemoryAnnotationTable()
+  await table.put(draftKeyOf('s1', PATH), { ...draft(), pending: legacyPending('old') })
+  const store = createAnnotationStore({ table, durable: true })
+
+  const loaded = await store.load({ sessionId: 's1', path: PATH })
+  assert.equal(loaded?.annotations[0]?.body, '意见')
+  assert.equal(loaded?.pending, undefined)
+  assert.deepEqual(await store.pending('s1'), [])
+})
+
+test('批注 domain 用版本 2 写记录，并兼容版本 1 的记录', () => {
+  assert.equal(annotationDraftDomain.version, 2)
+  assert.deepEqual(annotationDraftDomain.compatibleVersions, [1])
 })
 
 test('清空只删当前文档，其他会话与文档不受影响', async () => {

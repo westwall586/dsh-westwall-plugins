@@ -9,9 +9,11 @@ import {
   annotationDraftSchema,
   annotationSchema,
   pendingReviewSchema,
+  pendingReviewOf,
   type Annotation,
   type AnnotationDraft,
   type PendingReview,
+  type StoredAnnotationDraft,
 } from './schema.ts'
 import {
   AnnotationError,
@@ -25,19 +27,22 @@ import {
 
 export const annotationDraftDomain = defineDomain({
   name: 'active_markdown_annotations',
-  version: 1,
+  // 2 是「pending 不再带反馈文件」的记录形状。版本 1 的记录仍能读出，由
+  // annotationDraftSchema 的兼容分支接住，读边界上丢掉旧 pending。
+  version: 2,
+  compatibleVersions: [1],
   layout: 'per-record',
   invalidRecords: 'backup-and-skip',
   tables: {
-    drafts: domainTable<string, AnnotationDraft>(annotationDraftSchema),
+    drafts: domainTable<string, StoredAnnotationDraft>(annotationDraftSchema),
   },
 })
 
 /** 草稿表的最小接口；domain table 与测试内存表都满足它。 */
 export interface AnnotationTable {
-  get(key: string): AnnotationDraft | undefined
-  entries(): IterableIterator<[string, AnnotationDraft]>
-  put(key: string, value: AnnotationDraft): Promise<void>
+  get(key: string): StoredAnnotationDraft | undefined
+  entries(): IterableIterator<[string, StoredAnnotationDraft]>
+  put(key: string, value: StoredAnnotationDraft): Promise<void>
   delete(key: string): Promise<boolean>
 }
 
@@ -84,7 +89,7 @@ export interface AnnotationStoreDeps {
 
 /** 插件存储缺失或 domain 打不开时的进程内回落。 */
 export function createMemoryAnnotationTable(): AnnotationTable {
-  const records = new Map<string, AnnotationDraft>()
+  const records = new Map<string, StoredAnnotationDraft>()
   return {
     get: key => records.get(key),
     entries: () => new Map(records).entries(),
@@ -95,6 +100,13 @@ export function createMemoryAnnotationTable(): AnnotationTable {
       return records.delete(key)
     },
   }
+}
+
+/** 一份读出来的记录：旧版 pending 丢掉，批注保留。 */
+function draftOf(record: StoredAnnotationDraft): AnnotationDraft {
+  const pending = pendingReviewOf(record.pending)
+  const { pending: _stored, ...rest } = record
+  return pending === undefined ? rest : { ...rest, pending }
 }
 
 function timeOf(value: string): number {
@@ -149,7 +161,8 @@ export function createAnnotationStore(deps: AnnotationStoreDeps): AnnotationStor
     async load(input) {
       const key = draftKeyOf(input.sessionId, input.path)
       try {
-        return deps.table.get(key) ?? null
+        const record = deps.table.get(key)
+        return record === undefined ? null : draftOf(record)
       } catch (error) {
         throw new AnnotationError('read-failed', `读取批注草稿失败：${String(error)}`)
       }
@@ -192,12 +205,12 @@ export function createAnnotationStore(deps: AnnotationStoreDeps): AnnotationStor
       if (!parsed.success) {
         throw new AnnotationError('invalid-request', `批注草稿结构不正确：${parsed.error.message}`)
       }
-      const bytes = byteLength(JSON.stringify(parsed.data))
+      const bytes = byteLength(JSON.stringify(candidate))
       if (bytes > MAX_DRAFT_BYTES) {
         return { status: 'too-large', bytes, limit: MAX_DRAFT_BYTES }
       }
       try {
-        await deps.table.put(key, parsed.data)
+        await deps.table.put(key, candidate)
       } catch (error) {
         throw new AnnotationError('write-failed', `保存批注草稿失败：${String(error)}`)
       }
@@ -220,7 +233,8 @@ export function createAnnotationStore(deps: AnnotationStoreDeps): AnnotationStor
       try {
         const drafts: AnnotationDraft[] = []
         for (const [, record] of deps.table.entries()) {
-          if (record.sessionId === id && record.pending !== undefined) drafts.push(record)
+          const draft = draftOf(record)
+          if (draft.sessionId === id && draft.pending !== undefined) drafts.push(draft)
         }
         return drafts
       } catch (error) {

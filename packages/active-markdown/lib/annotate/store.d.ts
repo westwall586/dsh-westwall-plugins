@@ -1,7 +1,8 @@
-import { type Annotation, type AnnotationDraft, type PendingReview } from './schema.ts';
+import { type Annotation, type AnnotationDraft, type PendingReview, type StoredAnnotationDraft } from './schema.ts';
 export declare const annotationDraftDomain: {
     name: string;
     version: number;
+    compatibleVersions: number[];
     layout: "per-record";
     invalidRecords: "backup-and-skip";
     tables: {
@@ -29,6 +30,26 @@ export declare const annotationDraftDomain: {
             createdAt: string;
             updatedAt: string;
             pending?: {
+                roundId: string;
+                annotations: {
+                    id: string;
+                    seq: number;
+                    kind: "text" | "block";
+                    body: string;
+                    quote: string;
+                    prefix: string;
+                    suffix: string;
+                    startOffset: number;
+                    blockStartId: string;
+                    blockEndId: string;
+                    blockSignature: string;
+                    section: string;
+                    lineStart: number;
+                    lineEnd: number;
+                    createdAt: string;
+                }[];
+                createdAt: string;
+            } | {
                 roundId: string;
                 draftAttachmentId: string;
                 fileName: string;
@@ -60,9 +81,9 @@ export declare const annotationDraftDomain: {
 };
 /** 草稿表的最小接口；domain table 与测试内存表都满足它。 */
 export interface AnnotationTable {
-    get(key: string): AnnotationDraft | undefined;
-    entries(): IterableIterator<[string, AnnotationDraft]>;
-    put(key: string, value: AnnotationDraft): Promise<void>;
+    get(key: string): StoredAnnotationDraft | undefined;
+    entries(): IterableIterator<[string, StoredAnnotationDraft]>;
+    put(key: string, value: StoredAnnotationDraft): Promise<void>;
     delete(key: string): Promise<boolean>;
 }
 export interface AnnotationLoadInput {

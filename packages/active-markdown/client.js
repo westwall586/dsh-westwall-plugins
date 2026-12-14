@@ -43,7 +43,7 @@ window.__ModuleLoader__.load({ id: '@westwall/dsh-active-markdown',
 @keyframes am-diff-flash {
   0%, 45% {
     transform: scaleY(1.35);
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--dsw-alias-link) 22%, transparent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--dsw-alias-brand-primary) 24%, transparent);
   }
   100% {
     transform: scaleY(1);
@@ -110,10 +110,10 @@ window.__ModuleLoader__.load({ id: '@westwall/dsh-active-markdown',
   margin-block-start: 1px;
 }
 
-/* A changed line reads through its number: the primary colour and a heavier
-   weight, with no decoration in the gutter. */
+/* A changed line reads through its number: the brand accent the primary button
+   fills with, and a heavier weight, with no decoration in the gutter. */
 [data-active-markdown] .am-line-no[data-change] {
-  color: var(--dsw-alias-label-primary);
+  color: var(--dsw-alias-brand-primary);
   opacity: 1;
   font-weight: 600;
 }

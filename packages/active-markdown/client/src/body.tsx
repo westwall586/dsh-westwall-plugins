@@ -1079,7 +1079,11 @@ export function Body({
     const request = { sessionIds: [...new Set([sessionId, composeSessionId])], path: readyPath }
     void (async () => {
       const bridge = await host().catch(() => undefined)
-      if (bridge === undefined) return
+      if (token !== changeMarksToken.current) return
+      if (bridge === undefined) {
+        setMarks(null)
+        return
+      }
       const view = await bridge.changeMarks(request).catch(() => null)
       if (token !== changeMarksToken.current) return
       setMarks(view)

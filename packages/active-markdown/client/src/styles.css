@@ -6,7 +6,6 @@
 [data-active-markdown] {
   --am-pad-x: clamp(16px, 4%, 56px);
   --am-pad-left: clamp(12px, 2.5%, 36px);
-  --am-diff-tick-inset: -5px;
   position: relative;
   container-type: inline-size;
   box-sizing: border-box;
@@ -35,36 +34,6 @@
 /* The Custom Highlight API keeps annotations out of the React text tree. */
 ::highlight(am-annotation) {
   background-color: color-mix(in srgb, var(--dsw-alias-link) 18%, transparent);
-}
-
-/* A block's change mark lives in the margin: a short tick at the block start.
-   No wash or left border, so an updated paragraph never reads as a quote.
-   Only a component slot is a containing box. A text block stays static so its
-   tick and its line number both anchor to `.am-doc`, not to the centered
-   reading column inside it. */
-[data-active-markdown] [data-diff='updated']::before {
-  content: '';
-  position: absolute;
-  left: var(--am-diff-tick-inset);
-  top: 0.32em;
-  width: 3px;
-  height: 1.05em;
-  border-radius: 2px;
-  background: var(--dsw-alias-link);
-  pointer-events: none;
-}
-
-[data-active-markdown] .am-prose-row > [data-diff='updated']:not(.am-component-slot)::before {
-  top: auto;
-  margin-top: 0.32em;
-}
-
-[data-active-markdown] .am-component-slot[data-diff='updated'] {
-  position: relative;
-}
-
-[data-active-markdown] .am-diff-flash::before {
-  animation: am-diff-flash 1.2s ease-out;
 }
 
 @keyframes am-diff-flash {
@@ -135,6 +104,23 @@
   /* Nudge the digits onto the first text baseline; the leading alone leaves
      them about a pixel high. */
   margin-block-start: 1px;
+}
+
+/* A changed line reads through its number: the primary colour and a heavier
+   weight, with no decoration in the gutter. */
+[data-active-markdown] .am-line-no[data-change] {
+  color: var(--dsw-alias-label-primary);
+  opacity: 1;
+  font-weight: 600;
+}
+
+[data-active-markdown] .am-diff-flash .am-line-no[data-change] {
+  animation: am-diff-flash 1.2s ease-out;
+}
+
+/* A component's number sits beside its slot, not inside it. */
+[data-active-markdown] .am-component-row:has(> .am-component-slot.am-diff-flash) > .am-line-no[data-change] {
+  animation: am-diff-flash 1.2s ease-out;
 }
 
 /* A heading's larger first line puts its baseline further down. */
@@ -411,15 +397,10 @@
   margin: 0;
 }
 
-/* The card clips its own overflow, so it sits in a slot that draws the change tick
-   in the document gutter, the same place text blocks put theirs. */
+/* The card clips its own overflow, so it sits in a slot the line-number rail can
+   address. */
 .am-component-slot {
   margin: 1em 0;
-}
-
-.am-component-slot[data-diff='updated']::before {
-  top: 12px;
-  height: 1em;
 }
 
 /* One shell for every non-text block; the head and its buttons never fork, only

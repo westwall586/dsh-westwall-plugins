@@ -55,7 +55,7 @@ export interface MarkdownViewProps {
   labels: RenderLabels
   actions: RenderActions
   components: ComponentContext
-  /** Present in the source view once a review baseline differs from the text. */
+  /** Present in the source view when the latest turn marked lines here. */
   diff?: DocumentDiff
 }
 
@@ -85,7 +85,16 @@ export function MarkdownView({ blocks, labels, actions, components, diff }: Mark
   const doc = useRef<HTMLElement | null>(null)
   return (
     <article ref={doc} className="am-doc" data-active-markdown-doc>
-      {blocks.map((block, index) => renderBlock(block, `b${index}`, labels, actions, components, true, diff?.statuses[index]))}
+      {blocks.map((block, index) => renderBlock(
+        block,
+        `b${index}`,
+        labels,
+        actions,
+        components,
+        true,
+        diff?.statuses[index],
+        diff?.lines,
+      ))}
     </article>
   )
 }
@@ -106,6 +115,7 @@ export function MarkdownView({ blocks, labels, actions, components, diff }: Mark
  * @param components - annotation and component hooks.
  * @param numbered - whether this block sits in a numbered reading level.
  * @param status - the block's change mark, when it changed.
+ * @param changed - the line numbers this turn added or rewrote.
  * @returns the row, or the component slot.
  */
 function renderBlock(
@@ -116,19 +126,20 @@ function renderBlock(
   components: ComponentContext,
   numbered: boolean,
   status?: DiffStatus,
+  changed?: ReadonlySet<number>,
 ): ReactNode {
-  const inner = renderBlockInner(block, key, labels, actions, components, numbered, status)
+  const inner = renderBlockInner(block, key, labels, actions, components, numbered, status, changed)
   if (COMPONENT_BLOCKS.has(block.type)) {
-    return inner === null || !numbered ? inner : componentRow(block, key, inner)
+    return inner === null || !numbered ? inner : componentRow(block, key, inner, status === 'updated')
   }
   // The row is the list item; the block keeps its key for inline ids and marks.
   return <div key={key} className="am-prose-row">{inner}</div>
 }
 
-function componentRow(block: Block, key: string, inner: ReactNode): ReactNode {
+function componentRow(block: Block, key: string, inner: ReactNode, marked: boolean): ReactNode {
   return (
     <div key={key} className="am-component-row">
-      <span className="am-line-no" aria-hidden="true">{block.sourceStartLine}</span>
+      <span className="am-line-no" aria-hidden="true" {...(marked ? { 'data-change': '' } : {})}>{block.sourceStartLine}</span>
       {inner}
     </div>
   )
@@ -146,6 +157,7 @@ function renderBlockInner(
   components: ComponentContext,
   numbered: boolean,
   status?: DiffStatus,
+  changed?: ReadonlySet<number>,
 ): ReactNode {
   switch (block.type) {
     case 'heading': {
@@ -153,7 +165,9 @@ function renderBlockInner(
       const Tag = `h${level}` as 'h1'
       return (
         <Tag key={key} className="am-heading" data-block-id={block.id} data-block-type="heading" data-source-line={block.sourceStartLine} data-anchor={block.anchor} data-diff={status}>
-          {numbered ? <span className="am-line-no" aria-hidden="true">{block.sourceStartLine}</span> : null}
+          {numbered
+            ? <span className="am-line-no" aria-hidden="true" {...(changed?.has(block.sourceStartLine) === true ? { 'data-change': '' } : {})}>{block.sourceStartLine}</span>
+            : null}
           <span className="am-h-badge" aria-hidden="true">H{level}</span>
           <span className="am-heading-text" {...lineAttrs(block.sourceStartLine, block.id)}>
             {renderInline(block.inline, key, labels, actions)}
@@ -164,7 +178,7 @@ function renderBlockInner(
     case 'paragraph': {
       const lines = splitSourceLines(block.inline, block.sourceStartLine)
       if (numbered) {
-        const rows = renderLineRows(lines, key, labels, actions, block.id)
+        const rows = renderLineRows(lines, key, labels, actions, block.id, changed)
         if (block.tight) return <React.Fragment key={key}>{rows}</React.Fragment>
         return (
           <p
@@ -225,16 +239,16 @@ function renderBlockInner(
         </ComponentFrame>
       )
     }
-    case 'callout': return renderCallout(block, key, labels, actions, components, numbered, status)
+    case 'callout': return renderCallout(block, key, labels, actions, components, numbered, status, changed)
     case 'list': {
-      const items = block.items.map((item, index) => renderItem(item, `${key}-i${index}`, labels, actions, components, numbered))
+      const items = block.items.map((item, index) => renderItem(item, `${key}-i${index}`, labels, actions, components, numbered, changed))
       return block.ordered
         ? <ol key={key} className="am-list" start={block.start} data-block-id={block.id} data-block-type="list" data-source-line={block.sourceStartLine} data-diff={status}>{items}</ol>
         : <ul key={key} className="am-list" data-block-id={block.id} data-block-type="list" data-source-line={block.sourceStartLine} data-diff={status}>{items}</ul>
     }
     case 'quote': return (
       <blockquote key={key} className="am-quote" data-block-id={block.id} data-block-type="quote" data-source-line={block.sourceStartLine} data-diff={status}>
-        {block.blocks.map((child, index) => renderBlock(child, `${key}-q${index}`, labels, actions, components, numbered))}
+        {block.blocks.map((child, index) => renderBlock(child, `${key}-q${index}`, labels, actions, components, numbered, undefined, changed))}
       </blockquote>
     )
     case 'divider': return <hr key={key} className="am-divider" data-block-type="divider" data-source-line={block.sourceStartLine} {...lineAttrs(block.sourceStartLine, block.id)} data-diff={status} />
@@ -248,8 +262,18 @@ function renderItem(
   actions: RenderActions,
   components: ComponentContext,
   numbered: boolean,
+  changed?: ReadonlySet<number>,
 ): ReactNode {
-  const blocks = item.blocks.map((block, index) => renderBlock(block, `${key}-${index}`, labels, actions, components, numbered))
+  const blocks = item.blocks.map((block, index) => renderBlock(
+    block,
+    `${key}-${index}`,
+    labels,
+    actions,
+    components,
+    numbered,
+    undefined,
+    changed,
+  ))
   return (
     <li key={key} className={item.task === undefined ? 'am-item' : 'am-item am-item-task'} data-block-id={item.id} data-block-type="list-item" data-source-line={item.sourceStartLine}>
       {item.task === undefined ? blocks : (
@@ -271,6 +295,7 @@ function renderCallout(
   components: ComponentContext,
   numbered: boolean,
   status?: DiffStatus,
+  changed?: ReadonlySet<number>,
 ): ReactNode {
   const component = componentOf(block)
   const type = resolveCallout(block.kind)
@@ -295,12 +320,12 @@ function renderCallout(
         ? null
         : (
           <div className="am-callout-body">
-            {block.blocks.map((child, index) => renderBlock(child, `${key}-c${index}`, labels, actions, components, false))}
+            {block.blocks.map((child, index) => renderBlock(child, `${key}-c${index}`, labels, actions, components, false, undefined, changed))}
           </div>
         )}
     </ComponentFrame>
   )
-  return numbered ? componentRow(block, key, frame) : frame
+  return numbered ? componentRow(block, key, frame, status === 'updated') : frame
 }
 
 function renderTable(
@@ -350,10 +375,11 @@ function renderLineRows(
   labels: RenderLabels,
   actions: RenderActions,
   blockId: string,
+  changed?: ReadonlySet<number>,
 ): ReactNode[] {
   return lines.map((line, index) => (
     <span key={`${key}-l${index}`} className="am-line-row">
-      <span className="am-line-no" aria-hidden="true">{line.line}</span>
+      <span className="am-line-no" aria-hidden="true" {...(changed?.has(line.line) === true ? { 'data-change': '' } : {})}>{line.line}</span>
       <span className="am-line-body" {...lineAttrs(line.line, blockId)}>
         {renderInline(line.inline, `${key}-l${index}`, labels, actions)}
       </span>

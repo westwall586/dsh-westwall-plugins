@@ -12,9 +12,7 @@
 .dfe-viewer,
 .dfe-viewer *,
 .dfe-settings,
-.dfe-settings *,
-.dfe-badge,
-.dfe-badge * {
+.dfe-settings * {
   box-sizing: border-box;
 }
 
@@ -81,8 +79,7 @@
 .dfe-icon-btn:focus-visible,
 .dfe-text-btn:focus-visible,
 .dfe-btn:focus-visible,
-.dfe-textarea:focus-visible,
-.dfe-badge:focus-visible {
+.dfe-textarea:focus-visible {
   outline: 2px solid var(--dsw-alias-brand-primary);
   outline-offset: 2px;
 }
@@ -473,46 +470,4 @@
 
 .dfe-settings-icon[data-active='true'] {
   color: var(--dsw-alias-brand-primary);
-}
-
-.dfe-badge {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  color: var(--dsw-alias-label-secondary);
-  cursor: default;
-}
-
-.dfe-badge:hover,
-.dfe-badge:focus {
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-brand-primary);
-}
-
-.dfe-badge-tip {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 5;
-  padding: 5px 9px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 7px;
-  background: var(--dsw-alias-bg-layer-3);
-  color: var(--dsw-alias-label-primary);
-  font-size: 12px;
-  line-height: 1.4;
-  white-space: nowrap;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.dfe-badge:hover .dfe-badge-tip,
-.dfe-badge:focus .dfe-badge-tip {
-  opacity: 1;
-  visibility: visible;
 }

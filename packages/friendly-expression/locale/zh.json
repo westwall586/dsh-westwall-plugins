@@ -20,7 +20,6 @@
   "settings.unavailable": "当前宿主未提供该配置。",
   "settings.readonly": "当前配置为只读。",
   "settings.hint": "恢复默认会回到系统推荐文案；已有会话保持原提示词。",
-  "badge.tooltip": "友好表达已开启",
   "fence.source": "查看源码",
   "fence.diagram": "图表",
   "fence.copySource": "复制源码",

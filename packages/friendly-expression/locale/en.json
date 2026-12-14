@@ -20,7 +20,6 @@
   "settings.unavailable": "This Host does not expose the configuration.",
   "settings.readonly": "This configuration is read-only.",
   "settings.hint": "Restoring the default brings back the recommended copy; existing sessions keep their prompt.",
-  "badge.tooltip": "Friendly expression is on",
   "fence.source": "View source",
   "fence.diagram": "Diagram",
   "fence.copySource": "Copy source",

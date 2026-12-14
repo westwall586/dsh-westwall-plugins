@@ -1,9 +1,8 @@
-/** Browser half: locale, Mermaid fence, viewer overlay, header badge, and settings page. */
+/** Browser half: locale, Mermaid fence, viewer overlay, and settings page. */
 import * as React from 'react'
 import en from '../../locale/en.json'
 import zh from '../../locale/zh.json'
 import CSS from './styles.css'
-import { createBadge } from './badge.tsx'
 import type { ClientContext, Translate } from './context.ts'
 import { MermaidFence } from './fence.tsx'
 import { watchTheme } from './mermaid-engine.ts'
@@ -16,7 +15,6 @@ const ENTRY_ID = 'friendly-expression'
 const STYLE_ATTRIBUTE = 'data-dsh-friendly-expression'
 const FENCE_SLOT = 'conversation.chat.markdown.fence'
 const OVERLAY_SLOT = 'shell.overlay'
-const UTILITIES_SLOT = 'conversation.session.header.utilities'
 const SECTION_SLOT = 'settings.section'
 const ICON_SLOT = 'settings.section.icon'
 
@@ -73,15 +71,7 @@ export default {
       const forms = scoped.configForms
       if (forms === undefined) return
       const form = forms.get(ENTRY_ID)
-      const Badge = createBadge(form)
       const SettingsSection = createSettingsSection(form)
-
-      scoped.effect(() => scoped.slots.inject(UTILITIES_SLOT, () => scoped.slots.register({
-        name: UTILITIES_SLOT,
-        id: 'friendly-expression-badge',
-        order: 5,
-        locale: NS,
-      }, Badge)), 'friendly-expression badge')
 
       const registerSettings = (): (() => void) => {
         const offSection = scoped.slots.inject(SECTION_SLOT, () => scoped.slots.register({

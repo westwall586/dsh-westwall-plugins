@@ -6,7 +6,7 @@ import { DEFAULT_LANGUAGE, LANGUAGES, languageLabelOf } from '../src/translate/l
 import { buildSystemPrompt, PROMPT_VERSION } from '../src/translate/prompt.ts'
 
 test('提示词版本是可进缓存键的固定串', () => {
-  assert.equal(PROMPT_VERSION, 'am.translate.v4')
+  assert.equal(PROMPT_VERSION, 'am.translate.v5')
 })
 
 test('语言表把 code 映射到 label，未知 code 以自身作为 label', () => {
@@ -51,13 +51,24 @@ test('代码注释策略只换围栏里的一条规则', () => {
 
 test('围栏规则区分说明围栏与代码围栏', () => {
   const system = buildSystemPrompt({ lang: 'zh', translateComments: true })
+  assert.match(system, /段落和说明围栏可能跨多个物理行（硬换行）/)
   assert.match(system, /语言标记是 text、txt、plaintext、prompt 时按说明处理/)
   assert.match(system, /技能名与命令/)
   assert.match(system, /其他语言标记按代码处理/)
   assert.match(system, /没有语言标记时按内容判断/)
+  assert.match(system, /按说明翻译的围栏（包括无语言标记的说明围栏）按物理行翻译/)
+  assert.match(system, /每个输入行对应一个输出行/)
+  assert.match(system, /不合并、不拆行/)
   assert.match(system, /以 #! 开头的解释器指令行按代码保留/)
   assert.match(system, /拿不准时按代码处理/)
   assert.match(system, /# 围栏判断示例/)
+  assert.match(system, /没有语言标记的多行说明围栏（提示词被硬换行）/)
+  assert.match(system, /原文：\/poteto-mode this pr has a subtle bug where the scroll drifts every 750ms even when idle\. repro\n  原文：first, then fix and verify\./)
+  assert.match(system, /译文：\/poteto-mode 这个 PR 有一个微妙的 bug：即使空闲时，滚动也会每 750ms 漂移一次。先复现，\n  译文：再修复并验证。/)
+  assert.match(system, /围栏内的续行也是独立行，三行或更多行同样逐行保留/)
+  assert.match(system, /没有语言标记的多行说明围栏（提示词跨三行，续行也逐行保留）/)
+  assert.match(system, /原文：\/poteto-mode migrate every caller from the sync store to the new async one, keeping\n  原文：behavior identical\. do not change the public API, and verify the\n  原文：migration before reporting\./)
+  assert.match(system, /译文：\/poteto-mode 把每个调用方从同步 store 迁移到新的异步 store，保持\n  译文：行为完全一致。不要改公开 API，并在报告前\n  译文：验证迁移结果。/)
   assert.match(system, /2026-03-04T09:12:44Z ERROR/)
 })
 

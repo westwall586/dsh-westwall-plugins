@@ -40,14 +40,17 @@ window.__ModuleLoader__.load({ id: '@westwall/dsh-active-markdown',
   background-color: color-mix(in srgb, var(--dsw-alias-link) 18%, transparent);
 }
 
+/* A jump into a changed line lifts its number and the underline under it, then
+   settles. No glow: a ring around a box-shaped rail cell reads as a border. */
 @keyframes am-diff-flash {
-  0%, 45% {
-    transform: scaleY(1.35);
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--dsw-alias-brand-primary) 24%, transparent);
+  0% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(1.25);
   }
   100% {
-    transform: scaleY(1);
-    box-shadow: 0 0 0 0 transparent;
+    transform: scale(1);
   }
 }
 
@@ -132,13 +135,12 @@ window.__ModuleLoader__.load({ id: '@westwall/dsh-active-markdown',
   background: currentColor;
 }
 
-[data-active-markdown] .am-diff-flash .am-line-no[data-change] {
-  animation: am-diff-flash 1.2s ease-out;
-}
-
-/* A component's number sits beside its slot, not inside it. */
+/* Anchor the lift at the number's right edge, so it grows left into the rail
+   instead of pushing into the prose. */
+[data-active-markdown] .am-diff-flash .am-line-no[data-change],
 [data-active-markdown] .am-component-row:has(> .am-component-slot.am-diff-flash) > .am-line-no[data-change] {
-  animation: am-diff-flash 1.2s ease-out;
+  transform-origin: 100% 50%;
+  animation: am-diff-flash 650ms ease-out;
 }
 
 /* A heading's larger first line puts its baseline further down. */

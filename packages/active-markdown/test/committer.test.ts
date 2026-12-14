@@ -57,9 +57,8 @@ function observe(
   attachmentIds: readonly string[],
   verified: readonly string[],
   transcript: readonly TranscriptFile[] = [],
-  draftText = '发送时的文本',
 ) {
-  const observation: CommitterObservation = { phase, attachmentIds, verifiedRoundIds: verified, transcript, draftText }
+  const observation: CommitterObservation = { phase, attachmentIds, verifiedRoundIds: verified, transcript }
   return observation
 }
 
@@ -82,7 +81,6 @@ test('只有 A 的附件进入输入框并发送时，只提交 A', () => {
 
   const plain = observeCommitter(state, observe('plain', [], []))
   assert.deepEqual(plain.effects.map(effect => [effect.kind, effect.entry.pending.roundId]), [['commit', 'ra']])
-  assert.equal(plain.effects[0]!.kind === 'commit' ? plain.effects[0]!.sentText : '', '发送时的文本')
 })
 
 test('A 与 B 的附件同时发送时，两个都提交', () => {

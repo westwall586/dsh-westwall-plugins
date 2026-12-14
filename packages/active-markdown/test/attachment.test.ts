@@ -2,16 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import { createAttachmentController, type AttachmentRequest } from '../client/src/annotate/attachment.ts'
-import { normalizeSourceText, sha256Hex } from '../client/src/annotate/feedback.ts'
 import type { Annotation } from '../client/src/annotate/model.ts'
 import { createDocumentStore } from '../client/src/store/document.ts'
 import type {
   AnnotationLoadRequest,
   AnnotationSaveRequest,
   HostBridge,
-  ReviewCommitRequest,
-  ReviewDetachRequest,
-  ReviewPrepareRequest,
 } from '../client/src/context.ts'
 
 const KEY = { session: 's1', path: '/w/a.md' }
@@ -45,10 +41,8 @@ interface Harness {
   added: string[][]
   removed: string[]
   released: unknown[][]
-  prepares: ReviewPrepareRequest[]
-  detaches: ReviewDetachRequest[]
   drafts: Array<{ id: string, kind: 'file', file: File }>
-  flags: { prepareFails: boolean, saveFails: boolean, createFails: boolean, addResult: boolean }
+  flags: { saveFails: boolean, createFails: boolean, addResult: boolean }
 }
 
 function harness(): Harness {
@@ -56,12 +50,10 @@ function harness(): Harness {
   const added: string[][] = []
   const removed: string[] = []
   const released: unknown[][] = []
-  const prepares: ReviewPrepareRequest[] = []
-  const detaches: ReviewDetachRequest[] = []
   const drafts: Array<{ id: string, kind: 'file', file: File }> = []
   let counter = 0
 
-  const flags = { prepareFails: false, saveFails: false, createFails: false, addResult: true }
+  const flags = { saveFails: false, createFails: false, addResult: true }
 
   const host = {
     async annotationLoad(_request: AnnotationLoadRequest) { return null },
@@ -72,20 +64,6 @@ function harness(): Harness {
     },
     async annotationClear(_request: AnnotationLoadRequest) { return {} },
     async annotationPending() { return [] },
-    async reviewPrepare(request: ReviewPrepareRequest) {
-      events.push('prepare')
-      prepares.push(request)
-      if (flags.prepareFails) throw new Error('snapshot failed')
-      return { sourceHash: await sha256Hex(normalizeSourceText(request.text)), snapshotWritten: true, bytes: 10 }
-    },
-    async reviewCommit(_request: ReviewCommitRequest) {
-      return { roundId: 'r', committed: true, snapshotMissing: false }
-    },
-    async reviewDetach(request: ReviewDetachRequest) {
-      events.push('detach')
-      detaches.push(request)
-      return { detached: true }
-    },
   } as unknown as HostBridge
 
   const conversation = {
@@ -112,13 +90,12 @@ function harness(): Harness {
     store,
     withLock,
     composeSession: () => KEY.session,
-    host: async () => host,
     conversation: () => conversation,
     now: () => new Date('2026-11-17T00:00:00.000Z'),
     random: () => 0.25,
   })
 
-  return { host, store, controller, events, added, removed, released, prepares, detaches, drafts, flags }
+  return { host, store, controller, events, added, removed, released, drafts, flags }
 }
 
 function request(overrides: Partial<AttachmentRequest> = {}): AttachmentRequest {
@@ -165,15 +142,14 @@ async function ready(harnessValue: Harness): Promise<void> {
   harnessValue.events.length = 0
 }
 
-test('加入输入框依次 prepare / create / add / save，并冻结待发送记录', async () => {
+test('加入输入框依次 create / add / save，并冻结待发送记录', async () => {
   const value = harness()
   await ready(value)
 
   const result = await attachWithInput(value)
   assert.equal(result.status, 'attached')
   if (result.status !== 'attached') return
-  assert.deepEqual(value.events, ['prepare', 'create', 'add', 'save'])
-  assert.equal(value.prepares[0]?.roundId, result.pending.roundId)
+  assert.deepEqual(value.events, ['create', 'add', 'save'])
   assert.match(result.pending.roundId, /^[a-z0-9]{8}$/)
   assert.equal(result.pending.draftAttachmentId, 'd1')
   assert.equal(result.pending.fileName, `a-review-${result.pending.roundId}.md`)
@@ -191,36 +167,23 @@ test('composer 不在 plain 时拒绝，不创建 draft', async () => {
   assert.deepEqual(value.events, [])
 })
 
-test('addAttachments 拒绝时释放 draft 并清掉 pending 快照', async () => {
+test('addAttachments 拒绝时释放 draft，不写 pending', async () => {
   const value = harness()
   await ready(value)
   value.flags.addResult = false
   const result = await attachWithInput(value)
   assert.deepEqual(result, { status: 'refused', reason: 'composer-busy' })
-  assert.deepEqual(value.events, ['prepare', 'create', 'add', 'release', 'detach'])
-  assert.equal(value.detaches.length, 1)
+  assert.deepEqual(value.events, ['create', 'add', 'release'])
   assert.equal(value.store.getSnapshot().pending, null)
 })
 
-test('prepare 失败仍然加入输入框，并标出没有旧版快照', async () => {
-  const value = harness()
-  await ready(value)
-  value.flags.prepareFails = true
-  const result = await attachWithInput(value)
-  assert.equal(result.status, 'attached')
-  if (result.status !== 'attached') return
-  assert.equal(result.snapshotSaved, false)
-  assert.equal(result.pending.sourceHash.length, 64, '本地补算 sourceHash')
-  assert.equal(value.store.getSnapshot().pending?.roundId, result.pending.roundId)
-})
-
-test('保存 pending 失败时移除附件、释放 draft、清 Host pending，批注保留', async () => {
+test('保存 pending 失败时移除附件、释放 draft，批注保留', async () => {
   const value = harness()
   await ready(value)
   value.flags.saveFails = true
   const result = await attachWithInput(value)
   assert.deepEqual(result, { status: 'failed', reason: 'save-failed', message: 'disk full' })
-  assert.deepEqual(value.events, ['prepare', 'create', 'add', 'save', 'remove', 'release', 'detach'])
+  assert.deepEqual(value.events, ['create', 'add', 'save', 'remove', 'release'])
   assert.equal(value.store.getSnapshot().pending, null)
   assert.equal(value.store.getSnapshot().annotations.length, 1)
 })
@@ -266,7 +229,7 @@ test('批注改动后按同一 roundId 重新生成，先加新 id 再移除旧 
   assert.equal(result.pending.roundId, first.pending.roundId)
   assert.notEqual(result.pending.draftAttachmentId, first.pending.draftAttachmentId)
   assert.ok(result.pending.feedback.includes('改过的意见'))
-  assert.deepEqual(value.events, ['prepare', 'create', 'add', 'save', 'remove'])
+  assert.deepEqual(value.events, ['create', 'add', 'save', 'remove'])
   assert.deepEqual(value.removed, [first.pending.draftAttachmentId])
   assert.equal(value.store.getSnapshot().pending?.draftAttachmentId, result.pending.draftAttachmentId)
 })
@@ -289,13 +252,12 @@ test('源文变化后拒绝按旧轮次重新生成', async () => {
   assert.equal(value.store.getSnapshot().pending?.roundId, first.pending.roundId)
 })
 
-test('createDrafts 失败时清掉已写的 pending 快照', async () => {
+test('createDrafts 失败时不写 pending 记录', async () => {
   const value = harness()
   await ready(value)
   value.flags.createFails = true
   const result = await attachWithInput(value)
   assert.equal(result.status, 'failed')
-  assert.equal(value.detaches.length, 1)
   assert.equal(value.store.getSnapshot().pending, null)
 })
 

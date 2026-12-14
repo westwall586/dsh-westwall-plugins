@@ -1,15 +1,14 @@
 /**
- * The attach transaction for one document's feedback file: prepare the pending
- * snapshot, register a runtime draft, add it to the composer, then record the
- * pending review. The whole transaction holds the composer's lock so a body
- * edit cannot rewrite the draft between the file hash and the pending save.
+ * The attach transaction for one document's feedback file: register a runtime
+ * draft, add it to the composer, then record the pending attachment. The whole
+ * transaction holds the composer's lock so a body edit cannot rewrite the draft
+ * between the file hash and the pending save.
  *
  * Nothing here falls back to inserting text: without the draft channel the
  * attach refuses and says so.
  */
 import type {
   ConversationPort,
-  HostBridge,
   InputActionsView,
   InputPhase,
 } from '../context.ts'
@@ -23,7 +22,6 @@ export interface AttachmentDeps {
   withLock<T>(job: () => Promise<T>): Promise<T>
   /** The composer's session, which owns the draft; the address may be another one. */
   composeSession(): string | undefined
-  host(): Promise<HostBridge>
   /** The concrete conversation service for a session; null when unavailable. */
   conversation(sessionId: string): ConversationPort | null
   now?: () => Date
@@ -61,7 +59,7 @@ export type AttachmentFailure =
   | 'source-changed'
 
 export type AttachResult =
-  | { status: 'attached', pending: PendingReview, snapshotSaved: boolean }
+  | { status: 'attached', pending: PendingReview }
   | { status: 'refused', reason: AttachmentFailure }
   | { status: 'failed', reason: AttachmentFailure, message: string }
 
@@ -191,30 +189,6 @@ export function createAttachmentController(deps: AttachmentDeps): AttachmentCont
     }
   }
 
-  const prepare = async (
-    sessionId: string,
-    path: string,
-    roundId: string,
-    text: string,
-  ): Promise<{ sourceHash: string, snapshotSaved: boolean }> => {
-    try {
-      const host = await deps.host()
-      const view = await host.reviewPrepare({ sessionId, path, roundId, text })
-      return { sourceHash: view.sourceHash, snapshotSaved: view.snapshotWritten }
-    } catch {
-      return { sourceHash: await sha256Hex(normalizeSourceText(text)), snapshotSaved: false }
-    }
-  }
-
-  const discardPrepared = async (sessionId: string, path: string, roundId: string): Promise<void> => {
-    try {
-      const host = await deps.host()
-      await host.reviewDetach({ sessionId, path, roundId })
-    } catch {
-      // The pending snapshot ages out; annotations were never touched.
-    }
-  }
-
   const attach = (request: AttachmentRequest): Promise<AttachResult> => deps.withLock(async () => {
     const { composeSessionId, input, phase } = request
     const sessionId = deps.composeSession()
@@ -238,13 +212,12 @@ export function createAttachmentController(deps: AttachmentDeps): AttachmentCont
       ...(request.editedSinceOpen === true ? { editedSinceOpen: true } : {}),
     })
     const fileHash = await sha256Hex(file.content)
-    const prepared = await prepare(sessionId, request.path, roundId, request.text)
+    const sourceHash = await sha256Hex(normalizeSourceText(request.text))
 
     let drafts: readonly unknown[] = []
     try {
       drafts = conversation.createDrafts(composeSessionId, [makeFile(file.fileName, file.content)], true)
     } catch (error) {
-      if (prepared.snapshotSaved) await discardPrepared(sessionId, request.path, roundId)
       return { status: 'failed', reason: 'draft-failed', message: messageOf(error) }
     }
     const ids = draftIdsOf(drafts)
@@ -254,7 +227,6 @@ export function createAttachmentController(deps: AttachmentDeps): AttachmentCont
       } catch {
         // Nothing registered to release.
       }
-      if (prepared.snapshotSaved) await discardPrepared(sessionId, request.path, roundId)
       return { status: 'failed', reason: 'draft-failed', message: 'conversation created no draft' }
     }
     let accepted: boolean
@@ -266,7 +238,6 @@ export function createAttachmentController(deps: AttachmentDeps): AttachmentCont
       } catch {
         // Keep the original failure.
       }
-      if (prepared.snapshotSaved) await discardPrepared(sessionId, request.path, roundId)
       return { status: 'failed', reason: 'draft-failed', message: messageOf(error) }
     }
     if (!accepted) {
@@ -275,7 +246,6 @@ export function createAttachmentController(deps: AttachmentDeps): AttachmentCont
       } catch {
         // The refusal already says what happened.
       }
-      if (prepared.snapshotSaved) await discardPrepared(sessionId, request.path, roundId)
       return { status: 'refused', reason: 'composer-busy' }
     }
 
@@ -285,7 +255,7 @@ export function createAttachmentController(deps: AttachmentDeps): AttachmentCont
       fileName: file.fileName,
       fileBytes: file.bytes,
       fileHash,
-      sourceHash: prepared.sourceHash,
+      sourceHash,
       annotations: [...request.annotations],
       feedback: file.content,
       createdAt: now().toISOString(),
@@ -298,12 +268,6 @@ export function createAttachmentController(deps: AttachmentDeps): AttachmentCont
       } catch {
         // The pending save failure is the one to report.
       }
-      try {
-        const host = await deps.host()
-        await host.reviewDetach({ sessionId, path: request.path, roundId })
-      } catch {
-        // The pending snapshot will age out; annotations were never touched.
-      }
       if (written.status === 'failed') return { status: 'failed', reason: 'save-failed', message: written.message }
       if (written.status === 'too-large') {
         return { status: 'failed', reason: 'save-failed', message: `draft exceeds ${written.limit} bytes` }
@@ -311,7 +275,7 @@ export function createAttachmentController(deps: AttachmentDeps): AttachmentCont
       return { status: 'refused', reason: attachmentFailureOf(written.reason) }
     }
     remember(roundId, drafts)
-    return { status: 'attached', pending, snapshotSaved: prepared.snapshotSaved }
+    return { status: 'attached', pending }
   })
 
   const regenerate = (request: RegenerateRequest): Promise<AttachResult> => deps.withLock(async () => {
@@ -341,7 +305,6 @@ export function createAttachmentController(deps: AttachmentDeps): AttachmentCont
       ...(request.editedSinceOpen === true ? { editedSinceOpen: true } : {}),
     })
     const fileHash = await sha256Hex(file.content)
-    const prepared = await prepare(sessionId, request.path, roundId, request.text)
 
     let drafts: readonly unknown[] = []
     try {
@@ -386,7 +349,7 @@ export function createAttachmentController(deps: AttachmentDeps): AttachmentCont
       fileName: file.fileName,
       fileBytes: file.bytes,
       fileHash,
-      sourceHash: prepared.sourceHash,
+      sourceHash,
       annotations: [...request.annotations],
       feedback: file.content,
       createdAt: now().toISOString(),
@@ -409,7 +372,7 @@ export function createAttachmentController(deps: AttachmentDeps): AttachmentCont
     releaseOne(conversation, current.draftAttachmentId)
     remembered.delete(roundId)
     remember(roundId, drafts)
-    return { status: 'attached', pending, snapshotSaved: prepared.snapshotSaved }
+    return { status: 'attached', pending }
   })
 
   const detach = (request: DetachRequest): Promise<DetachResult> => deps.withLock(async () => {

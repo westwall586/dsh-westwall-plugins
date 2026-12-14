@@ -47,7 +47,6 @@ export function AnnotationCommitter({
 }: CommitterProps): ReactNode {
   const phase = useInput(state => state.phase)
   const attachmentIds = useInput(state => state.attachmentIds)
-  const draftText = useInput(state => state.draft)
   const transcript = useTranscript(useConversation)
   const entries = usePendingEntries(hub, sessionId)
   const attachments = useMemo(() => attachmentsFor(sessionId), [attachmentsFor, sessionId])
@@ -85,18 +84,17 @@ export function AnnotationCommitter({
       phase,
       attachmentIds,
       verifiedRoundIds: verified,
-      draftText,
       transcript,
     })
     state.current = outcome.state
     if (outcome.effects.length === 0) return
     void runCommitterEffects(outcome.effects, {
-      async commit(entry, sentText) {
+      async commit(entry) {
         const key = entry.key
         // The entry's session is also the composer's: a pending record only
         // exists for the composer that attached it.
         const { notes, withLock } = documents.notesFor(key.session, key.path, key.session)
-        const result = await withLock(() => notes.commit(entry.pending.roundId, sentText))
+        const result = await withLock(() => notes.commit(entry.pending.roundId))
         if (result.status === 'committed') {
           hub.remove(key, entry.pending.roundId)
           attachments.forget(entry.pending.roundId)
@@ -123,7 +121,7 @@ export function AnnotationCommitter({
         setTimeout(() => { if (mounted.current) setRetry(value => value + 1) }, RETRY_MS)
       }
     })
-  }, [phase, attachmentIds, draftText, transcript, entries, verified, documents, hub, attachments, retry])
+  }, [phase, attachmentIds, transcript, entries, verified, documents, hub, attachments, retry])
 
   return null
 }

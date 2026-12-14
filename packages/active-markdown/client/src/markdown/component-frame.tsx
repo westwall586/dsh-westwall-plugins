@@ -48,7 +48,7 @@ export interface ComponentFrameProps {
   component: ComponentView
   /** The block's single annotation, if it has one. */
   annotation: { seq: number, body: string } | undefined
-  /** Set when the top-level block was updated after the last review round. */
+  /** Set when the latest turn added or rewrote a line in this top-level block. */
   diff?: DiffStatus
   /** Absent in the translated view, where annotations are read-only. */
   annotate?: AnnotateHooks

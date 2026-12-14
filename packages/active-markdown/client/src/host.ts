@@ -12,23 +12,17 @@ import type {
   CacheGetRequest,
   CachePutRequest,
   CachedTranslation,
+  ChangeMarksRequest,
   ClientContext,
   DescribeView,
   HostBridge,
   LoadedTranslation,
-  ReviewCommitRequest,
-  ReviewCommitView,
-  ReviewDetachRequest,
-  ReviewDetachView,
-  ReviewLatestRequest,
-  ReviewLatestView,
-  ReviewPrepareRequest,
-  ReviewPrepareView,
   SavedTranslation,
   TranslateRequest,
   TranslationLoadRequest,
   TranslationSaveRequest,
 } from './context.ts'
+import type { ChangeMarksView } from '../../src/changes.ts'
 import type { Annotation, AnnotationDraft, AnnotationSaveView, PendingReview } from './annotate/model.ts'
 import type {
   EditCheckRequest,
@@ -67,10 +61,7 @@ const WIRE = {
   annotationSave: ['sessionId', 'path', 'annotations', 'pending'],
   annotationClear: ['sessionId', 'path'],
   annotationPending: ['sessionId'],
-  reviewPrepare: ['sessionId', 'path', 'roundId', 'text'],
-  reviewCommit: ['sessionId', 'path', 'roundId', 'sentText'],
-  reviewDetach: ['sessionId', 'path', 'roundId'],
-  reviewLatest: ['sessionId', 'path'],
+  changeMarks: ['sessionIds', 'path'],
   editCheck: ['sessionId', 'path', 'bytes'],
   writeText: ['sessionId', 'path', 'text', 'intent'],
 } as const
@@ -100,10 +91,7 @@ export const DESCRIPTORS = [
   descriptor('annotationSave'),
   descriptor('annotationClear'),
   descriptor('annotationPending'),
-  descriptor('reviewPrepare'),
-  descriptor('reviewCommit'),
-  descriptor('reviewDetach'),
-  descriptor('reviewLatest'),
+  descriptor('changeMarks'),
   descriptor('editCheck'),
   descriptor('writeText'),
 ]
@@ -199,27 +187,10 @@ export interface Namespace {
   annotationPending(
     sessionId: string,
   ): Promise<RemoteOutcome<AnnotationDraft[]>>
-  reviewPrepare(
-    sessionId: string,
+  changeMarks(
+    sessionIds: string[],
     path: string,
-    roundId: string,
-    text: string,
-  ): Promise<RemoteOutcome<ReviewPrepareView>>
-  reviewCommit(
-    sessionId: string,
-    path: string,
-    roundId: string,
-    sentText: string,
-  ): Promise<RemoteOutcome<ReviewCommitView>>
-  reviewDetach(
-    sessionId: string,
-    path: string,
-    roundId: string,
-  ): Promise<RemoteOutcome<ReviewDetachView>>
-  reviewLatest(
-    sessionId: string,
-    path: string,
-  ): Promise<RemoteOutcome<ReviewLatestView | null>>
+  ): Promise<RemoteOutcome<ChangeMarksView | null>>
   editCheck(
     sessionId: string,
     path: string,
@@ -306,14 +277,8 @@ export function createBridge(namespace: Namespace): HostBridge {
   }
   const annotationPending = async (sessionId: string): Promise<AnnotationDraft[]> =>
     unwrap(await namespace.annotationPending(sessionId))
-  const reviewPrepare = async (request: ReviewPrepareRequest): Promise<ReviewPrepareView> =>
-    unwrap(await namespace.reviewPrepare(request.sessionId, request.path, request.roundId, request.text))
-  const reviewCommit = async (request: ReviewCommitRequest): Promise<ReviewCommitView> =>
-    unwrap(await namespace.reviewCommit(request.sessionId, request.path, request.roundId, request.sentText))
-  const reviewDetach = async (request: ReviewDetachRequest): Promise<ReviewDetachView> =>
-    unwrap(await namespace.reviewDetach(request.sessionId, request.path, request.roundId))
-  const reviewLatest = async (request: ReviewLatestRequest): Promise<ReviewLatestView | null> =>
-    unwrap(await namespace.reviewLatest(request.sessionId, request.path)) ?? null
+  const changeMarks = async (request: ChangeMarksRequest): Promise<ChangeMarksView | null> =>
+    unwrap(await namespace.changeMarks(request.sessionIds, request.path)) ?? null
   const editCheck = async (request: EditCheckRequest): Promise<EditCheckResult> =>
     unwrap(await namespace.editCheck(request.sessionId, request.path, request.bytes))
   const writeText = async (request: WriteTextRequest): Promise<WriteTextResult> =>
@@ -329,10 +294,7 @@ export function createBridge(namespace: Namespace): HostBridge {
     annotationSave,
     annotationClear,
     annotationPending,
-    reviewPrepare,
-    reviewCommit,
-    reviewDetach,
-    reviewLatest,
+    changeMarks,
     editCheck,
     writeText,
   }

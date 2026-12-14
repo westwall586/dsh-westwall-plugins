@@ -42,17 +42,12 @@ interface FakeHost {
   loads: AnnotationLoadRequest[]
   saves: AnnotationSaveRequest[]
   clears: AnnotationLoadRequest[]
-  detaches: { sessionId: string, path: string, roundId: string }[]
-  commits: { sessionId: string, path: string, roundId: string, sentText: string }[]
   loadResult: AnnotationDraft | null
   loadError: Error | null
   loadGate: Promise<void> | null
   saveResult: AnnotationSaveView
   saveError: Error | null
   saveGate: Promise<void> | null
-  detachError: Error | null
-  commitResult: { roundId: string, committed: boolean, snapshotMissing: boolean }
-  commitError: Error | null
 }
 
 function fakeHost(): FakeHost {
@@ -60,17 +55,12 @@ function fakeHost(): FakeHost {
     loads: [],
     saves: [],
     clears: [],
-    detaches: [],
-    commits: [],
     loadResult: null,
     loadError: null,
     loadGate: null,
     saveResult: { status: 'saved', durable: true },
     saveError: null,
     saveGate: null,
-    detachError: null,
-    commitResult: { roundId: 'r1', committed: true, snapshotMissing: false },
-    commitError: null,
     host: {} as HostBridge,
   }
   state.host = {
@@ -92,19 +82,6 @@ function fakeHost(): FakeHost {
     },
     async annotationPending() {
       return []
-    },
-    async reviewDetach(request: { sessionId: string, path: string, roundId: string }) {
-      state.detaches.push(request)
-      if (state.detachError !== null) throw state.detachError
-      return { detached: true }
-    },
-    async reviewCommit(request: { sessionId: string, path: string, roundId: string, sentText: string }) {
-      state.commits.push(request)
-      if (state.commitError !== null) throw state.commitError
-      return state.commitResult
-    },
-    async reviewPrepare() {
-      return { sourceHash: 'hash', snapshotWritten: true, bytes: 1 }
     },
   } as unknown as HostBridge
   return state
@@ -356,18 +333,20 @@ test('regenerate 只接受同一 roundId，替换后仍是同一条 pending', as
   assert.equal(store.getSnapshot().pending?.roundId, 'r1')
 })
 
-test('detach 的 roundId 不匹配时拒绝，不调用 Host', async () => {
+test('detach 的 roundId 不匹配时拒绝，不写盘', async () => {
   const fake = fakeHost()
   const documents = createDocumentStore({ host: async () => fake.host })
   const store = doc(documents).notes
   await store.write([annotation(1)])
   await store.attach(pendingReview('r1'))
 
+  const saves = fake.saves.length
   assert.deepEqual(await store.detach('r2'), { status: 'refused', reason: 'round-mismatch' })
-  assert.deepEqual(fake.detaches, [])
+  assert.equal(fake.saves.length, saves)
 
   assert.deepEqual(await store.detach('r1'), { status: 'saved', durable: true })
-  assert.deepEqual(fake.detaches, [{ sessionId: 's1', path: '/w/a.md', roundId: 'r1' }])
+  assert.deepEqual(fake.saves.at(-1)?.pending, null)
+  assert.equal(fake.saves.at(-1)?.annotations.length, 1)
   assert.equal(store.getSnapshot().pending, null)
   assert.equal(store.getSnapshot().annotations.length, 1, 'detach 不删批注')
 })
@@ -379,11 +358,14 @@ test('commit 使用冻结的 roundId，成功后才清空草稿', async () => {
   await store.write([annotation(1)])
   await store.attach(pendingReview('r1'))
 
+  const saves = fake.saves.length
   assert.deepEqual(await store.commit('r2', '已发送'), { status: 'refused', reason: 'round-mismatch' })
+  assert.equal(fake.saves.length, saves)
   assert.equal(store.getSnapshot().annotations.length, 1)
 
-  assert.deepEqual(await store.commit('r1', '已发送'), { status: 'committed', snapshotMissing: false })
-  assert.deepEqual(fake.commits, [{ sessionId: 's1', path: '/w/a.md', roundId: 'r1', sentText: '已发送' }])
+  assert.deepEqual(await store.commit('r1', '已发送'), { status: 'committed' })
+  assert.deepEqual(fake.saves.at(-1)?.annotations, [])
+  assert.equal(fake.saves.at(-1)?.pending, null)
   assert.deepEqual(store.getSnapshot().annotations, [])
   assert.equal(store.getSnapshot().pending, null)
 })
@@ -396,7 +378,7 @@ test('commit 只清掉冻结轮次里的批注，发送后新加的批注留下'
   await store.attach(pendingReview('r1', [annotation(1)]))
   await store.write([annotation(1), annotation(2)])
 
-  assert.deepEqual(await store.commit('r1', '已发送'), { status: 'committed', snapshotMissing: false })
+  assert.deepEqual(await store.commit('r1', '已发送'), { status: 'committed' })
   assert.deepEqual(store.getSnapshot().annotations.map(item => item.seq), [2])
   assert.equal(store.getSnapshot().nextSeq, 3)
   assert.equal(store.getSnapshot().pending, null)
@@ -410,7 +392,7 @@ test('commit 保留发送后改过、未进入冻结轮次的同一批注内容'
   await store.attach(pendingReview('r1', [annotation(1, '旧意见')]))
   await store.write([annotation(1, '新意见')])
 
-  assert.deepEqual(await store.commit('r1', '已发送'), { status: 'committed', snapshotMissing: false })
+  assert.deepEqual(await store.commit('r1', '已发送'), { status: 'committed' })
   assert.deepEqual(store.getSnapshot().annotations.map(item => item.body), ['新意见'])
   assert.equal(store.getSnapshot().pending, null)
 })
@@ -421,7 +403,7 @@ test('commit 失败保留草稿与 pending，可重试', async () => {
   const store = doc(documents).notes
   await store.write([annotation(1)])
   await store.attach(pendingReview('r1'))
-  fake.commitError = new Error('meta failed')
+  fake.saveError = new Error('meta failed')
 
   assert.deepEqual(await store.commit('r1', ''), { status: 'failed', message: 'meta failed' })
   assert.equal(store.getSnapshot().pending?.roundId, 'r1')
@@ -434,8 +416,8 @@ test('committer 在快照未加载时先读 Host 草稿再提交', async () => {
   const documents = createDocumentStore({ host: async () => fake.host })
   const store = doc(documents).notes
 
-  assert.deepEqual(await store.commit('r1', '发送'), { status: 'committed', snapshotMissing: false })
+  assert.deepEqual(await store.commit('r1', '发送'), { status: 'committed' })
   assert.equal(fake.loads.length, 1)
-  assert.deepEqual(fake.commits, [{ sessionId: 's1', path: '/w/a.md', roundId: 'r1', sentText: '发送' }])
+  assert.deepEqual(fake.saves.at(-1)?.pending, null)
   assert.deepEqual(store.getSnapshot().annotations, [])
 })

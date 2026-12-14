@@ -36,7 +36,7 @@ export interface Annotation extends Anchor {
 /** 新批注在分配 id/seq 之前的形状。 */
 export type AnnotationInput = Omit<Annotation, 'id' | 'seq' | 'createdAt'>
 
-/** 反馈附件的待发送记录；P2a-3 写入，本切片只读不写。 */
+/** 反馈附件的待发送记录；加入输入框时写入，发送或移除后清掉。 */
 export interface PendingReview {
   roundId: string
   draftAttachmentId: string

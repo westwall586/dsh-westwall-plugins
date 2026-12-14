@@ -1,7 +1,8 @@
 /**
  * The session-level send detector. It is a pure reducer over composer
- * observations plus a tiny pending hub, so the four-way identity and every
- * send outcome are testable without React.
+ * observations plus a tiny pending hub, so every send outcome is testable
+ * without React. A send clears the annotations of the round it carried; a
+ * manual removal detaches the pending record instead.
  *
  * A round is only considered when its pending record exists, its draft id is
  * the one in the composer and that id resolved to the exact feedback file, and
@@ -27,8 +28,6 @@ export interface CommitterObservation {
   attachmentIds: readonly string[]
   /** Round ids whose runtime descriptor matched the pending file byte for byte. */
   verifiedRoundIds: readonly string[]
-  /** Draft text captured while the round was latched. */
-  draftText: string
   transcript: readonly TranscriptFile[]
 }
 
@@ -36,14 +35,14 @@ export interface CommitterState {
   candidates: readonly PendingEntry[]
   /** Rounds whose draft id was actually seen in the composer. */
   attached: ReadonlySet<string>
-  /** Round id to the draft text that was in flight. */
-  latched: ReadonlyMap<string, string>
+  /** Rounds whose attachment was in the composer while a send was in flight. */
+  latched: ReadonlySet<string>
   /** Rounds an effect is already handling. */
   inFlight: ReadonlySet<string>
 }
 
 export type CommitterEffect =
-  | { kind: 'commit', entry: PendingEntry, sentText: string }
+  | { kind: 'commit', entry: PendingEntry }
   | { kind: 'detach', entry: PendingEntry }
 
 export interface CommitterOutcome {
@@ -54,7 +53,7 @@ export interface CommitterOutcome {
 export type CommitterResult = 'committed' | 'detached' | 'failed' | 'refused'
 
 export interface CommitterEffectPorts {
-  commit(entry: PendingEntry, sentText: string): Promise<CommitterResult>
+  commit(entry: PendingEntry): Promise<CommitterResult>
   detach(entry: PendingEntry): Promise<CommitterResult>
 }
 
@@ -65,7 +64,7 @@ export interface CommitterSettlement {
 }
 
 export function initialCommitterState(candidates: readonly PendingEntry[] = []): CommitterState {
-  return { candidates: [...candidates], attached: new Set(), latched: new Map(), inFlight: new Set() }
+  return { candidates: [...candidates], attached: new Set(), latched: new Set(), inFlight: new Set() }
 }
 
 export function transcriptFilesOfNodes(nodes: readonly ChatMessageView[]): TranscriptFile[] {
@@ -108,7 +107,7 @@ export function observeCommitter(state: CommitterState, observation: CommitterOb
 
   const effects: CommitterEffect[] = []
   const attached = new Set(state.attached)
-  const latched = new Map(state.latched)
+  const latched = new Set(state.latched)
   const inFlight = new Set(state.inFlight)
   const gone = new Set<string>()
 
@@ -121,7 +120,7 @@ export function observeCommitter(state: CommitterState, observation: CommitterOb
     if (observation.phase === 'sending') {
       if (present && verified) {
         attached.add(roundId)
-        latched.set(roundId, observation.draftText)
+        latched.add(roundId)
       }
       continue
     }
@@ -130,7 +129,7 @@ export function observeCommitter(state: CommitterState, observation: CommitterOb
 
     if (latched.has(roundId)) {
       if (!present) {
-        effects.push({ kind: 'commit', entry, sentText: latched.get(roundId) ?? '' })
+        effects.push({ kind: 'commit', entry })
         attached.delete(roundId)
         latched.delete(roundId)
         inFlight.add(roundId)
@@ -144,7 +143,7 @@ export function observeCommitter(state: CommitterState, observation: CommitterOb
     }
 
     if (matchesTranscript(entry, observation.transcript)) {
-      effects.push({ kind: 'commit', entry, sentText: '' })
+      effects.push({ kind: 'commit', entry })
       attached.delete(roundId)
       inFlight.add(roundId)
       gone.add(roundId)
@@ -174,7 +173,7 @@ export async function runCommitterEffects(
   const settlements: CommitterSettlement[] = []
   for (const effect of effects) {
     const result = effect.kind === 'commit'
-      ? await ports.commit(effect.entry, effect.sentText)
+      ? await ports.commit(effect.entry)
       : await ports.detach(effect.entry)
     settlements.push({ roundId: effect.entry.pending.roundId, effect: effect.kind, result })
   }
@@ -190,7 +189,7 @@ export function settleCommitterState(state: CommitterState, settlements: readonl
     }
   }
   const attached = new Set(state.attached)
-  const latched = new Map(state.latched)
+  const latched = new Set(state.latched)
   const inFlight = new Set(state.inFlight)
   for (const settlement of settlements) {
     if (resolved.has(settlement.roundId)) {

@@ -28,10 +28,7 @@ const WIRE_PARAMETERS: Record<string, string[]> = {
   annotationSave: ['sessionId', 'path', 'annotations', 'pending'],
   annotationClear: ['sessionId', 'path'],
   annotationPending: ['sessionId'],
-  reviewPrepare: ['sessionId', 'path', 'roundId', 'text'],
-  reviewCommit: ['sessionId', 'path', 'roundId', 'sentText'],
-  reviewDetach: ['sessionId', 'path', 'roundId'],
-  reviewLatest: ['sessionId', 'path'],
+  changeMarks: ['sessionIds', 'path'],
   editCheck: ['sessionId', 'path', 'bytes'],
   writeText: ['sessionId', 'path', 'text', 'intent'],
 }
@@ -122,7 +119,7 @@ interface Answers {
   cacheGet?: 'hit' | 'missing'
   load?: 'hit' | 'missing'
   annotationLoad?: 'hit' | 'missing'
-  reviewLatest?: 'hit' | 'missing'
+  changeMarks?: 'hit' | 'missing'
 }
 
 const META = { promptVersion: 'am.translate.v1', lang: 'zh', provider: 'p', model: 'm' }
@@ -203,22 +200,10 @@ function recordingNamespace(answers: Answers = {}): { namespace: Namespace, call
       record('annotationPending', args)
       return { ok: true, value: [] }
     },
-    async reviewPrepare(...args: unknown[]) {
-      record('reviewPrepare', args)
-      return { ok: true, value: { sourceHash: 'hash', snapshotWritten: true, bytes: 12 } }
-    },
-    async reviewCommit(...args: unknown[]) {
-      record('reviewCommit', args)
-      return { ok: true, value: { roundId: 'r1', committed: true, snapshotMissing: false } }
-    },
-    async reviewDetach(...args: unknown[]) {
-      record('reviewDetach', args)
-      return { ok: true, value: { detached: true } }
-    },
-    async reviewLatest(...args: unknown[]) {
-      record('reviewLatest', args)
-      return answers.reviewLatest === 'hit'
-        ? { ok: true, value: { roundId: 'r1', createdAt: '2026-11-17T00:00:00.000Z', text: '基线全文' } }
+    async changeMarks(...args: unknown[]) {
+      record('changeMarks', args)
+      return answers.changeMarks === 'hit'
+        ? { ok: true, value: { turn: 3, lines: [2, 4], coarse: false } }
         : { ok: true }
     },
     async editCheck(...args: unknown[]) {
@@ -300,45 +285,15 @@ test('批注桥接按 Host 的线序传参，空结果按 null 返回', async ()
   assert.equal(await empty.annotationLoad({ sessionId: 's1', path: '/w/a.md' }), null)
 })
 
-test('审阅快照桥接按 Host 的线序传参', async () => {
-  const { namespace, calls } = recordingNamespace()
-  const bridge = createBridge(namespace)
-
-  const prepared = await bridge.reviewPrepare({ sessionId: 's1', path: '/w/a.md', roundId: 'r1', text: '原文' })
-  assert.deepEqual(prepared, { sourceHash: 'hash', snapshotWritten: true, bytes: 12 })
-  assert.deepEqual(calls.at(-1), {
-    method: 'reviewPrepare',
-    args: ['s1', '/w/a.md', 'r1', '原文'],
-  })
-
-  const committed = await bridge.reviewCommit({ sessionId: 's1', path: '/w/a.md', roundId: 'r1', sentText: '已发送' })
-  assert.deepEqual(committed, { roundId: 'r1', committed: true, snapshotMissing: false })
-  assert.deepEqual(calls.at(-1), {
-    method: 'reviewCommit',
-    args: ['s1', '/w/a.md', 'r1', '已发送'],
-  })
-
-  const detached = await bridge.reviewDetach({ sessionId: 's1', path: '/w/a.md', roundId: 'r1' })
-  assert.deepEqual(detached, { detached: true })
-  assert.deepEqual(calls.at(-1), {
-    method: 'reviewDetach',
-    args: ['s1', '/w/a.md', 'r1'],
-  })
-})
-
-test('基线桥接按线序传参，没有可比较轮次时返回 null', async () => {
-  const hit = recordingNamespace({ reviewLatest: 'hit' })
+test('变更标记桥接按线序传参，没有可用轮次时返回 null', async () => {
+  const hit = recordingNamespace({ changeMarks: 'hit' })
   const bridge = createBridge(hit.namespace)
-  const latest = await bridge.reviewLatest({ sessionId: 's1', path: '/w/a.md' })
-  assert.deepEqual(latest, {
-    roundId: 'r1',
-    createdAt: '2026-11-17T00:00:00.000Z',
-    text: '基线全文',
-  })
-  assert.deepEqual(hit.calls.at(-1), { method: 'reviewLatest', args: ['s1', '/w/a.md'] })
+  const marks = await bridge.changeMarks({ sessionIds: ['s1', 's2'], path: '/w/a.md' })
+  assert.deepEqual(marks, { turn: 3, lines: [2, 4], coarse: false })
+  assert.deepEqual(hit.calls.at(-1), { method: 'changeMarks', args: [['s1', 's2'], '/w/a.md'] })
 
   const empty = createBridge(recordingNamespace().namespace)
-  assert.equal(await empty.reviewLatest({ sessionId: 's1', path: '/w/a.md' }), null)
+  assert.equal(await empty.changeMarks({ sessionIds: ['s1'], path: '/w/a.md' }), null)
 })
 
 test('编辑桥接按 Host 的线序传参，写入结果原样返回', async () => {

@@ -34,7 +34,7 @@ export type PendingRefusal = 'already-pending' | 'no-pending' | 'round-mismatch'
 export type PendingWrite = AnnotationWrite | { status: 'refused', reason: PendingRefusal }
 
 export type AnnotationCommit =
-  | { status: 'committed', snapshotMissing: boolean }
+  | { status: 'committed' }
   | { status: 'refused', reason: PendingRefusal }
   | { status: 'failed', message: string }
 
@@ -57,7 +57,7 @@ export interface Notes {
   attach(pending: PendingReview): Promise<PendingWrite>
   regenerate(roundId: string, pending: PendingReview): Promise<PendingWrite>
   detach(roundId: string): Promise<PendingWrite>
-  commit(roundId: string, sentText: string): Promise<AnnotationCommit>
+  commit(roundId: string): Promise<AnnotationCommit>
   clear(): Promise<AnnotationWrite>
 }
 
@@ -296,38 +296,28 @@ export function createNotes(deps: NotesDeps, slot: NotesSlot, chains: Map<string
       const current = slot.snapshot.pending
       if (current === null) return refuse('no-pending')
       if (current.roundId !== roundId) return refuse('round-mismatch')
-      try {
-        const host = await deps.host()
-        await host.reviewDetach({ sessionId: key.session, path: storedPath(), roundId })
-      } catch (error) {
-        return { status: 'failed', message: messageOf(error) }
-      }
+      const written = await persist(slot.snapshot.annotations, null)
+      if (written.status !== 'saved') return written
       slot.generation += 1
       slot.snapshot = { ...slot.snapshot, pending: null }
       notify()
-      return { status: 'saved', durable: slot.snapshot.persistence === 'durable' }
+      return { status: 'saved', durable: written.durable }
     },
 
-    async commit(roundId, sentText) {
+    async commit(roundId) {
       if (!(await ensureLoaded())) {
         return { status: 'failed', message: 'annotation draft could not be loaded' }
       }
       const current = slot.snapshot.pending
       if (current === null) return { status: 'refused', reason: 'no-pending' }
       if (current.roundId !== roundId) return { status: 'refused', reason: 'round-mismatch' }
-      let snapshotMissing: boolean
-      try {
-        const host = await deps.host()
-        const result = await host.reviewCommit({ sessionId: key.session, path: storedPath(), roundId, sentText })
-        if (!result.committed) {
-          return { status: 'failed', message: `review commit was not accepted: ${roundId}` }
-        }
-        snapshotMissing = result.snapshotMissing
-      } catch (error) {
-        return { status: 'failed', message: messageOf(error) }
-      }
       const sent = new Map(current.annotations.map(annotation => [annotation.id, JSON.stringify(annotation)]))
       const remaining = slot.snapshot.annotations.filter(annotation => sent.get(annotation.id) !== JSON.stringify(annotation))
+      const written = await persist(remaining, null)
+      if (written.status === 'too-large') {
+        return { status: 'failed', message: `draft exceeds ${written.limit} bytes` }
+      }
+      if (written.status === 'failed') return written
       slot.generation += 1
       setSnapshot({
         status: 'ready',
@@ -336,7 +326,7 @@ export function createNotes(deps: NotesDeps, slot: NotesSlot, chains: Map<string
         nextSeq: remaining.length === 0 ? 1 : nextSeq(remaining, slot.snapshot.nextSeq),
         persistence: slot.snapshot.persistence,
       })
-      return { status: 'committed', snapshotMissing }
+      return { status: 'committed' }
     },
 
     clear() {

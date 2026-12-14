@@ -45,12 +45,12 @@ import type {
   DescribeView,
   HostBridge,
   InputActionsView,
-  ReviewLatestView,
   Translate,
   TranslationMeta,
   UseInput,
   WorkspaceFilesRemote,
 } from './context.ts'
+import type { ChangeMarksView } from '../../src/changes.ts'
 import { SourceEditor } from './edit/editor.tsx'
 import {
   canEnterEdit,
@@ -74,7 +74,7 @@ import { classifyLink } from './links.ts'
 import { parseDocument, type ParsedDocument } from '../../src/format/blocks.ts'
 import { resolveCallout } from '../../src/format/callout.ts'
 import { calloutLabel } from './markdown/callout-ui.ts'
-import { diffBlocks, tocEntries, updatedSections, type DocumentDiff } from './markdown/diff.ts'
+import { changeMarksOf, tocEntries, updatedSections, type DocumentDiff } from './markdown/diff.ts'
 import { maxSourceLine } from './markdown/lines.ts'
 import { componentLabel, componentOf } from './components/registry.ts'
 import type { Block } from '../../src/format/model.ts'
@@ -136,6 +136,8 @@ export interface BodyInjected {
   register(mount: { ref: DocumentRef, signal: AbortSignal, address: string }): Registration
   /** The enclosing tab's standard reader; the host binds it through the slot. */
   useTabInfo?: unknown
+  /** The enclosing Session's standard selector; absent on an older host. */
+  useSession?: unknown
   /** The feedback-attachment transaction of one document's crate. */
   attachmentFor(session: string, path: string): AttachmentController
   /** Session-level pending records the committer watches. */
@@ -244,9 +246,12 @@ interface Notice {
 }
 
 const EMPTY_PARSED: ParsedDocument = { blocks: [] }
-const EMPTY_DIFF: DocumentDiff = { statuses: [], counts: { updated: 0 } }
 const EMPTY_ANCHORS: ReadonlySet<string> = new Set()
 const ANNOTATION_HIGHLIGHT = 'am-annotation'
+
+/** The Session running flag a host that predates the hook would report. */
+type RunningSelector = (selector: (state: { readonly running: boolean }) => boolean) => boolean
+const NO_SESSION: RunningSelector = () => false
 
 /** The identity used before the document path is known; it never reaches the store. */
 const NO_NOTES: Notes = {
@@ -499,6 +504,7 @@ export function Body({
   documents,
   register,
   useTabInfo,
+  useSession,
   attachmentFor,
   hub,
   openMenu,
@@ -508,6 +514,9 @@ export function Body({
   useInput,
 }: BodyProps): ReactNode {
   const file = useMemo(() => sessionFileOf(resourceAddress), [resourceAddress])
+  // A host that predates the standard Session selector still opens the body.
+  const useSessionHook: RunningSelector = typeof useSession === 'function' ? useSession as RunningSelector : NO_SESSION
+  const running = useSessionHook(state => state.running)
   const [state, setState] = useState<BodyState>({ status: 'loading' })
   const container = useRef<HTMLDivElement | null>(null)
   /**
@@ -526,7 +535,7 @@ export function Body({
   const [notice, setNotice] = useState<Notice | null>(null)
   /** A save-as keeps its path on screen through the reload it starts. */
   const keepNotice = useRef<Notice | null>(null)
-  const [latest, setLatest] = useState<ReviewLatestView | null>(null)
+  const [marks, setMarks] = useState<ChangeMarksView | null>(null)
   const [tocOpen, setTocOpen] = useState(false)
   const [tocPlacement, setTocPlacement] = useState<PanelPlacement | null>(null)
   const [activeToc, setActiveToc] = useState<string | undefined>(undefined)
@@ -558,7 +567,7 @@ export function Body({
   const requestToken = useRef(0)
   /** The in-flight probe for a stored translation; a click waits for it. */
   const probeRef = useRef<Promise<void> | null>(null)
-  const reviewToken = useRef(0)
+  const changeMarksToken = useRef(0)
   const editCheckToken = useRef(0)
   const docKeyRef = useRef<string | null>(null)
   const editHost = useRef<HTMLDivElement | null>(null)
@@ -1053,42 +1062,33 @@ export function Body({
   const pendingReview = snapshot.pending
   const attached = pendingReview !== null && inputAttachmentIds.includes(pendingReview.draftAttachmentId)
 
-  // A tab keeps its diff state across a reload; another document starts clean.
+  // A tab keeps its change marks across a reload; another document starts clean.
   useEffect(() => {
-    setLatest(null)
+    setMarks(null)
     setTocOpen(false)
   }, [documentKey])
 
-  const pendingRoundId = pendingReview?.roundId ?? null
+  const readyPath = state.status === 'ready' ? state.absolutePath : ''
+  // One fetch per settled turn: the Host's record only moves when a turn ends.
   useEffect(() => {
-    const token = (reviewToken.current += 1)
-    if (state.status !== 'ready' || documentRef === null || pendingRoundId !== null) {
-      setLatest(null)
+    const token = (changeMarksToken.current += 1)
+    if (state.status !== 'ready' || sessionId === undefined || composeSessionId === undefined) {
+      setMarks(null)
       return
     }
-    const request = { sessionId: documentRef.session, path: documentRef.path }
+    const request = { sessionIds: [...new Set([sessionId, composeSessionId])], path: readyPath }
     void (async () => {
       const bridge = await host().catch(() => undefined)
       if (bridge === undefined) return
-      const base = await bridge.reviewLatest(request).catch(() => null)
-      if (token !== reviewToken.current) return
-      setLatest(base)
+      const view = await bridge.changeMarks(request).catch(() => null)
+      if (token !== changeMarksToken.current) return
+      setMarks(view)
     })()
-  }, [state.status, revision, documentRef, pendingRoundId, host])
+  }, [state.status, readyPath, readyVersion, running, sessionId, composeSessionId, host])
 
-  const currentText = state.status === 'ready' ? state.text : ''
-  const baselineText = latest?.text ?? null
-  const sameAsBaseline = baselineText !== null
-    && state.status === 'ready'
-    && normalize(baselineText) === normalize(currentText)
-  const baselineParsed = useMemo<ParsedDocument>(
-    () => (baselineText === null || sameAsBaseline ? EMPTY_PARSED : parseDocument(baselineText)),
-    [baselineText, sameAsBaseline],
-  )
-  const diffActive = state.status === 'ready' && baselineText !== null && !sameAsBaseline
   const diff = useMemo<DocumentDiff>(
-    () => (diffActive ? diffBlocks(baselineParsed.blocks, parsed.blocks) : EMPTY_DIFF),
-    [diffActive, baselineParsed, parsed],
+    () => changeMarksOf(parsed.blocks, marks),
+    [parsed, marks],
   )
   const updatedAnchors = useMemo(
     () => new Set(updatedSections(parsed.blocks, diff.statuses)),
@@ -1702,8 +1702,6 @@ export function Body({
     setAttachBusy(false)
     if (result.status === 'attached') {
       hub.set({ key: bound.ref, pending: result.pending })
-      // 成功加入本身已经是可见的：按钮变成「已在对话」。只有快照缺失需要提醒。
-      if (!result.snapshotSaved) setNotice({ text: t('annotate.snapshotMissing'), undo: false })
       return
     }
     setAttachError(result.status === 'failed'
@@ -2719,7 +2717,7 @@ export function Body({
                 actions={actions}
                 components={componentContext}
                 t={t}
-                diff={view === 'source' && diffActive ? diff : undefined}
+                diff={view === 'source' ? diff : undefined}
               />
             </RenderBoundary>
           )}

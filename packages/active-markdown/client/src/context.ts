@@ -2,6 +2,7 @@
 import type { ComponentType } from 'react'
 import type { Annotation, AnnotationDraft, AnnotationSaveView, PendingReview } from './annotate/model.ts'
 import type { EditCheckRequest, EditCheckResult, WriteTextRequest, WriteTextResult } from './edit/model.ts'
+import type { ChangeMarksView } from '../../src/changes.ts'
 
 /** Namespace-bound translator. */
 export interface Translate {
@@ -168,50 +169,10 @@ export interface AnnotationSaveRequest extends AnnotationLoadRequest {
   pending: PendingReview | null
 }
 
-/** Write the pending full-text snapshot for one review round. */
-export interface ReviewPrepareRequest extends AnnotationLoadRequest {
-  roundId: string
-  text: string
-}
-
-export interface ReviewPrepareView {
-  sourceHash: string
-  snapshotWritten: boolean
-  bytes: number
-}
-
-/** Promote the pending snapshot and finish one review round. */
-export interface ReviewCommitRequest extends AnnotationLoadRequest {
-  roundId: string
-  sentText: string
-}
-
-export interface ReviewCommitView {
-  roundId: string
-  committed: boolean
-  snapshotMissing: boolean
-}
-
-/** Clear one round's pending record and snapshot without touching annotations. */
-export interface ReviewDetachRequest extends AnnotationLoadRequest {
-  roundId: string
-}
-
-export interface ReviewDetachView {
-  detached: boolean
-}
-
-/** The newest committed review round for one document, used as a diff baseline. */
-export interface ReviewLatestRequest {
-  sessionId: string
+/** The lines the latest turn added or rewrote in one document. */
+export interface ChangeMarksRequest {
+  sessionIds: string[]
   path: string
-}
-
-export interface ReviewLatestView {
-  roundId: string
-  createdAt: string
-  /** The full document text that round was based on. */
-  text: string
 }
 
 /** The input submit plane this plugin observes. */
@@ -312,10 +273,7 @@ export interface HostBridge {
   annotationSave(request: AnnotationSaveRequest): Promise<AnnotationSaveView>
   annotationClear(request: AnnotationLoadRequest): Promise<void>
   annotationPending(sessionId: string): Promise<AnnotationDraft[]>
-  reviewPrepare(request: ReviewPrepareRequest): Promise<ReviewPrepareView>
-  reviewCommit(request: ReviewCommitRequest): Promise<ReviewCommitView>
-  reviewDetach(request: ReviewDetachRequest): Promise<ReviewDetachView>
-  reviewLatest(request: ReviewLatestRequest): Promise<ReviewLatestView | null>
+  changeMarks(request: ChangeMarksRequest): Promise<ChangeMarksView | null>
   /** Whether this session may edit the document, and its version token. */
   editCheck(request: EditCheckRequest): Promise<EditCheckResult>
   /** Write the editor's draft behind the caller's intent. */

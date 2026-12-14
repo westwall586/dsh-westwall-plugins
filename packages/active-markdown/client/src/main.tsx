@@ -87,7 +87,6 @@ export default {
         store: notes,
         withLock,
         composeSession: () => sessionId,
-        host,
         conversation: conversationFor,
       })
     }

@@ -1,6 +1,6 @@
 # Active Markdown P2b 技术方案：块级更新标记
 
-> 状态：设计定稿（2026-11-18，评审 2），已实现（2026-11-18）；Web 版实机复核通过，桌面版待复核。第 3–12 节的快照基线与块级 diff 已于 2026-12-14 整体删除，改由 DSH 自己的按轮变更记录驱动，见第 13 节；定位见 [POSITIONING.md](POSITIONING.md)，阶段见 [ROADMAP.md](ROADMAP.md)，批注与旧版快照见 [P2-ANNOTATION-TECH.md](P2-ANNOTATION-TECH.md)。
+> 状态：设计定稿（2026-11-18，评审 2），已实现（2026-11-18）；Web 版实机复核通过，桌面版待复核。第 3–12 节的快照基线与块级 diff 已于 2026-12-14 整体删除，改由 DSH 自己的按轮变更记录驱动，见第 13 节；定位见 [POSITIONING.md](POSITIONING.md)，阶段见 [ROADMAP.md](ROADMAP.md)，批注与反馈引用见 [P2-ANNOTATION-TECH.md](P2-ANNOTATION-TECH.md)。
 >
 > 本文只覆盖 P2b：把「上次发送反馈时的全文快照」当作基线，在文件被改过后标出需要读的地方。批注、附件、发送判定、旧版快照已在 P2a 完成，本文不改它们的行为，只加一个只读的基线读取接口、一层块级 diff，以及一个最小目录。
 >

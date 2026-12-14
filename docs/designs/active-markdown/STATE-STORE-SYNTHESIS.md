@@ -64,7 +64,7 @@ export type DocumentRef = {
 
 - `session` 管所有文件操作（`body.tsx` 的 `loadDocument`、`bridge.translate/save`、
   `editCommand.check`）；
-- `compose` 管批注草稿，因为草稿最终变成输入框里的附件（`attachment.ts:218` 显式拒绝
+- `compose` 管批注草稿，因为草稿最终变成输入框里的引用（`quote.ts` 的 attach 显式拒绝
   两者不等的情况）；
 - `path` 是文档本身。
 

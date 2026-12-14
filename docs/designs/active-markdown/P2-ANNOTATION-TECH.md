@@ -1,8 +1,8 @@
 # Active Markdown P2 技术方案：批注（P2a）
 
-> 状态：设计定稿（2026-11-17），待实现。定位见 [POSITIONING.md](POSITIONING.md)，阶段见 [ROADMAP.md](ROADMAP.md)，地基见 [P0-TECH.md](P0-TECH.md)，翻译见 [P1-TECH.md](P1-TECH.md)。
+> 状态：设计定稿（2026-11-17），已实现。2026-12-14 反馈投递从文件附件改为 Markdown 引用，见第 6 节。定位见 [POSITIONING.md](POSITIONING.md)，阶段见 [ROADMAP.md](ROADMAP.md)，地基见 [P0-TECH.md](P0-TECH.md)，翻译见 [P1-TECH.md](P1-TECH.md)。
 >
-> 本文只覆盖 P2a 批注。P2 原计划把「批注 + 变化」放在一个迭代；现在拆成两段：P2a 做选区批注、组件批注、反馈投递、草稿持久化、发送后清空与旧版全文快照；P2b 再做块级更新标记（不做「只看变化」）。本文不实现 diff，但把 P2b 需要的旧版基线先落下来。
+> 本文只覆盖 P2a 批注。P2 原计划把「批注 + 变化」放在一个迭代；现在拆成两段：P2a 做选区批注、组件批注、反馈投递、草稿持久化与发送后清空；P2b 再做块级更新标记（不做「只看变化」）。本文不实现 diff；更新标记改读 DSH 的按轮变更记录，见 [P2b-CHANGES-TECH.md](P2b-CHANGES-TECH.md)。
 >
 > 本轮明确不做标签、不做译文批注、不做 AskUserQuestion、不做编辑、不写 DSH 源码。
 
@@ -13,7 +13,7 @@
 - 在原文上选中任意文字，右键「批注」，写意见；同一条选区可以跨行、跨段落、跨标题、跨列表与引用。
 - 对表格、代码块以及后续富组件做整块批注；一类组件一个统一外壳，不为每个组件重写批注入口。
 - 批注草稿在刷新页面、重启 DSH 后仍在；不把未发送的批注永久留在磁盘上。
-- 反馈以 Markdown 文件附件加入输入框，由用户确认后发送；发送成功后自动清空对应文档的批注，并把发送前的文档全文快照留在隐藏目录。
+- 反馈以 Markdown 引用加入输入框，由用户确认后发送；发送成功后自动清空对应文档的批注。
 - 两个文档的批注可以同时进入输入框，也可以只发其中一个；清理必须逐文档正确，不能串。
 
 **非目标**
@@ -25,7 +25,7 @@
 - P2b 的块级 diff 与更新标记。
 - 富组件本身（Callout、Mermaid、Markmap）；本轮只预留组件外壳。
 
-**一句话分工**：正文选区与组件外壳在 Client；批注草稿、附件、旧版快照在 Host；发送判定与逐文档提交由 session 级 committer 负责，不挂在某个文档 tab 上。
+**一句话分工**：正文选区与组件外壳在 Client；批注草稿在 Host；发送判定与逐文档提交由 session 级 committer 负责，不挂在某个文档 tab 上。
 
 ## 2. 本轮定下的结论
 
@@ -39,12 +39,10 @@
 | 标签 | 不做。每条批注只有一个 `body`，没有 tag 字段 |
 | 草稿范围 | `sessionId + 文档路径`，不是全局按文档 |
 | 草稿寿命 | 刷新、重启不丢；20 份文档 / 30 天，LRU + TTL |
-| 反馈形态 | Markdown 文件附件，插入输入框时不以正文文本复制 |
-| 反馈身份 | `roundId` + `fileHash` + `draftAttachmentId` + 批注草稿存在性 |
-| 发送判定 | session 级 committer 监听 `input.attachmentIds`、`phase` 与 `useChat` 的 `FileBlock` |
-| 清空时机 | 附件真正进入会话后；发送失败、手动移除都不清 |
-| 旧版基线 | 加入输入框时写 pending 全文快照；发送成功后转正到 `reviews/` |
-| 快照保留 | 最近 5 轮 / 30 天 / 总量 50 MiB，最新一轮不淘汰 |
+| 反馈形态 | Markdown 引用：插入输入框的是 `> ` 文本，消息里按 DSH 自己的 message-quotes 规则渲染 |
+| 反馈身份 | `roundId` + 草稿和消息里的 `dsh-active-markdown-review: <roundId>` 标记 + 批注草稿存在性 |
+| 发送判定 | session 级 committer 监听 `input.draft`、`phase`，用最近用户消息正文兜底 |
+| 清空时机 | 引用真正进入会话后；发送失败、手动移除都不清 |
 | 组件外壳 | `ComponentFrame` 统一标签、动作区、批注状态；全屏与折叠先留槽 |
 | 译文 | 不批注，不自动保存译文 |
 
@@ -54,11 +52,11 @@
 
 批注草稿按 **`sessionId + 文档路径`** 存，不按文档单独存。
 
-理由：反馈附件属于某个会话的输入框。同一份文档在两个会话各开一个 tab 时，如果草稿只按文档存，两份 `pendingReview` 会抢同一个 key。按会话隔离后，每个会话各有自己的草稿与附件，互不覆盖。
+理由：反馈引用属于某个会话的输入框。同一份文档在两个会话各开一个 tab 时，如果草稿只按文档存，两份 `pendingReview` 会抢同一个 key。按会话隔离后，每个会话各有自己的草稿与引用，互不覆盖。
 
 - 路径统一用 `readBytes` 返回的规范绝对路径；相对地址会随工作目录变化，不能让两份草稿抢同一个键。
 - Host 记录键是 `sha1(sessionId + '\0' + 绝对路径)` 的十六进制串，记录里保留 `sessionId` 与完整路径。
-- 反馈文本里的 `文件路径` 仍用适合 Agent 读的显示路径；身份判定不依赖它。
+- 引用文本里的 `source:` 行仍用适合 Agent 读的显示路径；身份判定不依赖它。
 - 刷新页面、重启 DSH 后 sessionId 不变，草稿仍能恢复。
 
 ### 3.2 文本行原子
@@ -108,20 +106,14 @@ interface Annotation {
 ```ts
 interface PendingReview {
   roundId: string
-  draftAttachmentId: string
-  fileName: string
-  fileBytes: number
-  fileHash: string            // 反馈文件的 sha256，hex
-  sourceHash: string          // 加入输入框时原文的 sha256
   annotations: Annotation[]   // 加入输入框时冻结的副本
-  feedback: string            // 加入输入框时冻结的反馈正文
   createdAt: string
 }
 ```
 
-一个批注草稿最多一条 `PendingReview`。它是「这份文档的批注附件」的唯一凭据，也是发送判定与旧版快照的关联点。
+一个批注草稿最多一条 `PendingReview`。它是「这份文档的批注引用」的唯一凭据，也是发送判定的关联点。
 
-`annotations` 与 `feedback` 是冻结副本。加入输入框后继续编辑批注会重做附件并更新这两个字段；一旦进入发送阶段就不再更新，提交时用冻结副本，避免「发出去的是旧文件、元数据写的是新批注」。
+`annotations` 是冻结副本。引用本身也是快照：加入对话后继续编辑批注不会更新它，提交时用冻结副本，避免「发出去的是旧文本、清掉的是新批注」。
 
 ### 3.5 草稿记录
 
@@ -138,23 +130,7 @@ interface AnnotationDraft {
 
 ### 3.6 审阅轮次
 
-发送成功后落一轮：
-
-```ts
-interface ReviewRound {
-  roundId: string
-  sessionId: string
-  path: string
-  sourceHash: string
-  feedback: string            // 生成的反馈 Markdown
-  sentText: string            // 发送时输入框里的文本，可能为空
-  annotations: Annotation[]
-  fileName: string
-  createdAt: string
-}
-```
-
-对应的全文快照与元数据落在工作区隐藏目录，见第 8 节。
+审阅轮次快照已在 2026-12 的改动里取消：发送成功后只用 `PendingReview` 的冻结副本清掉这一轮的批注，不再落盘轮次快照。更新标记改读 DSH 自己的按轮变更记录，见 [P2b-CHANGES-TECH.md](P2b-CHANGES-TECH.md)。
 
 ## 4. 选区、右键与恢复
 
@@ -216,7 +192,7 @@ P1 的「译文里右键任意一行查看原文」在 P2a 去掉。统一改成
 - 抽屉与它的遮罩是 `.am-frame` 里的 `position: absolute`，从工具栏下沿（`--am-toolbar-height`）到面板底部。原先的 `position: fixed` 会按视口算，盖住页签栏与整个应用，也让遮罩吞掉面板外的点击。
 - 工具栏高度只有一处定义：`.am-toolbar` 用 `--am-toolbar-height`，抽屉用它当 `top`，两者不会各写一个 44px。
 - 抽屉里的「编辑」不再走浮窗（浮窗按正文坐标定位，在抽屉里会飘到窗口右上角），而是把该条的 `am-drawer-body` 换成共用的 `AnnotationForm`；引用仍显示在条目里，表单不再重复一遍。
-- 同一时刻只允许一条在编辑；关抽屉、定位、删除、发送中都取消编辑。保存走与浮窗同一条写入路径，仍然重做待发送的反馈附件。
+- 同一时刻只允许一条在编辑；关抽屉、定位、删除、发送中都取消编辑。保存走与浮窗同一条写入路径；已经插入的引用是快照，不随之重做。
 - 抽屉有 Esc 收起；条目里正在输入时，表单先消费 Esc（`defaultPrevented`），抽屉保持打开。
 
 ## 5. 组件批注标准
@@ -263,252 +239,28 @@ interface ComponentDefinition {
 
 浮窗同时补上点空白收起：`pointerdown` 命中在浮窗之外就关，后续的 click 仍落到被点的元素上（链接照常打开）；右键空白时先收浮窗，再开选区菜单。
 
-## 6. 反馈文件与身份
+## 6. 反馈引用与身份
 
-### 6.1 为什么用附件
+### 6.1 为什么用引用
 
-反馈不再以正文文本插入输入框。文本指纹依赖反馈格式、路径行、标题和用户编辑，任何一处改动都可能让「是否已发送」判断失真。改成 Markdown 文件附件后：
+反馈以 Markdown 引用插入输入框，不生成附件文件。附件方案要求连续几次异步调用（建 draft、加入、落盘 hash）与输入框状态保持同步，还要在每个文档上维护文件 hash 与 draft id；引用把这些都收掉了：
 
-- 文件有稳定文件名与内容 hash，身份与反馈正文格式解耦。
-- 输入框里是一个附件卡片，用户可另写一句话，也可只发附件。
-- Agent 通过 `FileBlock` 拿到文件名与只读路径，直接读取反馈。
-- 发送成功时，input facade 会从草稿里移除已发送的 attachment id，给出去确定的「已发送」信号。
+- 身份只看草稿里的 `dsh-active-markdown-review: <roundId>` 这一行，与正文格式解耦。
+- 输入框里是一张紧凑的引用卡片，用户可另写一句话，也可只发引用。
+- Agent 直接在消息正文里读到反馈，不需要再读附件文件。
+- 发送后由 DSH 的 message-quotes 规则在会话里渲染，插件不自己画。
 
-### 6.2 文件形态
+### 6.2 引用文本
 
-文件名：
+首行是人类标题，也是引用卡片显示的那一行：
 
 ```text
-<文档名>-review-<roundId>.md
-```
+批注 · example.md · 2 条
 
-`roundId` 用短随机串，只含 `[a-z0-9]`，保证文件名被 sanitize 后仍然带得住。
-
-文件头：
-
-```md
----
 dsh-active-markdown-review: <roundId>
-source: docs/designs/active-markdown/P2-ANNOTATION-TECH.md
----
-
-文件路径：docs/designs/active-markdown/P2-ANNOTATION-TECH.md
-
-## 我的反馈
+source: docs/example.md
 
 行号：42-44
-原文：
-> ...
-
-意见：
-> ...
-
-请根据以上反馈修改该文件，尽量只改动相关部分。
-```
-
-`roundId` 是稳定标识；`fileHash` 是文件字节的 sha256。以后反馈正文格式怎么改，判定只看 `roundId` / `fileHash`。
-
-### 6.3 加入输入框
-
-- 用 `conversation.createDrafts(sessionId, [file], true)` 创建 file draft。
-- 用 `inputActions.addAttachments(ids)` 把 id 放进当前输入框。
-- 失败时用 `conversation.releaseDraftAttachments(drafts)` 释放 draft，保留批注与草稿。
-- 不调用 `inputActions.submit()`，不自动发送。
-- 不退回正文插入。附件通道不可用时明确报错，避免出现两套身份判定。
-
-### 6.4 批注改动后的附件同步
-
-附件是快照，不是实时视图。批注增、删、改后，如果附件还在输入框里：
-
-1. 用同一 `roundId` 重新生成文件内容。
-2. 创建新的 draft，得到新的 `draftAttachmentId`。
-3. `addAttachments` 新 id，再移除旧 id。
-4. 更新 `pendingReview` 的 `fileHash`、`fileBytes`、`draftAttachmentId`。
-
-这样不会把旧内容的附件发出去。若用户已手动移除附件，只更新草稿，不自动重建；重新点「加入输入框」时再创建。
-
-如果用户已经在发送中（`phase` 为 `sending` 或 `submitting`），不再重建附件。提交时使用 `PendingReview` 里冻结的 `annotations` 与 `feedback`，与已经上传的文件字节保持一致。发送中的批注编辑不会进入这一轮。
-
-若加入输入框后源文件变化，批注会按锚点重算；旧附件与旧 pending 快照不再代表当前内容。此时提示重新加入，重新加入生成新的 `roundId` 与新 pending 快照。
-
-同一份文档只允许一个待发送附件。已加入时按钮显示「已在输入框」，重复点击复用，不新建。
-
-## 7. 发送判定
-
-### 7.1 四重绑定
-
-| 条件 | 作用 |
-|---|---|
-| 本文件批注草稿里有 `pendingReview`，且 `annotations.length > 0` | 证明来源是批注 |
-| `input.attachmentIds` 包含 `pendingReview.draftAttachmentId` | 证明附件还在输入框 |
-| 该 id 解析出的 descriptor 是 `file`，且 `name` / `size` / sha256 与 `pendingReview` 一致 | 证明是这份文件 |
-| 发送后的 `FileBlock.attachment.name` 含 `roundId`，或 `attachment.attachmentId` 去掉 `sha256:` 前缀后与 `fileHash` 一致 | 证明已进入会话 |
-
-绝不扫描 `input.attachmentIds` 里的任意 id。Web Clipper 的附件 id 不在任何批注草稿的 `pendingReview` 里，第一、二条就过不了；手动同名文件过不了第三条的 hash。
-
-### 7.2 输入状态
-
-`InputState` 提供：
-
-- `attachmentIds`：当前输入框里的运行时 draft id。
-- `phase`：`plain` / `adjudicating` / `claimed` / `submitting` / `sending`。
-- `draft`：输入框的纯文本投影。
-
-`submit()` 会把草稿与附件冻结进 `SubmitAttempt`，成功后才 `commit-draft` 清空；失败保留。发送成功时，已发送的 attachment id 会从 `attachmentIds` 移除。
-
-### 7.3 在线判定
-
-1. `phase === 'sending'` 且 `attachmentIds` 包含本文件的 `draftAttachmentId`：记为候选发送。
-2. 回到 `plain` 后：
-   - id 已消失：发送成功，提交本文件的 round。
-   - id 还在：发送失败，保留草稿与批注。
-3. `phase === 'plain'` 时 id 消失，且此前没有候选发送：用户手动移除附件，标记「已移除」，保留批注。
-4. 排队发送只要 input facade 接受并移除 id，就算已进入会话；后续从队列撤回不自动恢复批注。
-5. 只处理普通消息。slash 命令带附件时 `phase` 会走 `submitting` 而不是 `sending`，本版不把命令提交当成批注发送；附件与批注保留，需要用户手动清空。
-
-### 7.4 兜底确认
-
-刷新、关 tab、或 session manager 晚挂载时，用 `useChat` 扫最近几条用户消息：
-
-- 只认 `kind: 'file'` 的 `FileBlock`。
-- `attachment.name` 含 `roundId`，或 `attachment.attachmentId` 去掉 `sha256:` 前缀后与 `fileHash` 一致。
-- 同时本文件仍有 `pendingReview`。
-- 命中即补做提交与清理。
-
-Web Clipper 的文件名与 hash 都不匹配，不会被误认。
-
-### 7.5 两个文档的场景
-
-| 场景 | 结果 |
-|---|---|
-| 只把 A 的附件放进输入框并发送 | A 提交；B 完全不动 |
-| A、B 的附件同时发送 | 两个 id 都在候选集，成功后各自按 `roundId` 提交 |
-| A 的附件 + Web Clipper 文件 | 只处理 A；Web Clipper 没有 `roundId` |
-| 手动移除 A 的附件 | A 标记已移除，批注保留 |
-| 发送失败 | 两个 id 都还在，A、B 都不提交 |
-| A 的 tab 未激活或已关闭 | session manager 不依赖 tab，照常提交 |
-| 同一文档两个 tab | 共享一个 `pendingReview`，只允许一个附件 |
-| 两个文档各发一次 | 两次独立的 `sending → plain`，各自提交 |
-
-## 8. Session 级 committer
-
-### 8.1 为什么不放在文档 Body 里
-
-我看了右栏 tab：document tab 没有 `keepMounted`，非当前 tab 的 Body 会卸载。把 watcher 放在每个文档 Body 里时，只有当前 tab 能及时处理发送；另一个文档的附件虽然发出去了，却没人提交，只能等重新打开再补。
-
-所以把「提交/清理」从文档 Body 提到 session 级 committer。文档 Body 只负责渲染、编辑、加入输入框；committer 负责判发送、清草稿、落旧版。
-
-### 8.2 挂载位置
-
-注册一个不渲染的组件到 `conversation.input.left`：
-
-- 它是 session 作用域，标准 props 带 `sessionId`、`useInput`、`useChat`。
-- 只要 composer 挂着，它就在；能点发送就说明它一定在。
-- 每个会话一个，不随右栏 tab 切换而卸载。
-- 它订阅一个 session 级 pending store；文档 Body 加入输入框时更新这个 store。
-
-### 8.3 职责
-
-- 按 session 加载全部 `pendingReview`。
-- 监听 `phase`、`attachmentIds` 与最近用户消息里的 `FileBlock`。
-- 发送成功时逐个提交；提交用 `PendingReview` 的冻结副本，不用当前草稿；一个 round 的快照失败不影响另一个。
-- 手动移除时标记 detached，不删批注。
-- 清空当前文档时同步删草稿、快照与附件。
-- 提交后通知仍打开的文档 Body 清空 UI；已关闭的 tab 不需要通知。
-
-### 8.4 同一文档两个 tab
-
-- 共享同一个 `pendingReview` 与批注草稿。
-- 已加入输入框时按钮为「已在输入框」，不重复创建附件。
-- 若并发创建了第二个附件，committer 以 `pendingReview.draftAttachmentId` 为准，移除多余的那个。
-- 两个 tab 的编辑都写同一个 session + 文档的草稿；client store 做序列化，避免后写覆盖先写。
-
-## 9. 存储
-
-### 9.1 草稿 domain
-
-单独开一个 storageDomain，不和翻译缓存混版本：
-
-```ts
-defineDomain({
-  name: 'active_markdown_annotations',
-  version: 1,
-  layout: 'per-record',
-  invalidRecords: 'backup-and-skip',
-  tables: {
-    drafts: domainTable<string, AnnotationDraft>(annotationDraftSchema),
-  },
-})
-```
-
-- key：`sha1(sessionId + '\0' + canonicalPath)` 的十六进制串。`per-record` JSON 后端只接受 `[A-Za-z0-9_-]`，不能用 `sessionId + '\0' + path` 直接做 key；`sessionId` 与完整路径存在记录里，`annotationPending` 用记录字段过滤。
-- 读取同步，写入 durable；domain 打不开时退回内存并提示，不阻塞批注。
-- 单份草稿上限 512 KiB；超过拒绝落盘，保留内存并提示。
-- 清理：最多 20 份文档草稿，按 `updatedAt` LRU；超过 30 天未更新删除；当前打开的文档不淘汰。
-- 在打开 domain 与每次写入时顺手清理，不开定时器。
-- 抽屉里提供当前文档「清空」；插件页后续提供「清空全部批注草稿」。
-
-### 9.2 pending 全文快照
-
-加入输入框时，先把当前原文全文写入：
-
-```text
-.dsh-active-markdown/reviews/pending/<roundId>.md
-```
-
-- 用 `state.text`，不是重新读盘；保证快照就是批注所看的版本。
-- 发送成功前，它只是 pending；用户清空或 30 天 TTL 时删除。
-- 为什么不等发送成功再写：Agent 可能已经开始改文件，发送瞬间再读会拿到新内容。pending 是旧版的唯一可靠来源。
-
-### 9.3 审阅轮次快照
-
-发送成功后：
-
-1. pending 用 rename 转正到 `.dsh-active-markdown/reviews/<文档>/<roundId>.md`。
-2. 写同名 `.json`：
-
-```ts
-interface ReviewRoundMeta {
-  roundId: string
-  sessionId: string
-  sourcePath: string
-  sourceHash: string
-  feedback: string
-  sentText: string
-  fileName: string
-  annotations: Annotation[]
-  createdAt: string
-  snapshotMissing?: true
-}
-```
-
-3. 元数据里的 `annotations` 与 `feedback` 取 `PendingReview` 的冻结副本，不取当前草稿。
-4. 删草稿与 `pendingReview`。
-5. 通知 UI 清空。
-
-顺序是「写快照 → 写元数据 → 删草稿 → 清 UI」。元数据写失败时不清草稿，保留可重试；`roundId` 幂等，重试不会产生重复轮次。
-
-如果 pending 快照在加入输入框时就没写成，不阻塞发送：元数据写 `snapshotMissing: true`，照常清空，提示「旧版未保留」。P2b 对这一轮直接跳过 diff。
-
-### 9.4 清理
-
-- 草稿：20 份文档 / 30 天。
-- 快照：每个文档最近 5 轮 / 30 天 / 全局总量 50 MiB；当前最新一轮不淘汰。
-- pending：跟草稿一起清，或 30 天 TTL。
-- 全部在 `.dsh-active-markdown/` 下，复用现有 `.gitignore`（`*` + `!.gitignore`）。
-- 工作区外文档按路径 hash 收进 `reviews/_external/<前 8 位>/`。
-- 快照写入先落同目录临时文件再 rename，避免半截文件。
-
-## 10. 反馈文本
-
-附件内容固定为：
-
-```text
-文件路径：docs/example.md
-
-## 我的反馈
-
-行号：12-14
 原文：
 > 原文第一行
 > 原文第二行
@@ -522,13 +274,173 @@ interface ReviewRoundMeta {
 
 意见：
 > 表格第三列的时间范围不对
-
-请根据以上反馈修改该文件，尽量只改动相关部分。
 ```
 
-- 路径只出现一次，写在最前；每条不重复路径。
+- `roundId` 是短随机串，只含 `[a-z0-9]`。
+- 标记行必须原样保留：草稿存在性判定与发送兜底都按 `dsh-active-markdown-review: <roundId>` 匹配。
+- 首行是标题，不是标记；会话里的引用卡片显示首行。
+- 没有 `文件路径：` 行，没有结尾指令，路径只出现在 `source:` 一次。
+- 原文与意见按行加 `> `；无法定位的条目排最后，行号后注明「原文可能已变化」。
+- 加入对话后原文被改过时，`source:` 下一行提示「本文件已被用户修改，请重新读取。」
+- 末尾空行去掉。
+
+### 6.3 加入对话
+
+- 组件拿到 slot 的 `inputActions.insertQuote(text, summary)`。
+- `summary` 是 `{ label, title, detail?, body }`：`label` 是抽屉标题，`title` 是工作区显示路径，`detail` 是条数，`body` 是引用首行的人类标题。
+- 先写 `pendingReview`，再调用 `insertQuote`；`insertQuote` 返回 false 时回滚 pending，返回拒绝，保留批注。
+- 不调用 `inputActions.submit()`，不自动发送。
+- 没有附件通道可退：输入框不支持 `insertQuote` 时明确报错。
+
+### 6.4 批注改动后的引用
+
+引用是快照，不是实时视图。批注增、删、改后，已经插入的引用不更新，也不锁批注编辑：
+
+- 不重建、不替换、不提示。
+- 要带新意见，用户点引用卡片上的 × 移除引用；committer 发现标记离开草稿就清掉 pending，抽屉回到「加入对话」。
+- 重新点「加入对话」生成新的 `roundId` 与新快照。
+
+发送中使用 `PendingReview` 里冻结的 `annotations` 提交。发送中的批注编辑会被拦住，不会进入这一轮。
+
+同一份文档只允许一个待发送引用。已加入时按钮显示「已在对话」，抽屉底部也只显示「已在对话」；移除只走引用卡片上的 ×。
+
+## 7. 发送判定
+
+### 7.1 三重绑定
+
+| 条件 | 作用 |
+|---|---|
+| 本文件批注草稿里有 `pendingReview`，且 `annotations.length > 0` | 证明来源是批注 |
+| 草稿里还有 `dsh-active-markdown-review: <roundId>` | 证明引用还在输入框 |
+| 发送后最近用户消息的正文里出现同一行 | 证明已进入会话 |
+
+不扫描别的引用或文本。任何不含本文件 `roundId` 的文本都过不了第二、三条。
+
+### 7.2 输入状态
+
+`InputState` 提供：
+
+- `draft`：输入框的纯文本投影。引用节点按 `formatQuoteText` 展开，所以标记行以 `> dsh-active-markdown-review: <roundId>` 出现，判定用 `includes`。
+- `phase`：`plain` / `adjudicating` / `claimed` / `submitting` / `sending`。
+
+`submit()` 会把草稿冻结进 `SubmitAttempt`，成功后才 `commit-draft` 清空；失败保留。
+
+### 7.3 在线判定
+
+committer 的观察是 `{ phase, present, sent }`，其中 `present` 与 `sent` 都是候选 `roundId` 的集合：
+
+1. `phase === 'sending'` 且 `present` 含本文件的 `roundId`：latch，记为候选发送。
+2. 回到 `plain` 后：
+   - 标记已从草稿消失：发送成功，提交本文件的 round。
+   - 标记还在：发送失败，保留草稿与批注，并清掉 latch。
+3. `phase === 'plain'` 时标记消失，且此前 latch 过：提交；此前只 attached 过：用户手动移除引用，detach 待发送记录，保留批注。
+4. 只处理普通消息。slash 命令走 `submitting`，本版不把命令提交当成批注发送；引用与批注保留。
+5. 排队发送只要进入消息就算已发送；后续从队列撤回不自动恢复批注。
+
+### 7.4 兜底确认
+
+刷新、关 tab、或 session manager 晚挂载时，扫最近 8 条 `user` / `steering` 消息的文本块：
+
+- 文本里出现 `dsh-active-markdown-review: <roundId>`。
+- 同时本文件仍有 `pendingReview`。
+- 命中即补做提交与清理。
+
+### 7.5 两个文档的场景
+
+| 场景 | 结果 |
+|---|---|
+| 只把 A 的引用放进输入框并发送 | A 提交；B 完全不动 |
+| A、B 的引用同时发送 | 两个标记都在候选集，成功后各自按 `roundId` 提交 |
+| A 的引用 + 别的引用 | 只处理 A；别的引用没有本文件的 `roundId` |
+| 手动移除 A 的引用 | A 的待发送记录被清掉，批注保留 |
+| 发送失败 | 两个标记都还在草稿里，A、B 都不提交 |
+| A 的 tab 未激活或已关闭 | session manager 不依赖 tab，照常提交 |
+| 同一文档两个 tab | 共享一个 `pendingReview`，只允许一条引用 |
+| 两个文档各发一次 | 两次独立的 `sending → plain`，各自提交 |
+
+## 8. Session 级 committer
+
+### 8.1 为什么不放在文档 Body 里
+
+我看了右栏 tab：document tab 没有 `keepMounted`，非当前 tab 的 Body 会卸载。把 watcher 放在每个文档 Body 里时，只有当前 tab 能及时处理发送；另一个文档的引用虽然发出去了，却没人提交，只能等重新打开再补。
+
+所以把「提交/清理」从文档 Body 提到 session 级 committer。文档 Body 只负责渲染、编辑、加入对话；committer 负责判发送、清草稿。
+
+### 8.2 挂载位置
+
+注册一个不渲染的组件到 `conversation.input.left`：
+
+- 它是 session 作用域，标准 props 带 `sessionId`、`useInput`、`useChat`。
+- 只要 composer 挂着，它就在；能点发送就说明它一定在。
+- 每个会话一个，不随右栏 tab 切换而卸载。
+- 它订阅一个 session 级 pending store；文档 Body 加入对话时更新这个 store。
+
+### 8.3 职责
+
+- 按 session 加载全部 `pendingReview`。
+- 监听 `phase`、`input.draft` 与最近用户消息的文本块。
+- 发送成功时逐个提交；提交用 `PendingReview` 的冻结副本，不用当前草稿；一个 round 的提交失败不影响另一个。
+- 手动移除引用时 detach 待发送记录，不删批注。
+- 清空当前文档时同步删草稿与 pending 记录。
+- 提交后通知仍打开的文档 Body 清空 UI；已关闭的 tab 不需要通知。
+
+### 8.4 同一文档两个 tab
+
+- 共享同一个 `pendingReview` 与批注草稿。
+- 已加入对话时按钮为「已在对话」，不重复插入引用。
+- 两个 tab 看同一份 pending 记录；并发插入由 store 的锁与 `already-pending` 拒绝兜住。
+- 两个 tab 的编辑都写同一个 session + 文档的草稿；client store 做序列化，避免后写覆盖先写。
+
+## 9. 存储
+
+### 9.1 草稿 domain
+
+单独开一个 storageDomain，不和翻译缓存混版本：
+
+```ts
+defineDomain({
+  name: 'active_markdown_annotations',
+  version: 2,
+  compatibleVersions: [1],
+  layout: 'per-record',
+  invalidRecords: 'backup-and-skip',
+  tables: {
+    drafts: domainTable<string, StoredAnnotationDraft>(annotationDraftSchema),
+  },
+})
+```
+
+- key：`sha1(sessionId + '\0' + canonicalPath)` 的十六进制串。`per-record` JSON 后端只接受 `[A-Za-z0-9_-]`，不能用 `sessionId + '\0' + path` 直接做 key；`sessionId` 与完整路径存在记录里，`annotationPending` 用记录字段过滤。
+- 版本 2 是「pending 不再带反馈文件」的记录形状；版本 1 的记录仍能读出，读边界上丢掉旧 pending，批注保留。
+- 读取同步，写入 durable；domain 打不开时退回内存并提示，不阻塞批注。
+- 单份草稿上限 512 KiB；超过拒绝落盘，保留内存并提示。
+- 清理：最多 20 份文档草稿，按 `updatedAt` LRU；超过 30 天未更新删除；当前打开的文档不淘汰。
+- 在打开 domain 与每次写入时顺手清理，不开定时器。
+- 抽屉里提供当前文档「清空」；插件页后续提供「清空全部批注草稿」。
+
+### 9.2 pending 全文快照（已取消）
+
+旧方案在加入输入框时把当前原文全文写到 `.dsh-active-markdown/reviews/pending/<roundId>.md`，供发送后落旧版快照。轮次快照已在 2026-12-14 取消；引用本身就是消息里的反馈文本，不再需要 pending 全文快照。
+
+### 9.3 审阅轮次快照（已取消）
+
+旧方案在发送成功后把 pending 转正到 `.dsh-active-markdown/reviews/<文档>/<roundId>.md` 并写同名元数据。该机制已取消，更新标记改读 DSH 自己的按轮变更记录，见 [P2b-CHANGES-TECH.md](P2b-CHANGES-TECH.md)。
+
+### 9.4 清理
+
+- 草稿：20 份文档 / 30 天。
+- pending：跟草稿一起清，或 30 天 TTL。
+- 旧版本写下的 `.dsh-active-markdown/reviews/` 不再使用，可以直接删除。
+- 工作区外文档的批注草稿按 key hash 存在插件存储里，不写工作区。
+
+## 10. 反馈文本
+
+完整形状见 6.2。文案规则：
+
+- 首行是本地化标题：中文「批注 · 文档名 · N 条」，英文 `Annotations · 文档名 · N`。
+- 路径只出现在 `source:` 一次；每条不重复路径。
 - 每条只有行号、原文、意见；没有标签、没有优先级、没有版本号。
-- 原文按行加 `>`；意见同样按行加 `>`。
+- 原文按行加 `> `；意见同样按行加 `> `。
 - 无法定位的条目排最后，行号写捕获时的行号并注明「原文可能已变化」。
 - 组件批注的「原文」用组件标签与维度/语言，不复制组件全文。
 - 条数、总字节受草稿 512 KiB 上限约束；超出时提示用户删减，不静默截断。
@@ -542,8 +454,8 @@ interface ReviewRoundMeta {
 - 组件右上角动作区常驻可聚焦；窄栏不溢出。
 - 批注浮窗：引用原文、textarea、保存/取消；`Cmd/Ctrl+Enter` 保存。
 - 抽屉条目：编号、行号、原文摘要、意见、定位、编辑、删除；删除 6 秒撤销。
-- 「加入输入框」把反馈文件挂到 composer；已挂时显示「已在输入框」，可移除后重新加入。
-- 发送成功后抽屉清空，显示 toast「已发送并保留旧版」；快照失败时保留批注并提示。
+- 「加入对话」把反馈作为引用插进 composer；已插入时显示「已在对话」，抽屉底部不提供移除按钮，移除只走引用卡片上的 ×。
+- 发送成功后抽屉清空；不再保留旧版快照。
 - 全部使用 `--dsw-alias-*` token，不硬编码颜色。
 
 ## 12. 失败矩阵
@@ -553,19 +465,16 @@ interface ReviewRoundMeta {
 | 选区为空 | 不弹菜单，原生菜单 |
 | 选区跨到组件 | 原生菜单 + toast「请单独批注组件」 |
 | 译文未对齐 | 只给复制；不能查看原文 |
-| 附件服务不可用 | 报错，保留批注，不退回正文插入 |
-| composer 忙 | `addAttachments` 返回 false；释放 draft，保留批注 |
-| 附件上传失败 | 显示失败，允许重试或移除；不判发送 |
+| 输入框不支持 `insertQuote` | 报错，保留批注，不退回文件附件 |
+| composer 忙 | `insertQuote` 返回 false；回滚 pending，保留批注 |
 | 草稿 domain 打不开 | 内存模式 + 警告；刷新会丢 |
 | 草稿超过 512 KiB | 拒绝落盘，保留内存并提示 |
-| pending 快照写失败 | 允许继续编辑与发送；round 标记 `snapshotMissing`，提示旧版未保留 |
-| 发送失败 | attachment id 保留，草稿与批注保留 |
-| 手动移除附件 | 标记已移除，批注保留 |
-| 发送后元数据写失败 | 快照已写，草稿保留，可重试提交 |
+| 发送失败 | 草稿里的标记还在，草稿与批注保留 |
+| 手动移除引用 | detach 待发送记录，批注保留 |
 | 源文件在批注期间变化 | 锚点重算；无法定位的条目标记，不静默挪位 |
-| 加入输入框后源文件变化 | 旧附件与旧 pending 标记过期；提示重新加入，新 roundId / 新快照 |
+| 加入对话后源文件变化 | 引用是快照，不重建；移除后重新加入会生成新 `roundId` |
 | 组件内容变化 | 组件批注标记「无法定位 / 内容已变化」，保留意见 |
-| 同一文档两个 tab 并发加入 | 只保留一个 pending 附件；多余 draft 移除 |
+| 同一文档两个 tab 并发加入 | 只保留一个 pending 记录；后一次加入被拒绝为 duplicate |
 
 ## 13. 模块划分
 
@@ -573,35 +482,34 @@ Client：
 
 | 文件 | 职责 |
 |---|---|
-| `client/src/annotate/model.ts` | Annotation、PendingReview、DraftRecord、校验 |
+| `client/src/annotate/model.ts` | Annotation、PendingReview、DraftRecord |
 | `client/src/annotate/selection.ts` | line atom、选区捕获、锚点恢复 |
-| `client/src/annotate/store.ts` | session 级草稿 store、订阅、加入/移除/清空 |
-| `client/src/annotate/feedback.ts` | 反馈 Markdown、文件名、frontmatter、sha256 |
-| `client/src/annotate/attachment.ts` | createDrafts / addAttachments / release / 重新生成 |
+| `client/src/annotate/feedback.ts` | 引用文本、标记行、roundId |
+| `client/src/annotate/quote.ts` | 加入对话事务：写 pending、调用 `insertQuote`、回滚、detach |
+| `client/src/annotate/committer.ts` | 纯 reducer：`present` / `sent`、latch、提交与 detach 判定 |
 | `client/src/annotate/committer.tsx` | 挂在 `conversation.input.left` 的 session 级 committer |
-| `client/src/annotate/drawer.tsx` | 批注列表、编辑、删除、加入输入框 |
-| `client/src/annotate/composer.tsx` | 选区浮窗与组件浮窗 |
+| `client/src/annotate/drawer.tsx` | 批注列表、编辑、删除、加入对话 |
+| `client/src/annotate/popover.tsx` | 选区浮窗与组件浮窗 |
 | `client/src/markdown/component-frame.tsx` | ComponentFrame、组件注册与动作区 |
 | `client/src/menus.ts` | 由 line menu 改为 selection menu |
+| `client/src/store/kernel/notes.ts` | 按 composer 的批注快照、锁与 Host 写入 |
 
 Host：
 
 | 文件 | 职责 |
 |---|---|
-| `src/annotate/store.ts` | 草稿 domain、20/30 清理、512 KiB 限制 |
-| `src/annotate/reviews.ts` | pending 快照、轮次快照、元数据、5/30/50MiB 清理 |
-| `src/annotate/schema.ts` | zod 记录结构 |
-| `src/index.ts` | annotationLoad / annotationSave / annotationClear / reviewPrepare / reviewCommit / reviewDetach / annotationPending |
+| `src/annotate/store.ts` | 草稿 domain、20/30 清理、512 KiB 限制、旧 pending 丢弃 |
+| `src/annotate/schema.ts` | zod 记录结构（含旧版 pending 兼容） |
+| `src/index.ts` | annotationLoad / annotationSave / annotationClear / annotationPending |
 
 ## 14. 实施切片
 
 1. **P2a-1 选区与草稿**：line atom、右键菜单、锚点恢复、session+文档草稿 domain、抽屉、删除撤销。
 2. **P2a-2 组件外壳**：ComponentFrame、表格/代码接入、组件批注、统一动作区。
-3. **P2a-3 附件与 committer**：反馈文件、createDrafts/addAttachments、四重身份、session committer、两文档同时发送。
-4. **P2a-4 旧版快照**：pending 全文、发送后转正、元数据、清理、失败重试。
-5. **P2a-5 打磨**：高亮、pin、键盘、空态、文案、性能与浏览器验收。
+3. **P2a-3 引用与 committer**：反馈引用文本、`insertQuote`、标记身份、session committer、两文档同时发送。
+4. **P2a-4 打磨**：高亮、pin、键盘、空态、文案、性能与浏览器验收。
 
-每一片都可独立验收；P2a-1 不依赖附件，P2a-3 之前可以先用手动清空验证草稿。
+每一片都可独立验收；P2a-1 不依赖引用，P2a-3 之前可以先用手动清空验证草稿。
 
 ## 15. 验收清单
 
@@ -609,13 +517,14 @@ Host：
 - 没有选区时右键是原生菜单；译文里选中文字只有「查看原文」「复制」，没有「批注」。
 - 选区跨到表格或代码块时被拒绝，并提示用组件按钮；组件按钮能创建、编辑、删除一条整块批注。
 - 刷新页面、重启 DSH，未发送的批注草稿还在；超过 20 份或 30 天的草稿按规则清理。
-- 加入输入框后是一个 `.md` 附件，不是正文；附件的文件名带 `roundId`，内容格式正确。
-- 两个文档的附件同时发送，两个文档各自清空并各落一份旧版快照；只发一个时另一个不受影响。
-- 附件 id 换成 Web Clipper 的文件不会触发任何批注清理。
-- 手动移除附件后批注保留；发送失败后附件与批注都保留。
-- 发送成功后草稿删除、旧版快照与元数据存在；元数据写失败时草稿保留并可重试；pending 快照缺失时标记 `snapshotMissing` 并继续发送。
-- 同一文档两个 tab 共享草稿，不会创建两个待发送附件。
-- 批注编辑后，附件内容同步更新；发送出去的是最新内容。
+- 加入对话后输入框里是一张引用卡片；发出的消息正文是 `> ` 开头的引用，首行是「批注 · 文档名 · N 条」。
+- 引用里有 `dsh-active-markdown-review: <roundId>` 标记行；没有 `文件路径：` 行与结尾指令。
+- 两个文档的引用同时发送，两个文档各自清空；只发一个时另一个不受影响。
+- 别的引用或手工粘贴的文本不会触发任何批注清理。
+- 手动移除引用后批注保留；发送失败后引用与批注都保留。
+- 发送成功后只清掉冻结进 pending 的批注，发送后新加的批注留下。
+- 同一文档两个 tab 共享草稿，不会插入两条待发送引用。
+- 加入对话后再改批注，已插入的引用不更新；移除后重新加入会带新内容。
 - 无法定位的文本批注与组件批注有明确标记，不静默错位。
 - 译文未对齐时「查看原文」不出现；对齐时跨行选区能显示对应多行原文。
 - 全程没有标签字段、没有标签 UI、没有标签进入反馈。
@@ -623,18 +532,18 @@ Host：
 
 ## 16. 待验证与风险
 
-- `conversation.createDrafts` / `addAttachments` 在文档预览 slot 里是否与 web-clipper 的 composer slot 一样可用；需要桌面版与 Web 版各验一次。
-- `conversation.resolveDraftAttachments` 是否在具体服务上公开；不可用时保留 `createDrafts` 返回的 descriptor，在线校验仍成立。
-- `InputState.attachmentIds` 在发送成功时移除的顺序是否稳定；以 `phase` 回 `plain` 后 id 消失为准，并用 `useChat` 的 `FileBlock` 兜底。
-- `FileAttachmentRef.name` 是否完整保留 `roundId`；文件头标记与 `fileHash` 作为后备。
+- `inputActions.insertQuote` 在文档预览 slot 的 composer 里可用；需要桌面版与 Web 版各验一次。
+- `InputState.draft` 是否在发送成功、`commit-draft` 清空后立即反映标记消失；以 `phase` 回 `plain` 后标记消失为准，并用最近 8 条用户消息的文本兜底。
+- 引用节点在草稿里按 `formatQuoteText` 展开，标记行带 `> ` 前缀；判定用 `includes`，不要求行首。
 - CSS Custom Highlight API 在 DSH Web / Desktop 的可用性；不可用时退化为抽屉定位。
 - session committer 挂 `conversation.input.left` 是否在全部布局（全屏、窄栏、只读预览）都挂载；不挂载时靠重新打开文档时补提交。
-- 20 份 / 30 天 / 5 轮 / 50 MiB 是默认值，实测后再调；当前不做用户可配置。
+- 20 份 / 30 天是默认值，实测后再调；当前不做用户可配置。
 - 同一文档两个会话各有草稿，用户可能误以为共享；README 要写清。
-- slash 命令带附件的提交走 `submitting`，本版不清理；这是刻意限制，不是漏判。
+- slash 命令的提交走 `submitting`，本版不清理；这是刻意限制，不是漏判。
 
 ## 17. 变更记录
 
+- 2026-12-14：反馈投递从文件附件改为 Markdown 引用。加入对话只写 `PendingReview`（`roundId` + 冻结批注 + 时间），再调用 `inputActions.insertQuote(text, summary)`；身份改为 `roundId` 标记与草稿存在性，不再有文件名、哈希与 draft id。引用是快照，批注改动不重建、不锁编辑；移除引用由 committer 的 detach 收尾。`active_markdown_annotations` 升到版本 2，读版本 1 的记录时丢掉旧 pending、保留批注。
 - 2026-11-19：全屏面板改用专用批注抽屉（见 5.3）。面板里的批注按钮不再打开按文档坐标定位的浮窗：抽屉贴在面板右侧、按面板布局，Esc 先收抽屉再关面板，保存 / 取消 / 点遮罩都把焦点还给批注按钮；批注表单抽成 `AnnotationForm` 由浮窗与抽屉共用，块的保存收敛成纯函数 `savedBlockAnnotation`。浮窗补上点空白收起（`pointerdown`）。代码级自测通过，Web 与桌面端待复核。
 - 2026-11-17：P2a 设计定稿。批注只做文本选区与组件整块，不设标签；反馈改为 Markdown 文件附件，用 `roundId` + `fileHash` + `draftAttachmentId` + 草稿存在性四重绑定；发送判定从文档 Body 提到 session 级 committer，解决两个文档/未激活 tab 的清理；草稿按 session + 文档存，20 份 / 30 天；发送成功写全文旧版快照，保留 5 轮 / 30 天 / 50 MiB；译文不允许批注。
-- 2026-11-17：P2a 实现完成。落库时记录几个实现偏差：草稿键使用 `sha1(sessionId + '\0' + 规范绝对路径)`（`per-record` 后端不接受原始路径，绝对路径也不会随工作目录漂移）；`AnnotationDraft.nextSeq` 保留编号高水位，删掉的编号不回收；`annotationSave` 返回 `saved` / `too-large` 区分视图而不是抛错；组件标签走 locale 键；原文在加入附件后变化时拒绝同轮次 regenerate，先移除再重新加入；attach 失败在 pending 记录落盘前会清掉已写的 pending 快照；committer 的 `FileBlock` 兜底同时读 legacy 节点的顶层 `content` 与 keyed 节点的 `data.content`；发送成功后只清掉冻结进 `pending.annotations` 的批注，发送后才新增的批注作为下一轮草稿保留。
+- 2026-11-17：P2a 实现完成。落库时记录几个实现偏差：草稿键使用 `sha1(sessionId + '\0' + 规范绝对路径)`（`per-record` 后端不接受原始路径，绝对路径也不会随工作目录漂移）；`AnnotationDraft.nextSeq` 保留编号高水位，删掉的编号不回收；`annotationSave` 返回 `saved` / `too-large` 区分视图而不是抛错；组件标签走 locale 键；原文在加入附件后变化时拒绝同轮次 regenerate，先移除再重新加入；attach 失败在 pending 记录落盘前会清掉已写的 pending 快照；committer 的 `FileBlock` 兜底同时读 legacy 节点的顶层 `content` 与 keyed 节点的 `data.content`；发送成功后只清掉冻结进 `pending.annotations` 的批注，发送后才新增的批注作为下一轮草稿保留。该版的文件附件、四重身份与旧版快照已由 2026-12-14 的引用方案取代。

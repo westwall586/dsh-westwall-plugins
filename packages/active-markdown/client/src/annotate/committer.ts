@@ -2,14 +2,14 @@
  * The session-level send detector. It is a pure reducer over composer
  * observations plus a tiny pending hub, so every send outcome is testable
  * without React. A send clears the annotations of the round it carried; a
- * manual removal detaches the pending record instead.
+ * removed chip detaches the pending record instead.
  *
- * A round is only considered when its pending record exists, its draft id is
- * the one in the composer and that id resolved to the exact feedback file, and
- * the sent message carries a matching FileBlock (or the id disappeared after a
- * `sending` latch, which is the input facade's own acceptance signal).
+ * A round is only considered when its pending record exists, the draft still
+ * carries its marker line, and the marker either leaves the draft after a
+ * `sending` latch or appears in a recently sent message.
  */
-import type { ChatMessageView, FileBlockView, InputPhase } from '../context.ts'
+import type { ChatMessageView, InputPhase } from '../context.ts'
+import { reviewMarker } from './feedback.ts'
 import type { PendingReview } from './model.ts'
 
 /** A document the committer watches: the file's session plus its canonical path. */
@@ -18,24 +18,19 @@ export interface PendingEntry {
   pending: PendingReview
 }
 
-export interface TranscriptFile {
-  name: string
-  attachmentId: string
-}
-
 export interface CommitterObservation {
   phase: InputPhase
-  attachmentIds: readonly string[]
-  /** Round ids whose runtime descriptor matched the pending file byte for byte. */
-  verifiedRoundIds: readonly string[]
-  transcript: readonly TranscriptFile[]
+  /** Round ids whose marker is in the composer draft. */
+  present: ReadonlySet<string>
+  /** Round ids whose marker appears in a recent sent message. */
+  sent: ReadonlySet<string>
 }
 
 export interface CommitterState {
   candidates: readonly PendingEntry[]
-  /** Rounds whose draft id was actually seen in the composer. */
+  /** Rounds whose marker was actually seen in the composer. */
   attached: ReadonlySet<string>
-  /** Rounds whose attachment was in the composer while a send was in flight. */
+  /** Rounds whose quote was in the composer while a send was in flight. */
   latched: ReadonlySet<string>
   /** Rounds an effect is already handling. */
   inFlight: ReadonlySet<string>
@@ -67,34 +62,34 @@ export function initialCommitterState(candidates: readonly PendingEntry[] = []):
   return { candidates: [...candidates], attached: new Set(), latched: new Set(), inFlight: new Set() }
 }
 
-export function transcriptFilesOfNodes(nodes: readonly ChatMessageView[]): TranscriptFile[] {
-  const files: TranscriptFile[] = []
+/** Round ids whose marker the draft still carries. */
+export function presentRoundIdsOfDraft(draft: string, roundIds: Iterable<string>): ReadonlySet<string> {
+  const present = new Set<string>()
+  for (const roundId of roundIds) {
+    if (draft.includes(reviewMarker(roundId))) present.add(roundId)
+  }
+  return present
+}
+
+const MARKER_PATTERN = /dsh-active-markdown-review: ([a-z0-9]{2,32})/g
+
+/**
+ * Round ids mentioned in the text of the last eight user or steering
+ * messages. This is the fallback that still commits a quote after a reload.
+ */
+export function sentRoundIdsOfNodes(nodes: readonly ChatMessageView[]): ReadonlySet<string> {
+  const ids = new Set<string>()
   let messages = 0
   for (let index = nodes.length - 1; index >= 0 && messages < 8; index -= 1) {
     const node = nodes[index]!
     if (node.kind !== 'user' && node.kind !== 'steering') continue
     messages += 1
     for (const block of node.data?.content ?? node.content ?? []) {
-      if (!isFileBlock(block)) continue
-      files.push({ name: block.attachment.name, attachmentId: block.attachment.attachmentId })
+      if (block.type !== 'text' || typeof block.text !== 'string') continue
+      for (const match of block.text.matchAll(MARKER_PATTERN)) ids.add(match[1]!)
     }
   }
-  return files
-}
-
-function isFileBlock(block: { readonly type: string }): block is FileBlockView {
-  return block.type === 'file'
-    && typeof (block as FileBlockView).attachment?.name === 'string'
-    && typeof (block as FileBlockView).attachment?.attachmentId === 'string'
-}
-
-/** The sent-file half of the identity: name carries the round id, or the id is the file digest. */
-export function fileMatchesPending(file: TranscriptFile, pending: PendingReview): boolean {
-  return file.name.includes(pending.roundId) || file.attachmentId === `sha256:${pending.fileHash}`
-}
-
-function matchesTranscript(entry: PendingEntry, transcript: readonly TranscriptFile[]): boolean {
-  return transcript.some(file => fileMatchesPending(file, entry.pending))
+  return ids
 }
 
 /**
@@ -114,11 +109,10 @@ export function observeCommitter(state: CommitterState, observation: CommitterOb
   for (const entry of state.candidates) {
     const roundId = entry.pending.roundId
     if (inFlight.has(roundId) || gone.has(roundId)) continue
-    const present = observation.attachmentIds.includes(entry.pending.draftAttachmentId)
-    const verified = observation.verifiedRoundIds.includes(roundId)
+    const present = observation.present.has(roundId)
 
     if (observation.phase === 'sending') {
-      if (present && verified) {
+      if (present) {
         attached.add(roundId)
         latched.add(roundId)
       }
@@ -135,14 +129,14 @@ export function observeCommitter(state: CommitterState, observation: CommitterOb
         inFlight.add(roundId)
         gone.add(roundId)
       } else {
-        // Back to plain with the id still there: the send failed. Keep both,
-        // and drop the latch so a later manual removal is not read as a send.
+        // Back to plain with the quote still there: the send failed. Keep both,
+        // and drop the latch so a later removal is not read as a send.
         latched.delete(roundId)
       }
       continue
     }
 
-    if (matchesTranscript(entry, observation.transcript)) {
+    if (observation.sent.has(roundId)) {
       effects.push({ kind: 'commit', entry })
       attached.delete(roundId)
       inFlight.add(roundId)
@@ -160,7 +154,7 @@ export function observeCommitter(state: CommitterState, observation: CommitterOb
       continue
     }
 
-    if (present && verified) attached.add(roundId)
+    if (present) attached.add(roundId)
   }
 
   return { state: { candidates: state.candidates, attached, latched, inFlight }, effects }

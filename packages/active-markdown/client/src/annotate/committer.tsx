@@ -5,17 +5,16 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { HostBridge, UseConversation, UseInput } from '../context.ts'
-import type { AttachmentController } from './attachment.ts'
 import {
   initialCommitterState,
   observeCommitter,
+  presentRoundIdsOfDraft,
   runCommitterEffects,
+  sentRoundIdsOfNodes,
   settleCommitterState,
-  transcriptFilesOfNodes,
   type CommitterState,
   type PendingEntry,
   type PendingHub,
-  type TranscriptFile,
 } from './committer.ts'
 import type { DocumentStore } from '../store/index.ts'
 
@@ -25,8 +24,6 @@ export interface CommitterInjected {
   /** The plugin-level document store; a send clears the entries' own crates. */
   documents: DocumentStore
   hub: PendingHub
-  /** The controller that owns the entries of one composer session. */
-  attachments(sessionId: string): AttachmentController
   host(): Promise<HostBridge>
 }
 
@@ -42,15 +39,16 @@ export function AnnotationCommitter({
   useConversation,
   documents,
   hub,
-  attachments: attachmentsFor,
   host,
 }: CommitterProps): ReactNode {
   const phase = useInput(state => state.phase)
-  const attachmentIds = useInput(state => state.attachmentIds)
-  const transcript = useTranscript(useConversation)
+  const draft = useInput(state => state.draft)
+  const sent = useTranscript(useConversation)
   const entries = usePendingEntries(hub, sessionId)
-  const attachments = useMemo(() => attachmentsFor(sessionId), [attachmentsFor, sessionId])
-  const verified = useVerified(entries, attachmentIds, attachments, sessionId)
+  const present = useMemo(
+    () => presentRoundIdsOfDraft(draft, entries.map(entry => entry.pending.roundId)),
+    [draft, entries],
+  )
   const state = useRef<CommitterState>(initialCommitterState())
   const mounted = useRef(true)
   const [retry, setRetry] = useState(0)
@@ -60,7 +58,7 @@ export function AnnotationCommitter({
     return () => { mounted.current = false }
   }, [])
 
-  // Seed from the Host so a page reload still commits a file already sent.
+  // Seed from the Host so a page reload still commits a quote already sent.
   useEffect(() => {
     let live = true
     void host().then(async (bridge) => {
@@ -80,12 +78,7 @@ export function AnnotationCommitter({
   useEffect(() => {
     if (phase === 'submitting') return
     const base: CommitterState = { ...state.current, candidates: entries }
-    const outcome = observeCommitter(base, {
-      phase,
-      attachmentIds,
-      verifiedRoundIds: verified,
-      transcript,
-    })
+    const outcome = observeCommitter(base, { phase, present, sent })
     state.current = outcome.state
     if (outcome.effects.length === 0) return
     void runCommitterEffects(outcome.effects, {
@@ -97,7 +90,6 @@ export function AnnotationCommitter({
         const result = await withLock(() => notes.commit(entry.pending.roundId))
         if (result.status === 'committed') {
           hub.remove(key, entry.pending.roundId)
-          attachments.forget(entry.pending.roundId)
           return 'committed'
         }
         return result.status === 'refused' ? 'refused' : 'failed'
@@ -107,9 +99,7 @@ export function AnnotationCommitter({
         const { notes, withLock } = documents.notesFor(key.session, key.path, key.session)
         const result = await withLock(() => notes.detach(entry.pending.roundId))
         if (result.status === 'saved') {
-          attachments.release(key.session, entry.pending.draftAttachmentId)
           hub.remove(key, entry.pending.roundId)
-          attachments.forget(entry.pending.roundId)
           return 'detached'
         }
         return result.status === 'refused' ? 'refused' : 'failed'
@@ -121,14 +111,14 @@ export function AnnotationCommitter({
         setTimeout(() => { if (mounted.current) setRetry(value => value + 1) }, RETRY_MS)
       }
     })
-  }, [phase, attachmentIds, transcript, entries, verified, documents, hub, attachments, retry])
+  }, [phase, present, sent, entries, documents, hub, retry])
 
   return null
 }
 
-function useTranscript(useConversation: UseConversation): readonly TranscriptFile[] {
+function useTranscript(useConversation: UseConversation): ReadonlySet<string> {
   const nodes = useConversation(state => state.views.get('chat')?.legacy?.nodes)
-  return useMemo(() => (nodes === undefined ? [] : transcriptFilesOfNodes(nodes)), [nodes])
+  return useMemo(() => (nodes === undefined ? new Set<string>() : sentRoundIdsOfNodes(nodes)), [nodes])
 }
 
 function usePendingEntries(hub: PendingHub, sessionId: string): readonly PendingEntry[] {
@@ -138,39 +128,4 @@ function usePendingEntries(hub: PendingHub, sessionId: string): readonly Pending
     return hub.subscribe(sessionId, () => setEntries(hub.list(sessionId)))
   }, [hub, sessionId])
   return entries
-}
-
-function useVerified(
-  entries: readonly PendingEntry[],
-  attachmentIds: readonly string[],
-  attachments: AttachmentController,
-  sessionId: string,
-): readonly string[] {
-  const [verified, setVerified] = useState<readonly string[]>([])
-  const running = useRef(new Set<string>())
-
-  useEffect(() => {
-    for (const entry of entries) {
-      const roundId = entry.pending.roundId
-      if (running.current.has(roundId) || verified.includes(roundId)) continue
-      if (!attachmentIds.includes(entry.pending.draftAttachmentId)) continue
-      running.current.add(roundId)
-      void attachments.verify(entry.pending, sessionId).then((ok) => {
-        running.current.delete(roundId)
-        if (!ok) return
-        setVerified(current => (current.includes(roundId) ? current : [...current, roundId]))
-      }).catch(() => {
-        running.current.delete(roundId)
-      })
-    }
-  }, [entries, attachmentIds, verified, attachments, sessionId])
-
-  useEffect(() => {
-    setVerified(current => {
-      const live = current.filter(roundId => entries.some(entry => entry.pending.roundId === roundId))
-      return live.length === current.length ? current : live
-    })
-  }, [entries])
-
-  return verified
 }

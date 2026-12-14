@@ -282,13 +282,7 @@ test('写入推进编号高水位，删除后不回收', async () => {
 function pendingReview(roundId: string, annotations: Annotation[] = [annotation(1)]): PendingReview {
   return {
     roundId,
-    draftAttachmentId: `d-${roundId}`,
-    fileName: `a-review-${roundId}.md`,
-    fileBytes: 10,
-    fileHash: `hash-${roundId}`,
-    sourceHash: `source-${roundId}`,
     annotations,
-    feedback: '反馈',
     createdAt: '2026-11-17T00:00:00.000Z',
   }
 }
@@ -316,21 +310,6 @@ test('已有 pending 时再次 attach 被拒绝，不写盘', async () => {
 
   assert.deepEqual(await store.attach(pendingReview('r2')), { status: 'refused', reason: 'already-pending' })
   assert.equal(fake.saves.length, saves)
-})
-
-test('regenerate 只接受同一 roundId，替换后仍是同一条 pending', async () => {
-  const fake = fakeHost()
-  const documents = createDocumentStore({ host: async () => fake.host })
-  const store = doc(documents).notes
-  await store.write([annotation(1)])
-  await store.attach(pendingReview('r1'))
-
-  assert.deepEqual(
-    await store.regenerate('r2', pendingReview('r2')),
-    { status: 'refused', reason: 'round-mismatch' },
-  )
-  assert.deepEqual(await store.regenerate('r1', pendingReview('r1')), { status: 'saved', durable: true })
-  assert.equal(store.getSnapshot().pending?.roundId, 'r1')
 })
 
 test('detach 的 roundId 不匹配时拒绝，不写盘', async () => {

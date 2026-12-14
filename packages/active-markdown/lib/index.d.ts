@@ -50,7 +50,7 @@ export default class ActiveMarkdown extends TypertRemoteService {
     annotationSave(sessionId: string, path: string, annotations: Annotation[], pending: PendingReview | null): Promise<AnnotationSaveView>;
     /** Clear one document's draft for a session. */
     annotationClear(sessionId: string, path: string): Promise<Record<string, never>>;
-    /** Every draft of one session that holds a pending attachment. */
+    /** Every draft of one session that holds a pending quote round. */
     annotationPending(sessionId: string): Promise<AnnotationDraft[]>;
     /**
      * The lines the most recent turn that touched this document added or rewrote,

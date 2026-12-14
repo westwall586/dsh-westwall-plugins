@@ -163,7 +163,7 @@ export interface AnnotationLoadRequest {
   path: string
 }
 
-/** The full draft to persist; `pending` is the P2a-3 attachment slot. */
+/** The full draft to persist; `pending` is the frozen quote round, if any. */
 export interface AnnotationSaveRequest extends AnnotationLoadRequest {
   annotations: readonly Annotation[]
   pending: PendingReview | null
@@ -179,48 +179,46 @@ export interface ChangeMarksRequest {
 export type InputPhase = 'plain' | 'adjudicating' | 'claimed' | 'submitting' | 'sending'
 
 export interface InputStateView {
+  /** Clipboard-text projection of the editor: quote lines appear with their `> ` prefixes. */
   readonly draft: string
-  readonly attachmentIds: readonly string[]
   readonly phase: InputPhase
 }
 
 export type UseInput = <T>(selector: (state: InputStateView) => T) => T
 
+/** The composer's compact presentation for one inserted quote. */
+export interface QuoteSummaryView {
+  /** Short inline label shown before `body`, such as the drawer title. */
+  label: string
+  /** First popover line, the workspace display path. */
+  title: string
+  /** Secondary popover line, a short count. */
+  detail?: string
+  /** Main text shown inline, the same human title as the quote's first line. */
+  body: string
+}
+
 /** The public input actions this plugin calls; never `submit()`. */
 export interface InputActionsView {
-  addAttachments(ids: readonly string[]): boolean
-  removeAttachment?(id: string): boolean | void
+  /** Insert one nonblank quote; the sent message carries it as a Markdown blockquote. */
+  insertQuote(text: string, summary?: QuoteSummaryView): boolean
 }
 
-/** The concrete conversation service, declared structurally and fail-closed. */
-export interface ConversationPort {
-  createDrafts(sessionId: string, files: readonly File[], uploadImages: boolean): readonly unknown[]
-  releaseDraftAttachments(drafts: readonly unknown[]): void
-  releaseDraftAttachment?(id: string): void
-  resolveDraftAttachments?(ids: readonly string[]): readonly unknown[]
-}
-
-export interface FileReferenceView {
-  readonly attachmentId: string
-  readonly name: string
-  readonly bytes: number
-}
-
-/** A `FileBlock` inside a finalized user message. */
-export interface FileBlockView {
-  readonly type: 'file'
-  readonly attachment: FileReferenceView
+/** One content block of a finalized user message. */
+export interface TranscriptBlockView {
+  readonly type: string
+  readonly text?: string
 }
 
 export interface ChatMessageView {
   readonly kind: string
   /** Durable ConversationNode content (legacy slice). */
-  readonly content?: readonly { readonly type: string }[]
+  readonly content?: readonly TranscriptBlockView[]
   /** Chat view payload content, when the node comes from the keyed store. */
-  readonly data?: { readonly content?: readonly { readonly type: string }[] }
+  readonly data?: { readonly content?: readonly TranscriptBlockView[] }
 }
 
-/** The Chat target this plugin reads for the sent-file fallback. */
+/** The Chat target this plugin reads for the sent-quote fallback. */
 export interface ChatSnapshotView {
   readonly legacy?: { readonly nodes?: readonly ChatMessageView[] }
   readonly nodes?: { values?: () => readonly ChatMessageView[] }

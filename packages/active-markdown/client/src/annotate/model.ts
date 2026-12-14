@@ -36,16 +36,10 @@ export interface Annotation extends Anchor {
 /** 新批注在分配 id/seq 之前的形状。 */
 export type AnnotationInput = Omit<Annotation, 'id' | 'seq' | 'createdAt'>
 
-/** 反馈附件的待发送记录；加入输入框时写入，发送或移除后清掉。 */
+/** 引用进对话的待发送记录；加入对话时写入，发送或撤销引用后清掉。 */
 export interface PendingReview {
   roundId: string
-  draftAttachmentId: string
-  fileName: string
-  fileBytes: number
-  fileHash: string
-  sourceHash: string
   annotations: Annotation[]
-  feedback: string
   createdAt: string
 }
 

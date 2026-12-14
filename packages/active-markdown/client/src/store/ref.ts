@@ -1,6 +1,6 @@
 /**
  * 文档身份。`session` 授权文件操作（读、翻译、保存、编辑），`compose` 归属批注
- * 草稿（草稿最终变成输入框里的附件），`path` 是文档本身。crate 按前三者的
+ * 草稿（草稿最终变成输入框里的引用），`path` 是文档本身。crate 按前三者的
  * 前两项键控，`compose` 是 crate 内的维度。
  */
 export interface DocumentRef {

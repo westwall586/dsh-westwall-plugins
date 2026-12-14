@@ -3,9 +3,9 @@
  * 执行。每个 composer 一条写链，同一文档的两个 tab 不会后写覆盖先写；加载时
  * 若已有本地写入，晚到的磁盘结果不覆盖它。
  *
- * `pending` 是反馈附件的待发送记录。批注写入默认保留快照里已有的 pending，
- * 只有 attach/regenerate/detach/commit 显式替换或清空它，避免改一条意见就把
- * 附件记录丢掉。pending 写方法要求调用方已持有该 composer 的锁，它们不再自己排队。
+ * `pending` 是「加入对话」时冻结的待发送记录。批注写入默认保留快照里已有的 pending，
+ * 只有 attach/detach/commit 显式替换或清空它，避免改一条意见就把待发送记录
+ * 丢掉。pending 写方法要求调用方已持有该 composer 的锁，它们不再自己排队。
  */
 import type { HostBridge } from '../../context.ts'
 import type { Annotation, AnnotationDraft, AnnotationSaveView, PendingReview } from '../../annotate/model.ts'
@@ -55,7 +55,6 @@ export interface Notes {
   withLock<T>(job: () => Promise<T>): Promise<T>
   write(annotations: readonly Annotation[], options?: AnnotationWriteOptions): Promise<AnnotationWrite>
   attach(pending: PendingReview): Promise<PendingWrite>
-  regenerate(roundId: string, pending: PendingReview): Promise<PendingWrite>
   detach(roundId: string): Promise<PendingWrite>
   commit(roundId: string): Promise<AnnotationCommit>
   clear(): Promise<AnnotationWrite>
@@ -254,7 +253,7 @@ export function createNotes(deps: NotesDeps, slot: NotesSlot, chains: Map<string
         persistence: slot.snapshot.persistence,
       })
       // Resolve the pending slot under the lock: an attach may have completed
-      // while this edit waited, and the edit must keep that attachment.
+      // while this edit waited, and the edit must keep that record.
       return withLock(() => {
         const pending = options.pending === undefined ? slot.snapshot.pending : options.pending
         if (pending !== slot.snapshot.pending) setSnapshot({ ...slot.snapshot, pending })
@@ -273,18 +272,6 @@ export function createNotes(deps: NotesDeps, slot: NotesSlot, chains: Map<string
         annotations: [...slot.snapshot.annotations],
         pending,
       }
-      notify()
-      return written
-    },
-
-    async regenerate(roundId, pending) {
-      const current = slot.snapshot.pending
-      if (current === null) return refuse('no-pending')
-      if (current.roundId !== roundId || pending.roundId !== roundId) return refuse('round-mismatch')
-      slot.generation += 1
-      const written = await persist(slot.snapshot.annotations, pending)
-      if (written.status !== 'saved') return written
-      slot.snapshot = { ...slot.snapshot, pending }
       notify()
       return written
     },

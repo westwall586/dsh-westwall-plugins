@@ -23,7 +23,6 @@ export interface AnnotationDrawerLabels {
   top: string
   attach: string
   attached: string
-  removeAttachment: string
   line(line: number): string
   range(start: number, end: number): string
 }
@@ -52,7 +51,6 @@ export interface AnnotationDrawerProps {
   onDelete(annotation: Annotation): void
   onClear(): void
   onAttach(): void
-  onRemoveAttachment(): void
 }
 
 interface Section {
@@ -92,7 +90,6 @@ export function AnnotationDrawer({
   onDelete,
   onClear,
   onAttach,
-  onRemoveAttachment,
 }: AnnotationDrawerProps): ReactNode {
   if (!open) return null
   return (
@@ -177,14 +174,7 @@ export function AnnotationDrawer({
           {readOnly ? <span className="am-drawer-note">{labels.readOnly}</span> : null}
           <div className="am-drawer-attach">
             {attached
-              ? (
-                <>
-                  <span className="am-drawer-attached">{labels.attached}</span>
-                  <button type="button" className="am-drawer-action" disabled={busy} onClick={onRemoveAttachment}>
-                    {labels.removeAttachment}
-                  </button>
-                </>
-              )
+              ? <span className="am-drawer-attached">{labels.attached}</span>
               : (
                 <button
                   type="button"

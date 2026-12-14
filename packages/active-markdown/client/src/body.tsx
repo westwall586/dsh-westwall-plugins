@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
-import type { AttachmentController, AttachmentFailure } from './annotate/attachment.ts'
+import type { AttachFailure, QuoteController } from './annotate/quote.ts'
 import type { PendingHub } from './annotate/committer.ts'
 import { AnnotationDrawer } from './annotate/drawer.tsx'
 import {
@@ -57,6 +57,7 @@ import type {
   WorkspaceFilesRemote,
 } from './context.ts'
 import type { ChangeMarksView } from '../../src/changes.ts'
+import { reviewMarker } from './annotate/feedback.ts'
 import { SourceEditor } from './edit/editor.tsx'
 import {
   canEnterEdit,
@@ -144,8 +145,8 @@ export interface BodyInjected {
   useTabInfo?: unknown
   /** The enclosing Session's standard selector; absent on an older host. */
   useSession?: unknown
-  /** The feedback-attachment transaction of one document's crate. */
-  attachmentFor(session: string, path: string): AttachmentController
+  /** The quote transaction of one document's crate. */
+  quoteFor(session: string, path: string): QuoteController
   /** Session-level pending records the committer watches. */
   hub: PendingHub
   /** Opens the shared menu; false when the service is absent, so the native menu stays. */
@@ -267,7 +268,6 @@ const NO_NOTES: Notes = {
   withLock: job => job(),
   write: async () => ({ status: 'failed', message: 'annotation draft is not ready' }),
   attach: async () => ({ status: 'refused', reason: 'not-ready' }),
-  regenerate: async () => ({ status: 'refused', reason: 'not-ready' }),
   detach: async () => ({ status: 'refused', reason: 'not-ready' }),
   commit: async () => ({ status: 'refused', reason: 'not-ready' }),
   clear: async () => ({ status: 'failed', message: 'annotation draft is not ready' }),
@@ -405,16 +405,13 @@ const FALLBACK_DESCRIBE: DescribeView = {
 /** The popover stays narrower than the peek panel so it never fills a narrow pane. */
 const ASK_WIDTH = 300
 
-function refusalText(reason: AttachmentFailure, t: Translate): string {
+function refusalText(reason: AttachFailure, t: Translate): string {
   switch (reason) {
     case 'compose-session': return t('annotate.composeSession')
     case 'empty': return t('annotate.attachEmpty')
     case 'duplicate': return t('annotate.attached')
     case 'composer-busy': return t('annotate.composerBusy')
     case 'unavailable': return t('annotate.attachUnavailable')
-    case 'no-pending': return t('annotate.noPending')
-    case 'round-mismatch': return t('annotate.roundMismatch')
-    case 'source-changed': return t('annotate.sourceChanged')
     default: return t('annotate.attachFailed', { message: reason })
   }
 }
@@ -516,7 +513,7 @@ export function Body({
   register,
   useTabInfo,
   useSession,
-  attachmentFor,
+  quoteFor,
   hub,
   openMenu,
   t,
@@ -627,7 +624,7 @@ export function Body({
     [composeSessionId, path],
   )
   const phase = useInput(state => state.phase)
-  const inputAttachmentIds = useInput(state => state.attachmentIds)
+  const composerDraft = useInput(state => state.draft)
   const composerBusy = phase === 'sending' || phase === 'submitting'
 
   // The run belongs to the file, not to this body: an unmount leaves it running, and
@@ -1069,13 +1066,13 @@ export function Body({
   const bound = useMemo(
     () => (documentRef === null
       ? null
-      : { ref: documentRef, writer, attachment: attachmentFor(documentRef.compose, documentRef.path) }),
-    [attachmentFor, documentRef, writer],
+      : { ref: documentRef, writer, quote: quoteFor(documentRef.compose, documentRef.path) }),
+    [quoteFor, documentRef, writer],
   )
   const annotations = useMemo<Notes>(() => writer?.notes ?? NO_NOTES, [writer])
   const annotationList = snapshot.annotations
   const pendingReview = snapshot.pending
-  const attached = pendingReview !== null && inputAttachmentIds.includes(pendingReview.draftAttachmentId)
+  const attached = pendingReview !== null && composerDraft.includes(reviewMarker(pendingReview.roundId))
 
   // A tab keeps its change marks across a reload; another document starts clean.
   useEffect(() => {
@@ -1128,7 +1125,7 @@ export function Body({
     setTocOpen(false)
   }, [])
 
-  // A cross-session attachment belongs to the composer, so an absolute path is
+  // A cross-session quote belongs to the composer, so an absolute path is
   // the only display path that stays true in that workspace.
   const displayPath = composeSessionId === sessionId ? (path ?? '') : ''
   const peekable = view === 'translated' && lineAligned(translation)
@@ -1692,38 +1689,6 @@ export function Body({
     return ids
   }, [located])
 
-  const syncAttachment = useCallback(async (annotationsToSend: readonly Annotation[]): Promise<void> => {
-    if (bound === null || state.status !== 'ready' || phase !== 'plain') return
-    const pending = annotations.getSnapshot().pending
-    if (pending === null) return
-    // A manually removed attachment is not rebuilt behind the user's back.
-    if (!inputAttachmentIds.includes(pending.draftAttachmentId)) return
-    if (annotationsToSend.length === 0) {
-      const detached = await bound.attachment.detach({ roundId: pending.roundId, input: inputActions, phase })
-      if (detached.status === 'detached') hub.remove(bound.ref, pending.roundId)
-      else if (detached.status === 'failed') setAttachError(t('annotate.attachFailed', { message: detached.message }))
-      return
-    }
-    const result = await bound.attachment.regenerate({
-      composeSessionId,
-      path: state.absolutePath,
-      displayPath: displayPath || state.absolutePath,
-      text: state.text,
-      annotations: annotationsToSend,
-      unlocatable: unlocatableNow(),
-      editedSinceOpen,
-      input: inputActions,
-      phase,
-      roundId: pending.roundId,
-    })
-    if (result.status === 'attached') hub.set({ key: bound.ref, pending: result.pending })
-    else if (result.status === 'failed') setAttachError(t('annotate.attachFailed', { message: result.message }))
-    else if (result.reason === 'source-changed') setAttachError(refusalText(result.reason, t))
-  }, [
-    bound, state, phase, annotations, inputAttachmentIds, inputActions, hub,
-    composeSessionId, path, displayPath, unlocatableNow, editedSinceOpen, t,
-  ])
-
   const attachFeedback = useCallback(async (): Promise<void> => {
     if (bound === null || state.status !== 'ready') return
     if (composerBusy) {
@@ -1736,27 +1701,31 @@ export function Body({
       return
     }
     const current = latest.pending
-    if (current !== null && !inputAttachmentIds.includes(current.draftAttachmentId)) {
-      const cleared = await bound.attachment.detach({ roundId: current.roundId, input: inputActions, phase })
+    // A record whose chip is gone belongs to a removed quote; clear it before
+    // this attach can be refused as a duplicate.
+    if (current !== null && !composerDraft.includes(reviewMarker(current.roundId))) {
+      const cleared = await bound.quote.detach(current.roundId)
       if (cleared.status === 'failed') {
         setAttachError(t('annotate.attachFailed', { message: cleared.message }))
         return
       }
       hub.remove(bound.ref, current.roundId)
-      bound.attachment.forget(current.roundId)
     }
     setAttachBusy(true)
     setAttachError(null)
-    const result = await bound.attachment.attach({
+    const sourcePath = displayPath || state.absolutePath
+    const name = sourcePath.replace(/\\/gu, '/').split('/').pop() ?? sourcePath
+    const result = await bound.quote.attach({
       composeSessionId,
-      path: state.absolutePath,
-      displayPath: displayPath || state.absolutePath,
-      text: state.text,
+      sourcePath,
       annotations: latest.annotations,
       unlocatable: unlocatableNow(),
       editedSinceOpen,
       input: inputActions,
       phase,
+      label: t('annotate.drawer.title'),
+      title: t('annotate.quoteTitle', { name, count: latest.annotations.length }),
+      detail: t('annotate.quoteDetail', { count: latest.annotations.length }),
     })
     setAttachBusy(false)
     if (result.status === 'attached') {
@@ -1767,38 +1736,17 @@ export function Body({
       ? t('annotate.attachFailed', { message: result.message })
       : refusalText(result.reason, t))
   }, [
-    bound, state, composerBusy, annotations, inputAttachmentIds, inputActions, phase,
-    hub, composeSessionId, path, displayPath, unlocatableNow, editedSinceOpen, t,
+    bound, state, composerBusy, annotations, composerDraft, inputActions, phase,
+    hub, composeSessionId, displayPath, unlocatableNow, editedSinceOpen, t,
   ])
 
-  const removeAttachment = useCallback(async (): Promise<void> => {
-    if (bound === null) return
-    if (composerBusy) {
-      setAttachError(t('annotate.composerBusy'))
-      return
-    }
-    const current = annotations.getSnapshot().pending
-    if (current === null) return
-    setAttachBusy(true)
-    setAttachError(null)
-    const result = await bound.attachment.detach({ roundId: current.roundId, input: inputActions, phase })
-    setAttachBusy(false)
-    if (result.status === 'detached') {
-      hub.remove(bound.ref, current.roundId)
-      bound.attachment.forget(current.roundId)
-      return
-    }
-    if (result.status === 'failed') setAttachError(t('annotate.attachFailed', { message: result.message }))
-  }, [bound, composerBusy, annotations, inputActions, phase, hub, t])
-
-  /** Write the draft, then rebuild a pending attachment from it; every surface lands here. */
+  /** Write the draft; every annotation surface lands here. */
   const commitAnnotations = useCallback((next: readonly Annotation[], keepUndo: boolean): void => {
     void annotations.write(next).then((result) => {
       if (result.status === 'too-large') setNotice({ text: t('annotate.tooLarge'), undo: keepUndo })
       else if (result.status === 'failed') setNotice({ text: result.message, undo: keepUndo })
-      else void syncAttachment(annotations.getSnapshot().annotations)
     })
-  }, [annotations, syncAttachment, t])
+  }, [annotations, t])
 
   /** Write one block's annotation; the panel drawer and the popover both land here. */
   const writeBlockAnnotation = useCallback((block: Block, body: string): void => {
@@ -1932,11 +1880,10 @@ export function Body({
     void undoNotes.write(restoreAnnotation(current, undo.annotation)).then((result) => {
       if (result.status === 'too-large') setNotice({ text: t('annotate.tooLarge'), undo: false })
       else if (result.status === 'failed') setNotice({ text: result.message, undo: false })
-      else void syncAttachment(undoNotes.getSnapshot().annotations)
     })
     setUndo(null)
     setNotice(null)
-  }, [undo, documents, t, composerBusy, syncAttachment])
+  }, [undo, documents, t, composerBusy])
 
   const clearAnnotations = useCallback(async (): Promise<void> => {
     if (bound === null) return
@@ -1949,18 +1896,17 @@ export function Body({
     setNotice(null)
     const pending = annotations.getSnapshot().pending
     if (pending !== null) {
-      const detached = await bound.attachment.detach({ roundId: pending.roundId, input: inputActions, phase })
+      const detached = await bound.quote.detach(pending.roundId)
       if (detached.status === 'failed') {
         setNotice({ text: t('annotate.attachFailed', { message: detached.message }), undo: false })
         return
       }
       hub.remove(bound.ref, pending.roundId)
-      bound.attachment.forget(pending.roundId)
     }
     void annotations.clear().then((result) => {
       if (result.status === 'failed') setNotice({ text: result.message, undo: false })
     })
-  }, [bound, annotations, undo, composerBusy, inputActions, phase, hub, t])
+  }, [bound, annotations, undo, composerBusy, hub, t])
 
   const locateAnnotation = useCallback((annotation: Annotation): void => {
     const textStart = annotation.kind === 'text'
@@ -2990,7 +2936,6 @@ export function Body({
           top: t('annotate.drawer.top'),
           attach: t('annotate.attach'),
           attached: t('annotate.attached'),
-          removeAttachment: t('annotate.removeAttachment'),
           line: line => t('annotate.line', { line }),
           range: (start, end) => t('annotate.range', { start, end }),
         }}
@@ -3003,7 +2948,6 @@ export function Body({
         onDelete={deleteAnnotation}
         onClear={() => { void clearAnnotations() }}
         onAttach={() => { void attachFeedback() }}
-        onRemoveAttachment={() => { void removeAttachment() }}
       />
     </div>
   )

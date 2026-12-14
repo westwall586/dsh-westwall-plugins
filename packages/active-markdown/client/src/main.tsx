@@ -1,10 +1,10 @@
 /** Browser half: locale, the Markdown renderer registration, and its body. */
 import CSS from './styles.css'
-import { createAttachmentController, type AttachmentController } from './annotate/attachment.ts'
+import { createQuoteController, type QuoteController } from './annotate/quote.ts'
 import { AnnotationCommitter, type CommitterInjected } from './annotate/committer.tsx'
 import { createPendingHub } from './annotate/committer.ts'
 import { Body, type BodyInjected } from './body.tsx'
-import type { ClientContext, ConversationPort, HostBridge, SidebarRight } from './context.ts'
+import type { ClientContext, HostBridge, SidebarRight } from './context.ts'
 import { openExternal } from './external.ts'
 import { mountHostBridge } from './host.ts'
 import { SELECTION_MENU_KIND, selectionActions, type SelectionMenuValue } from './menus.ts'
@@ -67,27 +67,18 @@ export default {
       },
     })
 
-    const conversationFor = (sessionId: string): ConversationPort | null => {
-      const root = ctx.get('conversation') as ConversationPort | null | undefined
-      if (root !== null && root !== undefined && typeof root.createDrafts === 'function') return root
-      const scoped = (ctx.get('sessions') as { scope?: (id: string) => { get?: (name: string) => unknown } } | null | undefined)
-        ?.scope?.(sessionId)?.get?.('conversation') as ConversationPort | null | undefined
-      if (scoped !== null && scoped !== undefined && typeof scoped.createDrafts === 'function') return scoped
-      return null
-    }
-    // 一份文档的批注事务绑它的 crate：锁、快照与写入必须是同一个 composer 维度。
-    const attachmentFor = (sessionId: string, path: string): AttachmentController => {
+    // 一份文档的引用事务绑它的 crate：锁、快照与写入必须是同一个 composer 维度。
+    const quoteFor = (sessionId: string, path: string): QuoteController => {
       // Arguments follow `notesFor(compose, path, session)`: the composer here is the
-      // session that will receive the feedback, the path is the file. Passing the
+      // session that will receive the quote, the path is the file. Passing the
       // session id as the path built a crate keyed `(session, sessionId)`, which no
       // tab address can ever match — the close observer then read it as a closed
       // document on every snapshot publish and wiped it.
       const { notes, withLock } = documents.notesFor(sessionId, path, sessionId)
-      return createAttachmentController({
+      return createQuoteController({
         store: notes,
         withLock,
         composeSession: () => sessionId,
-        conversation: conversationFor,
       })
     }
 
@@ -176,7 +167,7 @@ export default {
             observer.check()
             return registration
           },
-          attachmentFor,
+          quoteFor,
           hub: pendingHub,
           openMenu: (target, point) => {
             const menus = ctx.get('contextMenus')
@@ -189,7 +180,7 @@ export default {
     })
 
     // Session scope, not a document tab: a send clears every document whose
-    // attachment entered the message, even when its tab is closed.
+    // quote entered the message, even when its tab is closed.
     ctx.inject(['slots'], (scoped) => {
       scoped.effect(() => scoped.slots.inject('conversation.input.left', () => scoped.slots.register({
         name: 'conversation.input.left',
@@ -199,9 +190,6 @@ export default {
         inject: (): CommitterInjected => ({
           documents,
           hub: pendingHub,
-          // The committer's scope is one session, and that session is the
-          // composer that attaches the feedback files it watches.
-          attachments: sessionId => attachmentFor(sessionId, sessionId),
           host,
         }),
       }, AnnotationCommitter)), 'active-markdown annotation committer')

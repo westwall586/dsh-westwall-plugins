@@ -314,7 +314,7 @@ export default class ActiveMarkdown extends TypertRemoteService {
     return this.callAnnotation(async () => (await this.annotation()).clear({ sessionId, path }))
   }
 
-  /** Every draft of one session that holds a pending attachment. */
+  /** Every draft of one session that holds a pending quote round. */
   async annotationPending(sessionId: string): Promise<AnnotationDraft[]> {
     return this.callAnnotation(async () => (await this.annotation()).pending(sessionId))
   }

@@ -81,7 +81,7 @@ import { classifyLink } from './links.ts'
 import { parseDocument, type ParsedDocument } from '../../src/format/blocks.ts'
 import { resolveCallout } from '../../src/format/callout.ts'
 import { calloutLabel } from './markdown/callout-ui.ts'
-import { changeMarksOf, tocEntries, updatedSections, type DocumentDiff } from './markdown/diff.ts'
+import { allLinesMarked, changeMarksOf, tocEntries, updatedSections, type DocumentDiff } from './markdown/diff.ts'
 import { maxSourceLine } from './markdown/lines.ts'
 import { componentLabel, componentOf } from './components/registry.ts'
 import type { Block } from '../../src/format/model.ts'
@@ -1103,10 +1103,14 @@ export function Body({
     })()
   }, [state.status, readyPath, readyVersion, running, sessionId, composeSessionId, host])
 
-  const diff = useMemo<DocumentDiff>(
-    () => changeMarksOf(parsed.blocks, marks),
-    [parsed, marks],
-  )
+  const diff = useMemo<DocumentDiff>(() => {
+    // A document born or rewritten in one turn would mark every block; say
+    // nothing instead, so creation does not read as an update.
+    if (marks !== null && (marks.created || allLinesMarked(marks.lines, sourceLines))) {
+      return changeMarksOf(parsed.blocks, null)
+    }
+    return changeMarksOf(parsed.blocks, marks)
+  }, [parsed, marks, sourceLines])
   const updatedAnchors = useMemo(
     () => new Set(updatedSections(parsed.blocks, diff.statuses)),
     [parsed, diff],

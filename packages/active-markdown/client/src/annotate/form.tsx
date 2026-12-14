@@ -66,10 +66,11 @@ export function AnnotationForm({ quote, initial, labels, onDelete, onSave, onCan
             onCancel()
             return
           }
-          if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-            event.preventDefault()
-            save()
-          }
+          if (event.key !== 'Enter' || event.shiftKey) return
+          // Enter confirming an IME candidate must not save the annotation.
+          if (event.nativeEvent.isComposing || event.keyCode === 229) return
+          event.preventDefault()
+          save()
         }}
       />
       <div className="am-annotate-actions">

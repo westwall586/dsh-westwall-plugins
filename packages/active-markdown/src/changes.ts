@@ -37,7 +37,15 @@ export interface ChangeHunkLike {
 
 /** One listed file's comparison, narrowed to what decides the marks. */
 export type ChangeDiffLike =
-  | { readonly kind: 'text'; readonly hunks: readonly ChangeHunkLike[]; readonly coarse: boolean }
+  | {
+    readonly kind: 'text'
+    readonly hunks: readonly ChangeHunkLike[]
+    readonly coarse: boolean
+    /** Whether the file existed at turn start; false means this turn created it. */
+    readonly before: boolean
+    /** Whether the file existed at turn end. */
+    readonly after: boolean
+  }
   | { readonly kind: 'binary' }
   | { readonly kind: 'oversized' }
 
@@ -53,6 +61,12 @@ export interface ChangeMarksView {
   readonly turn: number
   readonly lines: readonly number[]
   readonly coarse: boolean
+  /**
+   * The turn created the file. Its whole content is "added", so marking every
+   * block would describe the file's birth as an update; the client renders no
+   * marks at all for this view.
+   */
+  readonly created: boolean
 }
 
 /**
@@ -152,6 +166,7 @@ export async function newestChangeMarks(
   const diff = await sources.diff(best.sessionId, best.seq, best.index, signal)
   if (signal.aborted || diff === undefined) return null
   if (diff.kind === 'binary' || diff.kind === 'oversized') return null
-  if (diff.coarse) return { turn: best.turn, lines: [], coarse: true }
-  return { turn: best.turn, lines: changedLinesOf(diff.hunks), coarse: false }
+  const created = diff.before === false && diff.after === true
+  if (diff.coarse) return { turn: best.turn, lines: [], coarse: true, created }
+  return { turn: best.turn, lines: changedLinesOf(diff.hunks), coarse: false, created }
 }

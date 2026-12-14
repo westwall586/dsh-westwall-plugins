@@ -28,6 +28,10 @@ export type ChangeDiffLike = {
     readonly kind: 'text';
     readonly hunks: readonly ChangeHunkLike[];
     readonly coarse: boolean;
+    /** Whether the file existed at turn start; false means this turn created it. */
+    readonly before: boolean;
+    /** Whether the file existed at turn end. */
+    readonly after: boolean;
 } | {
     readonly kind: 'binary';
 } | {
@@ -44,6 +48,12 @@ export interface ChangeMarksView {
     readonly turn: number;
     readonly lines: readonly number[];
     readonly coarse: boolean;
+    /**
+     * The turn created the file. Its whole content is "added", so marking every
+     * block would describe the file's birth as an update; the client renders no
+     * marks at all for this view.
+     */
+    readonly created: boolean;
 }
 /**
  * The turn-end lines a hunk set added or rewrote. A context line advances the

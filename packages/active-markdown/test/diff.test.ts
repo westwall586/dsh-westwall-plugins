@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { parseDocument } from '../src/format/blocks.ts'
 import type { Block } from '../src/format/model.ts'
 import {
+  allLinesMarked,
   changeMarksOf,
   tocEntries,
   updatedSections,
@@ -93,4 +94,17 @@ test('tocEntries 按文档顺序列出 H1-H6 与层级', () => {
     { anchor: 'f', text: 'F', level: 6 },
   ])
   assert.deepEqual(tocEntries(blocksOf('没有标题。')), [])
+})
+
+test('每一行都标到才算整篇更新，空行不参与', () => {
+  const source = ['# 一', '', '第一段。']
+  assert.equal(allLinesMarked([1, 2, 3], source), true)
+  assert.equal(allLinesMarked([1, 3], source), true, '空行没标也算整篇')
+  assert.equal(allLinesMarked([1], source), false)
+  assert.equal(allLinesMarked([], source), false)
+  assert.equal(allLinesMarked([1], []), false)
+})
+
+test('只有空行的文档不算整篇更新', () => {
+  assert.equal(allLinesMarked([1, 2], ['', '   ']), false)
 })

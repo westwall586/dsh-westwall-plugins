@@ -74,8 +74,8 @@ function sourcesOf(turns: readonly Turn[]): ChangeMarksSources {
   }
 }
 
-function text(hunks: readonly ChangeHunkLike[], coarse = false): ChangeDiffLike {
-  return { kind: 'text', hunks, coarse }
+function text(hunks: readonly ChangeHunkLike[], coarse = false, before = true, after = true): ChangeDiffLike {
+  return { kind: 'text', hunks, coarse, before, after }
 }
 
 const signal = new AbortController().signal
@@ -90,6 +90,7 @@ test('取最近一个列出该文件的轮次，跳过更早的匹配', async ()
     turn: 3,
     lines: [7],
     coarse: false,
+    created: false,
   })
 })
 
@@ -110,11 +111,13 @@ test('跨会话按事件时间取最新，参数顺序不影响结果', async ()
     turn: 9,
     lines: [3],
     coarse: false,
+    created: false,
   })
   assert.deepEqual(await newestChangeMarks(sources, ['s2', 's1'], '/w/a.md', signal), {
     turn: 9,
     lines: [3],
     coarse: false,
+    created: false,
   })
 })
 
@@ -127,12 +130,12 @@ test('相对路径带反斜杠分隔符也匹配，绝对路径同样匹配', as
     const relative = sourcesOf([
       { session: 's1', seq: 1, time: 1, turn: 1, cwd: workspace, files: ['docs\\a.md'], diff: text([hunk(1, ['+一'])]) },
     ])
-    assert.deepEqual(await newestChangeMarks(relative, ['s1'], target, signal), { turn: 1, lines: [1], coarse: false })
+    assert.deepEqual(await newestChangeMarks(relative, ['s1'], target, signal), { turn: 1, lines: [1], coarse: false, created: false })
 
     const absolute = sourcesOf([
       { session: 's1', seq: 1, time: 1, turn: 1, cwd: '/elsewhere', files: [target], diff: text([hunk(2, ['+二'])]) },
     ])
-    assert.deepEqual(await newestChangeMarks(absolute, ['s1'], target, signal), { turn: 1, lines: [2], coarse: false })
+    assert.deepEqual(await newestChangeMarks(absolute, ['s1'], target, signal), { turn: 1, lines: [2], coarse: false, created: false })
   } finally {
     await rm(workspace, { recursive: true, force: true })
   }
@@ -142,7 +145,7 @@ test('粗比较标整个文档，没有行号', async () => {
   const sources = sourcesOf([
     { session: 's1', seq: 1, time: 1, turn: 4, cwd: '/w', files: ['a.md'], diff: text([], true) },
   ])
-  assert.deepEqual(await newestChangeMarks(sources, ['s1'], '/w/a.md', signal), { turn: 4, lines: [], coarse: true })
+  assert.deepEqual(await newestChangeMarks(sources, ['s1'], '/w/a.md', signal), { turn: 4, lines: [], coarse: true, created: false })
 })
 
 test('二进制、超大与没有比较结果都是 null', async () => {
@@ -174,4 +177,35 @@ test('已取消的信号不返回标记', async () => {
     { session: 's1', seq: 1, time: 1, turn: 1, cwd: '/w', files: ['a.md'], diff: text([hunk(1, ['+一'])]) },
   ])
   assert.equal(await newestChangeMarks(sources, ['s1'], '/w/a.md', controller.signal), null)
+})
+
+test('新建文件的轮次带 created，行号仍按新增算出来', async () => {
+  const sources = sourcesOf([
+    { session: 's1', seq: 1, time: 1, turn: 5, cwd: '/w', files: ['a.md'], diff: text([hunk(1, ['+一', '+二'])], false, false, true) },
+  ])
+  assert.deepEqual(await newestChangeMarks(sources, ['s1'], '/w/a.md', signal), {
+    turn: 5,
+    lines: [1, 2],
+    coarse: false,
+    created: true,
+  })
+})
+
+test('粗比较也保留 created', async () => {
+  const sources = sourcesOf([
+    { session: 's1', seq: 1, time: 1, turn: 6, cwd: '/w', files: ['a.md'], diff: text([], true, false, true) },
+  ])
+  assert.deepEqual(await newestChangeMarks(sources, ['s1'], '/w/a.md', signal), {
+    turn: 6,
+    lines: [],
+    coarse: true,
+    created: true,
+  })
+})
+
+test('文件在轮次开始前就存在时不算新建', async () => {
+  const sources = sourcesOf([
+    { session: 's1', seq: 1, time: 1, turn: 7, cwd: '/w', files: ['a.md'], diff: text([hunk(2, ['+二'])], false, true, true) },
+  ])
+  assert.equal((await newestChangeMarks(sources, ['s1'], '/w/a.md', signal))?.created, false)
 })

@@ -161,10 +161,12 @@ test('changeMarks 从最近轮次的摘要与比较返回更新行', async () =>
         kind: 'text',
         hunks: [{ newStart: 3, newLines: 2, lines: ['-旧行', '+新行', '+补充'] }],
         coarse: false,
+        before: true,
+        after: true,
       }),
     },
   })
-  assert.deepEqual(await service.changeMarks(['s1'], '/w/docs/a.md'), { turn: 2, lines: [3, 4], coarse: false })
+  assert.deepEqual(await service.changeMarks(['s1'], '/w/docs/a.md'), { turn: 2, lines: [3, 4], coarse: false, created: false })
 })
 
 test('changeMarks 跨两个会话按事件时间取最新', async () => {
@@ -179,10 +181,10 @@ test('changeMarks 跨两个会话按事件时间取最新', async () => {
     },
     workspaceChanges: {
       summary: (sessionId: string, seq: number) => ({ turn: seq === 1 ? 1 : 2, cwd: '/w', files: [{ path: 'a.md' }] }),
-      diff: async () => ({ kind: 'text', hunks: [{ newStart: 1, newLines: 1, lines: ['+新行'] }], coarse: false }),
+      diff: async () => ({ kind: 'text', hunks: [{ newStart: 1, newLines: 1, lines: ['+新行'] }], coarse: false, before: true, after: true }),
     },
   })
-  assert.deepEqual(await service.changeMarks(['doc', 'compose'], '/w/a.md'), { turn: 2, lines: [1], coarse: false })
+  assert.deepEqual(await service.changeMarks(['doc', 'compose'], '/w/a.md'), { turn: 2, lines: [1], coarse: false, created: false })
 })
 
 test('changeMarks 缺少服务、会话或摘要时返回 null', async () => {
@@ -202,7 +204,7 @@ test('changeMarks 缺少服务、会话或摘要时返回 null', async () => {
     sessions: { get: () => undefined },
     workspaceChanges: {
       summary: () => ({ turn: 1, cwd: '/w', files: [{ path: 'a.md' }] }),
-      diff: async () => ({ kind: 'text', hunks: [], coarse: false }),
+      diff: async () => ({ kind: 'text', hunks: [], coarse: false, before: true, after: true }),
     },
   })
   assert.equal(await neverLive.changeMarks(['s1'], '/w/a.md'), null)
@@ -213,7 +215,7 @@ test('changeMarks 空 id、非法路径与坏 id 都不抛错', async () => {
     sessions: { get: () => liveSession([CHANGE_EVENT]) },
     workspaceChanges: {
       summary: () => ({ turn: 1, cwd: '/w', files: [{ path: 'a.md' }] }),
-      diff: async () => ({ kind: 'text', hunks: [], coarse: false }),
+      diff: async () => ({ kind: 'text', hunks: [], coarse: false, before: true, after: true }),
     },
   })
   assert.equal(await service.changeMarks([], '/w/a.md'), null)

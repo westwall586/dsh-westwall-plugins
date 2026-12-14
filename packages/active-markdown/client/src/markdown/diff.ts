@@ -62,6 +62,26 @@ export function changeMarksOf(
 }
 
 /**
+ * Whether the turn marked every line that carries text. A file created this
+ * turn, or rewritten end to end, would otherwise mark every block as updated;
+ * the body uses this to show no marks at all.
+ * @param lines - 1-based line numbers the turn added or rewrote.
+ * @param source - the document's source lines, with line 1 at index 0.
+ * @returns true when every non-blank line is marked and at least one is.
+ */
+export function allLinesMarked(lines: readonly number[], source: readonly string[]): boolean {
+  if (lines.length === 0) return false
+  const marked = new Set(lines)
+  let text = 0
+  for (let index = 0; index < source.length; index += 1) {
+    if (source[index]!.trim() === '') continue
+    text += 1
+    if (!marked.has(index + 1)) return false
+  }
+  return text > 0
+}
+
+/**
  * The heading anchor each updated block belongs to, one entry per updated
  * block. A heading marks itself; body blocks mark the nearest open heading;
  * blocks before the first heading have no section.

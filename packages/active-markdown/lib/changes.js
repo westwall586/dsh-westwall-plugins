@@ -102,8 +102,9 @@ export async function newestChangeMarks(sources, sessionIds, path, signal) {
         return null;
     if (diff.kind === 'binary' || diff.kind === 'oversized')
         return null;
+    const created = diff.before === false && diff.after === true;
     if (diff.coarse)
-        return { turn: best.turn, lines: [], coarse: true };
-    return { turn: best.turn, lines: changedLinesOf(diff.hunks), coarse: false };
+        return { turn: best.turn, lines: [], coarse: true, created };
+    return { turn: best.turn, lines: changedLinesOf(diff.hunks), coarse: false, created };
 }
 //# sourceMappingURL=changes.js.map

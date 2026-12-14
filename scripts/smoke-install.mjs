@@ -34,7 +34,7 @@ const port = flag('--port', '18799')
 const expect = flag('--expect', undefined)
 const profileDir = join(homedir(), '.dsh', 'profiles', profile)
 const MANAGED = ['package.json', 'pnpm-lock.yaml', 'cordis.patch.yml', 'pnpm-workspace.yaml']
-const WARNING_RE = /did not activate|duplicate loader entry|failed to import|Cannot find package/i
+const WARNING_RE = /did not activate|duplicate loader entry|failed to import|Cannot find package|incompatible with dsh|disabling profile plugin|skipping profile bundle/i
 
 if (!existsSync(join(profileDir, 'package.json'))) {
   console.error(`[smoke] profile 不存在：${profileDir}`)

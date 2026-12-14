@@ -46,7 +46,7 @@ const rootPkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 if (pkg.name !== expectedPackage) fail(`packages/${name} 的包名是 ${pkg.name}，应为 ${expectedPackage}`)
 if (pkg.version !== version) fail(`packages/${name} 的版本是 ${pkg.version}，与 tag 的 ${version} 不一致`)
 if (pkg.dsh?.bundle?.patch === undefined) fail(`${pkg.name} 没有声明 dsh.bundle.patch`)
-if (pkg.dsh?.engines?.dsh === undefined) fail(`${pkg.name} 没有声明 dsh.engines.dsh`)
+if (pkg.engines?.dsh === undefined) fail(`${pkg.name} 没有声明顶层 engines.dsh`)
 if (pkg.peerDependencies?.['@deepseek-ai/dsh'] === undefined) fail(`${pkg.name} 没有声明 @deepseek-ai/dsh peer 区间`)
 
 const pinned = rootPkg.dependencies?.[pkg.name]

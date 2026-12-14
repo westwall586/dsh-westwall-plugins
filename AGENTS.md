@@ -10,7 +10,7 @@
 - 插件各自独立版本、独立发布；未打磨的插件走本地 `link:` 或 GitHub 固定 commit，不占用 npm 版本
 - 安装目标是用户的 DSH profile（桌面版或 Web 版）；插件不修改 DSH 源码，只通过 bundle patch 挂载
 - DSH 源码只读参考、放在仓库外（`DSH_SOURCE`）；本仓库不带 submodule 与源码副本，构建和 CI 都不依赖它
-- 兼容范围由每个包的 `peerDependencies` 与 `dsh.engines.dsh` 声明，安装与启动各校验一次；文档不写死基线，用命令查（见下）
+- 兼容范围由每个包的顶层 `engines.dsh`（DSH 只读这个字段）与 `peerDependencies` 声明，安装与启动各校验一次；文档不写死基线，用命令查（见下）
 - 发布是显式动作、由 tag 门控，CI 必须先绿；不自动全量发布
 - 单人维护、单机开发
 
@@ -46,7 +46,7 @@
 # 查版本基线：工具版本 + 各包声明的 DSH 兼容区间（不要从文档里读死版本号）
 node -v && pnpm -v && dsh --version
 echo "$DSH_SOURCE" && git -C "$DSH_SOURCE" describe --tags  # 源码 tag 应与 dsh --version 对齐
-node -e 'const fs=require("fs");for(const d of fs.readdirSync("packages")){const f="packages/"+d+"/package.json";if(!fs.existsSync(f))continue;const p=JSON.parse(fs.readFileSync(f,"utf8"));console.log(p.name,p.peerDependencies?.["@deepseek-ai/dsh"]??"-")}'
+node -e 'const fs=require("fs");for(const d of fs.readdirSync("packages")){const f="packages/"+d+"/package.json";if(!fs.existsSync(f))continue;const p=JSON.parse(fs.readFileSync(f,"utf8"));console.log(p.name,p.engines?.dsh??"-")}'
 
 # 日常
 pnpm install                       # 装齐 workspace 依赖

@@ -26,6 +26,9 @@ jobs:
       - name: 聚合清单与包集合一致
         run: pnpm aggregate:check
 
+      - name: 兼容声明在顶层 engines.dsh
+        run: pnpm manifests:check
+
       - name: 构建
         run: pnpm -r --if-present build
 

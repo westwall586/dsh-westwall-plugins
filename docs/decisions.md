@@ -34,9 +34,13 @@
 
 ## 兼容性
 
-- 每个包声明 `peerDependencies.@deepseek-ai/dsh`（多档区间）与 `dsh.engines.dsh`（下限）。
-- 宿主在安装前与启动时各校验一次；市场展示只读 `engines.dsh`。
-- 当前基线：DSH `0.2.2-rc.2`。
+- 兼容区间写在清单**顶层** `engines.dsh`：DSH 在安装前与启动时各校验一次，`engines.dsh` 存在时它单独决定结果，
+  缺少它才回退到 `peerDependencies` 里 `@deepseek-ai/dsh` 与 `@deepseek-ai/dsh-*` 的全部区间。
+- `peerDependencies.@deepseek-ai/dsh` 同步写同一区间（`pnpm manifests:check` 校验一致性）：peer 面向 pnpm 与人工阅读，
+  回退路径也靠它兜底。
+- **`dsh.engines.dsh` 不是 DSH 读取的字段**，别写在那里——那样等于没声明，插件会按 peer 区间判定。
+- 市场展示只读 `engines.dsh`。
+- 当前基线：DSH `0.3.0-rc.1`（写成 `^0.3.0-rc.1`；预发布版参与匹配，`^0.2.x` 这类区间天然排掉 `0.3`）。
 
 ## registry
 
@@ -69,5 +73,5 @@
 - **根聚合包**：`private: true`，版本保持 `0.0.0`，不参与发布；只把子包精确版本钉进依赖。
 - **预发布**：试用版用 `-rc.N` / `-beta.N` 并以 `--tag next` 发布，`latest` 留给稳定版。
 - **变更说明**：用 GitHub Release（关联 tag）记录；暂不引入 changesets。
-- **与 DSH 解耦**：插件版本不追随 DSH 版本；兼容性由 `dsh.engines.dsh` 与 peer 区间表达。
+- **与 DSH 解耦**：插件版本不追随 DSH 版本；兼容性由顶层 `engines.dsh` 与 peer 区间表达。
 - **不发布**：未打磨完的插件用本地 `link:` 或固定 commit 分发；只改文档/测试不需要发版。

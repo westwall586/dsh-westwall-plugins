@@ -62,7 +62,7 @@ dsh plugin --profile <profile> add \
 
 ## 兼容性
 
-- 每个插件在 `peerDependencies` 与 `dsh.engines.dsh` 中声明自己需要的 DSH 版本。
+- 每个插件在清单顶层的 `engines.dsh` 中声明自己需要的 DSH 版本（`peerDependencies` 里写同一区间）。
 - 宿主在安装前与启动时都会校验版本，不满足会拒绝安装或加载。
 
 ## 卸载

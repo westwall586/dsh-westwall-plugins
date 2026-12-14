@@ -5,7 +5,7 @@
 import { languageLabelOf } from './language.ts'
 
 /** Changing the prompt requires bumping this, because it is part of every cache key. */
-export const PROMPT_VERSION = 'am.translate.v3'
+export const PROMPT_VERSION = 'am.translate.v4'
 
 const LANG_PLACEHOLDER = '{{lang}}'
 const COMMENT_RULE_PLACEHOLDER = '{{commentRule}}'
@@ -51,10 +51,24 @@ const SYSTEM_PROMPT_LINES = [
   '# 围栏内容',
   '- 围栏行（``` 与语言标记）逐字保留；围栏内的行数、缩进、空行不变。',
   '- 语言标记是 text、txt、plaintext、prompt 时按说明处理：技能名与命令（/how、/poteto-mode、/verify-<app> 等）、行内代码、路径、参数、URL、版本号、标识符逐字保留，其余说明文字翻译。一行里既有命令又有说明时，只翻译说明文字；整行是命令、日志或代码时不翻译。',
-  '- 其他语言标记按代码处理：代码、字符串字面量、变量名、命令、路径、版本号逐字保留。语言标记为空时也按代码处理。',
+  '- 其他语言标记按代码处理：代码、字符串字面量、变量名、命令、路径、版本号逐字保留。',
+  '- 没有语言标记时按内容判断：整块是提示词、说明或自然语言句子，按说明处理；整块是命令、日志、数据或代码，按代码处理。同一块里两类都有时逐行判断。',
   '- 以 #! 开头的解释器指令行按代码保留。',
   '{{commentRule}}',
   '- 拿不准时按代码处理。',
+  '',
+  '# 围栏判断示例',
+  '下面的例子只说明判断标准，不要复制进译文。',
+  '说明围栏（text 标记，内容是提示词）：',
+  '  原文：/how does this initialization work?',
+  '  译文：/how 这个初始化是怎么工作的？',
+  '没有语言标记的说明围栏（内容是提示词）：',
+  '  原文：/poteto-mode repro this bug, then fix it.',
+  '  译文：/poteto-mode 先复现这个 bug，再修复它。',
+  '没有语言标记的代码围栏（内容是命令、日志或数据）：',
+  '  原文：$ dsh plugin sync --profile desktop',
+  '  原文：2026-03-04T09:12:44Z ERROR failed to load bundle: duplicate loader entry id',
+  '  处理：两行都原样保留，不翻译。',
   '',
   '# 翻译要求',
   '- 目标语言：{{lang}}',

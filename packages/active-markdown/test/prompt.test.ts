@@ -6,7 +6,7 @@ import { DEFAULT_LANGUAGE, LANGUAGES, languageLabelOf } from '../src/translate/l
 import { buildSystemPrompt, PROMPT_VERSION } from '../src/translate/prompt.ts'
 
 test('提示词版本是可进缓存键的固定串', () => {
-  assert.equal(PROMPT_VERSION, 'am.translate.v3')
+  assert.equal(PROMPT_VERSION, 'am.translate.v4')
 })
 
 test('语言表把 code 映射到 label，未知 code 以自身作为 label', () => {
@@ -54,9 +54,11 @@ test('围栏规则区分说明围栏与代码围栏', () => {
   assert.match(system, /语言标记是 text、txt、plaintext、prompt 时按说明处理/)
   assert.match(system, /技能名与命令/)
   assert.match(system, /其他语言标记按代码处理/)
-  assert.match(system, /语言标记为空时也按代码处理/)
+  assert.match(system, /没有语言标记时按内容判断/)
   assert.match(system, /以 #! 开头的解释器指令行按代码保留/)
   assert.match(system, /拿不准时按代码处理/)
+  assert.match(system, /# 围栏判断示例/)
+  assert.match(system, /2026-03-04T09:12:44Z ERROR/)
 })
 
 test('补充要求只在非空时追加到末尾', () => {

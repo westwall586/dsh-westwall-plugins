@@ -45,14 +45,20 @@ export function changeMarksOf(
   if (marks.lines.length === 0) {
     return { statuses: blocks.map(() => undefined), lines: new Set(), counts: { updated: 0 } }
   }
+  // One pass over both lists: a summary of a large document can carry
+  // thousands of lines, and a per-block `some` would be blocks times lines.
+  const sorted = [...marks.lines].sort((left, right) => left - right)
+  const statuses: (DiffStatus | undefined)[] = new Array(blocks.length).fill(undefined)
   let updated = 0
-  const statuses = blocks.map((block) => {
-    const within = marks.lines.some(line => line >= block.sourceStartLine && line <= block.sourceEndLine)
-    if (!within) return undefined
+  let cursor = 0
+  for (let index = 0; index < blocks.length; index += 1) {
+    const block = blocks[index]!
+    while (cursor < sorted.length && sorted[cursor]! < block.sourceStartLine) cursor += 1
+    if (cursor >= sorted.length || sorted[cursor]! > block.sourceEndLine) continue
+    statuses[index] = 'updated'
     updated += 1
-    return 'updated' as const
-  })
-  return { statuses, lines: new Set(marks.lines), counts: { updated } }
+  }
+  return { statuses, lines: new Set(sorted), counts: { updated } }
 }
 
 /**

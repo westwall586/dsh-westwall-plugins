@@ -18,8 +18,8 @@ export interface Extension {
   summary: string
   /** Recognition rules; canonical spelling first, aliases after it. */
   syntax: readonly Syntax[]
-  /** Validator id; absent means the extension has no syntax to check. */
-  validate?: 'mermaid' | 'katex'
+  /** Validator id; absent means the extension has no validator. */
+  validate?: 'mermaid' | 'katex' | 'callout'
   /** Libraries the validator and the bundle need. */
   engines: readonly ('mermaid' | 'katex')[]
   /** Component the renderer dispatches to; the command line never reads it. */
@@ -33,6 +33,7 @@ export const EXTENSIONS: readonly Extension[] = [
     title: 'Callout',
     summary: '引用块开头的类型标记',
     syntax: [{ kind: 'quote-marker' }],
+    validate: 'callout',
     engines: [],
     renderer: 'callout',
   },

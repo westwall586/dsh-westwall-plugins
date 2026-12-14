@@ -40,3 +40,22 @@ export function resolveCallout(word: string): CalloutType | undefined {
   return CALLOUT_TYPES.find(type => type.id === needle)
     ?? CALLOUT_TYPES.find(type => type.aliases.some(alias => alias === needle))
 }
+
+/** `[!type]` plus everything after it, read from one already-unwrapped line. */
+const MARKER = /^\[!([A-Za-z][A-Za-z0-9-]*)\](.*)$/
+
+/**
+ * Read one line as a callout marker.
+ * @param line - the line with its blockquote prefix removed.
+ * @returns the type and trimmed title, or undefined when the line is plain quote text.
+ */
+export function parseCalloutMarker(line: string): { type: CalloutType, title: string } | undefined {
+  const match = MARKER.exec(line.trim())
+  if (match === null) return undefined
+  const rest: string = match[2]
+  // Obsidian binds `-`/`+` straight to the marker to fold the block; keep those quotes.
+  if (rest.startsWith('-') || rest.startsWith('+')) return undefined
+  const type = resolveCallout(match[1])
+  if (type === undefined) return undefined
+  return { type, title: rest.trim() }
+}

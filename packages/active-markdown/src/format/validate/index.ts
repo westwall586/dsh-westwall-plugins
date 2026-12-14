@@ -1,7 +1,7 @@
-/** Whole-document validation: parse once, then hand each construct to its engine. */
 import { parseDocument } from '../blocks.ts'
 import { MERMAID_CONFIG } from '../engines.ts'
 import type { Block, Inline, MermaidBlock } from '../model.ts'
+import { validateCallouts } from './callout.ts'
 import { canonicalDiagramType } from './mermaid/samples.ts'
 import { validateMath } from './math.ts'
 import type { Diagnostic, KatexEngine, MermaidEngine } from './types.ts'
@@ -171,7 +171,9 @@ export async function validateDocument(text: string, providers: ValidationProvid
     }
   }
 
-  for (const block of parseDocument(text).blocks) walkBlock(block)
+  const parsed = parseDocument(text)
+  for (const block of parsed.blocks) walkBlock(block)
+  diagnostics.push(...validateCallouts(text, parsed.blocks))
 
   if (mermaidBlocks.length > 0) {
     const engine = await providers.mermaid()

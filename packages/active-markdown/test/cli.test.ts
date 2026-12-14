@@ -282,3 +282,45 @@ test('构建产物端到端校验正反 fixture', () => {
   assert.equal(version.status, 0)
   assert.equal(version.stdout, '0.0.1\n')
 })
+
+test('构建产物校验 callout 结构诊断', () => {
+  const warn = cli(['validate', 'test/fixtures/validate/callout/warn.md'])
+  assert.equal(warn.status, 0)
+  assert.equal(warn.stderr, '')
+  assert.equal(
+    warn.stdout,
+    '3:3 warning callout/empty-body callout 没有正文，正文应另起一行写 ">"\n'
+      + '6:3 warning callout/marker-not-first callout 标记必须在引用块首行，整块按普通引用渲染\n'
+      + '11:5 warning callout/not-top-level callout 只支持顶层引用块，这里的标记按普通引用渲染\n',
+  )
+
+  const ok = cli(['validate', 'test/fixtures/validate/callout/ok.md'])
+  assert.equal(ok.status, 0)
+  assert.equal(ok.stdout, '')
+  assert.equal(ok.stderr, '')
+
+  const json = cli(['validate', 'test/fixtures/validate/callout/warn.md', '--json'])
+  assert.equal(json.status, 0)
+  assert.equal(json.stderr, '')
+  assert.deepEqual(JSON.parse(json.stdout), {
+    schema: 1,
+    ok: true,
+    diagnostics: [
+      { severity: 'warning', code: 'callout/empty-body', line: 3, column: 3, message: 'callout 没有正文，正文应另起一行写 ">"' },
+      {
+        severity: 'warning',
+        code: 'callout/marker-not-first',
+        line: 6,
+        column: 3,
+        message: 'callout 标记必须在引用块首行，整块按普通引用渲染',
+      },
+      {
+        severity: 'warning',
+        code: 'callout/not-top-level',
+        line: 11,
+        column: 5,
+        message: 'callout 只支持顶层引用块，这里的标记按普通引用渲染',
+      },
+    ],
+  })
+})

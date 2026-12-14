@@ -4,7 +4,7 @@ import {
   type Block, type CalloutBlock, type CodeBlock, type DividerBlock, type HeadingBlock, type ListBlock,
   type ListItem, type MathBlock, type ParagraphBlock, type QuoteBlock, type TableBlock, type TableCell,
 } from './model.ts'
-import { resolveCallout, type CalloutType } from './callout.ts'
+import { parseCalloutMarker } from './callout.ts'
 import { inlineOf, parseMarkdown, splitFrontmatter, type Frontmatter, type Token } from './parse.ts'
 
 /** A whole parsed document, front matter included. */
@@ -88,23 +88,13 @@ function inlineSource(context: BuildContext, block: Token): { lineOffset: number
   return { lineOffset: context.lineOffset, fallbackLine: block.map?.[0] ?? 0 }
 }
 
-/** `[!type] title`, anchored to the start of the quote's opening line. */
-const CALLOUT_MARKER = /^\[!([A-Za-z][A-Za-z0-9-]*)\](.*)$/
-
 /** Read the callout marker from the opening paragraph of one quote; undefined for a plain quote. */
-function calloutHeadOf(tokens: readonly Token[], open: number): { type: CalloutType, title: string } | undefined {
+function calloutHeadOf(tokens: readonly Token[], open: number): ReturnType<typeof parseCalloutMarker> {
   if (tokens[open + 1]?.type !== 'paragraph_open') return undefined
   const inline = tokens[open + 2]
   if (inline?.type !== 'inline') return undefined
   const firstLine = inline.content.split('\n', 1)[0] ?? ''
-  const match = CALLOUT_MARKER.exec(firstLine)
-  if (match === null) return undefined
-  const rest: string = match[2]
-  // Obsidian binds `-`/`+` straight to the marker to fold the block; keep those quotes.
-  if (rest.startsWith('-') || rest.startsWith('+')) return undefined
-  const type = resolveCallout(match[1])
-  if (type === undefined) return undefined
-  return { type, title: rest.trim() }
+  return parseCalloutMarker(firstLine)
 }
 
 /** Shallow-copy one parser token, keeping the prototype methods `attrGet` and friends live. */

@@ -5,15 +5,15 @@
 import { languageLabelOf } from './language.ts'
 
 /** Changing the prompt requires bumping this, because it is part of every cache key. */
-export const PROMPT_VERSION = 'am.translate.v2'
+export const PROMPT_VERSION = 'am.translate.v3'
 
 const LANG_PLACEHOLDER = '{{lang}}'
 const COMMENT_RULE_PLACEHOLDER = '{{commentRule}}'
 
 /** The fenced-code comment rule is the only prompt line the setting swaps. */
 const COMMENT_RULES = {
-  translated: '- 代码里出现的注释、说明性内容可以翻译；注释符号（#、//、/* */、--）与缩进原样保留。',
-  kept: '- 代码里出现的注释也不翻译：整段代码逐字保留。',
+  translated: '- 代码里的注释翻译成目标语言。注释符号（#、//、/* */、--）与缩进逐字保留；注释里的路径、URL、标识符、命令不翻译。',
+  kept: '- 代码里的注释也逐字保留，整段代码不译。',
 } as const
 
 /**
@@ -48,11 +48,13 @@ const SYSTEM_PROMPT_LINES = [
   '- 文档开头的 front matter（--- 区块）：整块逐字保留，不翻译。',
   '- 分割线、脚注标记、转义字符：逐字保留。',
   '',
-  '# 代码围栏',
-  '- 围栏行（``` 与语言标记）逐字保留。',
-  '- 代码原样输出：代码本身不翻译。',
+  '# 围栏内容',
+  '- 围栏行（``` 与语言标记）逐字保留；围栏内的行数、缩进、空行不变。',
+  '- 语言标记是 text、txt、plaintext、prompt 时按说明处理：技能名与命令（/how、/poteto-mode、/verify-<app> 等）、行内代码、路径、参数、URL、版本号、标识符逐字保留，其余说明文字翻译。一行里既有命令又有说明时，只翻译说明文字；整行是命令、日志或代码时不翻译。',
+  '- 其他语言标记按代码处理：代码、字符串字面量、变量名、命令、路径、版本号逐字保留。语言标记为空时也按代码处理。',
+  '- 以 #! 开头的解释器指令行按代码保留。',
   '{{commentRule}}',
-  '- 不修改：字符串字面量、变量名、命令、路径、版本号。',
+  '- 拿不准时按代码处理。',
   '',
   '# 翻译要求',
   '- 目标语言：{{lang}}',

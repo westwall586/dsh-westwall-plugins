@@ -6,7 +6,7 @@ import { DEFAULT_LANGUAGE, LANGUAGES, languageLabelOf } from '../src/translate/l
 import { buildSystemPrompt, PROMPT_VERSION } from '../src/translate/prompt.ts'
 
 test('提示词版本是可进缓存键的固定串', () => {
-  assert.equal(PROMPT_VERSION, 'am.translate.v2')
+  assert.equal(PROMPT_VERSION, 'am.translate.v3')
 })
 
 test('语言表把 code 映射到 label，未知 code 以自身作为 label', () => {
@@ -43,10 +43,20 @@ test('英文与繁体分别用各自的 label，code 本身不出现在目标语
 test('代码注释策略只换围栏里的一条规则', () => {
   const on = buildSystemPrompt({ lang: 'zh', translateComments: true })
   const off = buildSystemPrompt({ lang: 'zh', translateComments: false })
-  assert.match(on, /注释、说明性内容可以翻译/)
-  assert.doesNotMatch(off, /注释、说明性内容可以翻译/)
-  assert.match(off, /注释也不翻译：整段代码逐字保留/)
-  assert.equal(on.replace(/- 代码里出现的注释[^\n]*/, ''), off.replace(/- 代码里出现的注释[^\n]*/, ''))
+  assert.match(on, /代码里的注释翻译成目标语言/)
+  assert.doesNotMatch(off, /代码里的注释翻译成目标语言/)
+  assert.match(off, /代码里的注释也逐字保留，整段代码不译/)
+  assert.equal(on.replace(/- 代码里的注释[^\n]*/, ''), off.replace(/- 代码里的注释[^\n]*/, ''))
+})
+
+test('围栏规则区分说明围栏与代码围栏', () => {
+  const system = buildSystemPrompt({ lang: 'zh', translateComments: true })
+  assert.match(system, /语言标记是 text、txt、plaintext、prompt 时按说明处理/)
+  assert.match(system, /技能名与命令/)
+  assert.match(system, /其他语言标记按代码处理/)
+  assert.match(system, /语言标记为空时也按代码处理/)
+  assert.match(system, /以 #! 开头的解释器指令行按代码保留/)
+  assert.match(system, /拿不准时按代码处理/)
 })
 
 test('补充要求只在非空时追加到末尾', () => {

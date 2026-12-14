@@ -117,7 +117,7 @@ test('目标语言 code 映射成 label，注释策略进入 system prompt', asy
   })
   assert.match(calls[0].system ?? '', /- 目标语言：English/)
   assert.doesNotMatch(calls[0].system ?? '', /- 目标语言：en/)
-  assert.match(calls[0].system ?? '', /注释也不翻译/)
+  assert.match(calls[0].system ?? '', /代码里的注释也逐字保留/)
 })
 
 test('模型未声明输出上限时回落到 8192', async () => {

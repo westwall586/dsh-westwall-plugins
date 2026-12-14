@@ -110,12 +110,12 @@ test('未显式给注释策略时用插件设置，显式值压过设置', async
   const off = fakeLlm({ chunks: ['译文'] })
   const offService = serviceWith({ llm: off.llm }, { translateComments: false })
   await offService.translate('session-1', 'a.md', SOURCE, 'zh', 'p', 'm', PROMPT_VERSION, '')
-  assert.match(off.calls[0]!.system ?? '', /注释也不翻译/)
+  assert.match(off.calls[0]!.system ?? '', /代码里的注释也逐字保留/)
 
   const on = fakeLlm({ chunks: ['译文'] })
   const onService = serviceWith({ llm: on.llm }, { translateComments: false })
   await onService.translate('session-1', 'a.md', SOURCE, 'zh', 'p', 'm', PROMPT_VERSION, '', true)
-  assert.match(on.calls[0]!.system ?? '', /注释、说明性内容可以翻译/)
+  assert.match(on.calls[0]!.system ?? '', /代码里的注释翻译成目标语言/)
 })
 
 test('边界守卫以 Remote 错误码返回，而不是裸异常', async () => {

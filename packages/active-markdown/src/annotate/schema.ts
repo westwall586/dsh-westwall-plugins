@@ -1,7 +1,7 @@
 /**
  * 批注草稿的存储结构。记录在 domain 打开的边界上用 zod 校验一次，Host 内部按
- * 推断出的类型使用。`pending` 与审阅轮次字段是后续附件/committer 切片的槽位：
- * 现在不写入，但结构已定，加切片时不需要改记录形状。
+ * 推断出的类型使用。`pending` 是反馈附件加入输入框时冻结的待发送记录，发送或
+ * 移除后由客户端清掉。
  */
 import { z } from 'zod'
 
@@ -52,19 +52,3 @@ export const annotationDraftSchema = z.object({
 export type Annotation = z.infer<typeof annotationSchema>
 export type PendingReview = z.infer<typeof pendingReviewSchema>
 export type AnnotationDraft = z.infer<typeof annotationDraftSchema>
-
-/** 发送成功后写在轮次快照旁的元数据；`annotations` 与 `feedback` 取冻结副本。 */
-export const reviewRoundSchema = z.object({
-  roundId: z.string().min(1),
-  sessionId: z.string().min(1),
-  sourcePath: z.string().min(1),
-  sourceHash: z.string(),
-  feedback: z.string(),
-  sentText: z.string(),
-  fileName: z.string(),
-  annotations: z.array(annotationSchema),
-  snapshotMissing: z.literal(true).optional(),
-  createdAt: z.string(),
-}).strict()
-
-export type ReviewRound = z.infer<typeof reviewRoundSchema>

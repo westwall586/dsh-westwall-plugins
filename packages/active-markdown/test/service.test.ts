@@ -1,13 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Context } from '@deepseek-ai/cordis'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 
 import ActiveMarkdown from '../src/index.ts'
 import { createMemoryAnnotationTable } from '../src/annotate/store.ts'
-import type { Annotation, PendingReview } from '../src/annotate/schema.ts'
+import type { Annotation } from '../src/annotate/schema.ts'
+import type { ChangeEventLike } from '../src/changes.ts'
 import { FALLBACK_MAX_TOKENS, type LlmCallOptions, type LlmLike } from '../src/translate/call.ts'
 import { LANGUAGES } from '../src/translate/language.ts'
 import { MAX_TEXT_BYTES } from '../src/translate/request.ts'
@@ -146,198 +144,81 @@ test('边界守卫以 Remote 错误码返回，而不是裸异常', async () => 
   )
 })
 
-test('reviewPrepare / reviewCommit / reviewDetach 走工作区快照与草稿', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'am-review-'))
-  const table = createMemoryAnnotationTable()
+function liveSession(events: readonly ChangeEventLike[]): { ownEvents(): readonly ChangeEventLike[] } {
+  return { ownEvents: () => events }
+}
+
+const CHANGE_EVENT: ChangeEventLike = { seq: 5, type: 'workspace/changes', time: 100, data: { turn: 2 } }
+
+test('changeMarks 从最近轮次的摘要与比较返回更新行', async () => {
   const service = serviceWith({
-    storageDomain: { open: async () => ({ table: () => table }) },
-    sessions: { get: () => ({ header: { cwd: workspace } }) },
+    sessions: { get: (id: string) => (id === 's1' ? liveSession([CHANGE_EVENT]) : undefined) },
+    workspaceChanges: {
+      summary: (sessionId: string, seq: number) => (sessionId === 's1' && seq === 5
+        ? { turn: 2, cwd: '/w', files: [{ path: 'docs/a.md' }] }
+        : undefined),
+      diff: async () => ({
+        kind: 'text',
+        hunks: [{ newStart: 3, newLines: 2, lines: ['-旧行', '+新行', '+补充'] }],
+        coarse: false,
+      }),
+    },
   })
-  const path = join(workspace, 'docs', 'a.md')
-  const pending: PendingReview = {
-    roundId: 'r1',
-    draftAttachmentId: 'd-r1',
-    fileName: 'a-review-r1.md',
-    fileBytes: 10,
-    fileHash: 'f'.repeat(64),
-    sourceHash: 's'.repeat(64),
-    annotations: [annotation()],
-    feedback: '# 反馈',
-    createdAt: '2026-11-17T00:00:00.000Z',
-  }
-
-  try {
-    assert.equal(await service.reviewLatest('s1', path), null)
-    const prepared = await service.reviewPrepare('s1', path, 'r1', '# 原文\n')
-    assert.equal(prepared.snapshotWritten, true)
-    assert.equal(prepared.bytes, Buffer.byteLength('# 原文\n', 'utf8'))
-    assert.match(prepared.sourceHash, /^[0-9a-f]{64}$/)
-
-    await service.annotationSave('s1', path, [annotation()], pending)
-    const committed = await service.reviewCommit('s1', path, 'r1', '发送的文本')
-    assert.deepEqual(committed, { roundId: 'r1', committed: true, snapshotMissing: false })
-    assert.equal(await service.annotationLoad('s1', path), null)
-
-    const latest = await service.reviewLatest('s1', path)
-    assert.equal(latest?.roundId, 'r1')
-    assert.equal(latest?.text, '# 原文\n')
-    assert.match(latest?.createdAt ?? '', /^\d{4}-\d{2}-\d{2}T/)
-
-    const snapshot = join(workspace, '.dsh-active-markdown', 'reviews', 'docs', 'a.md', 'r1.md')
-    assert.equal(await readFile(snapshot, 'utf8'), '# 原文\n')
-    const meta = JSON.parse(await readFile(snapshot.replace(/\.md$/, '.json'), 'utf8')) as {
-      sourcePath: string
-      sentText: string
-      feedback: string
-      annotations: unknown[]
-    }
-    assert.equal(meta.sourcePath, 'docs/a.md')
-    assert.equal(meta.sentText, '发送的文本')
-    assert.equal(meta.feedback, '# 反馈')
-    assert.equal(meta.annotations.length, 1)
-
-    const second: PendingReview = { ...pending, roundId: 'r2', draftAttachmentId: 'd-r2' }
-    await service.reviewPrepare('s1', path, 'r2', '第二轮原文')
-    await service.annotationSave('s1', path, [annotation()], second)
-    assert.deepEqual(await service.reviewDetach('s1', path, 'r1'), { detached: false })
-    assert.deepEqual(await service.reviewDetach('s1', path, 'r2'), { detached: true })
-    const draft = await service.annotationLoad('s1', path)
-    assert.equal(draft?.pending, undefined)
-    assert.equal(draft?.annotations.length, 1)
-  } finally {
-    await rm(workspace, { recursive: true, force: true })
-  }
+  assert.deepEqual(await service.changeMarks(['s1'], '/w/docs/a.md'), { turn: 2, lines: [3, 4], coarse: false })
 })
 
-test('reviewLatest 在最新一轮快照缺失时返回 null，不回退到更早一轮', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'am-review-latest-'))
-  const table = createMemoryAnnotationTable()
+test('changeMarks 跨两个会话按事件时间取最新', async () => {
   const service = serviceWith({
-    storageDomain: { open: async () => ({ table: () => table }) },
-    sessions: { get: () => ({ header: { cwd: workspace } }) },
+    sessions: {
+      get: (id: string) => liveSession([{
+        seq: id === 'doc' ? 1 : 2,
+        type: 'workspace/changes',
+        time: id === 'doc' ? 100 : 200,
+        data: { turn: id === 'doc' ? 1 : 2 },
+      }]),
+    },
+    workspaceChanges: {
+      summary: (sessionId: string, seq: number) => ({ turn: seq === 1 ? 1 : 2, cwd: '/w', files: [{ path: 'a.md' }] }),
+      diff: async () => ({ kind: 'text', hunks: [{ newStart: 1, newLines: 1, lines: ['+新行'] }], coarse: false }),
+    },
   })
-  const path = join(workspace, 'a.md')
-  const pendingOf = (roundId: string): PendingReview => ({
-    roundId,
-    draftAttachmentId: `d-${roundId}`,
-    fileName: `a-review-${roundId}.md`,
-    fileBytes: 10,
-    fileHash: 'f'.repeat(64),
-    sourceHash: 's'.repeat(64),
-    annotations: [annotation()],
-    feedback: '反馈',
-    createdAt: '2026-11-17T00:00:00.000Z',
-  })
-  try {
-    await service.reviewPrepare('s1', path, 'r1', '旧版原文')
-    await service.annotationSave('s1', path, [annotation()], pendingOf('r1'))
-    await service.reviewCommit('s1', path, 'r1', '')
-    assert.equal((await service.reviewLatest('s1', path))?.text, '旧版原文')
-
-    // No reviewPrepare for r2: the round lands with snapshotMissing.
-    await service.annotationSave('s1', path, [annotation()], pendingOf('r2'))
-    await service.reviewCommit('s1', path, 'r2', '')
-    assert.equal(await service.reviewLatest('s1', path), null)
-  } finally {
-    await rm(workspace, { recursive: true, force: true })
-  }
+  assert.deepEqual(await service.changeMarks(['doc', 'compose'], '/w/a.md'), { turn: 2, lines: [1], coarse: false })
 })
 
-test('reviewDetach 能清掉 attach 失败留下的孤儿 pending 快照', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'am-review-orphan-'))
-  const service = serviceWith({
-    storageDomain: { open: async () => ({ table: () => createMemoryAnnotationTable() }) },
-    sessions: { get: () => ({ header: { cwd: workspace } }) },
-  })
-  const path = join(workspace, 'a.md')
-  try {
-    await service.reviewPrepare('s1', path, 'orphan', '原文')
-    assert.deepEqual(await service.reviewDetach('s1', path, 'orphan'), { detached: true })
-    await assert.rejects(readFile(join(workspace, '.dsh-active-markdown', 'reviews', 'pending', 'orphan.md'), 'utf8'))
-    assert.deepEqual(await service.reviewDetach('s1', path, 'orphan'), { detached: false })
-  } finally {
-    await rm(workspace, { recursive: true, force: true })
+test('changeMarks 缺少服务、会话或摘要时返回 null', async () => {
+  const withChanges = {
+    summary: () => undefined,
+    diff: async () => undefined,
   }
+  assert.equal(await serviceWith({}).changeMarks(['s1'], '/w/a.md'), null)
+  assert.equal(await serviceWith({ workspaceChanges: withChanges }).changeMarks(['s1'], '/w/a.md'), null)
+  assert.equal(await serviceWith({ sessions: { get: () => liveSession([]) } }).changeMarks(['s1'], '/w/a.md'), null)
+  assert.equal(await serviceWith({
+    sessions: { get: () => liveSession([CHANGE_EVENT]) },
+    workspaceChanges: withChanges,
+  }).changeMarks(['s1'], '/w/a.md'), null)
+
+  const neverLive = serviceWith({
+    sessions: { get: () => undefined },
+    workspaceChanges: {
+      summary: () => ({ turn: 1, cwd: '/w', files: [{ path: 'a.md' }] }),
+      diff: async () => ({ kind: 'text', hunks: [], coarse: false }),
+    },
+  })
+  assert.equal(await neverLive.changeMarks(['s1'], '/w/a.md'), null)
 })
 
-test('reviewPrepare 拒绝空原文', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'am-review-empty-'))
+test('changeMarks 空 id、非法路径与坏 id 都不抛错', async () => {
   const service = serviceWith({
-    storageDomain: { open: async () => ({ table: () => createMemoryAnnotationTable() }) },
-    sessions: { get: () => ({ header: { cwd: workspace } }) },
+    sessions: { get: () => liveSession([CHANGE_EVENT]) },
+    workspaceChanges: {
+      summary: () => ({ turn: 1, cwd: '/w', files: [{ path: 'a.md' }] }),
+      diff: async () => ({ kind: 'text', hunks: [], coarse: false }),
+    },
   })
-  try {
-    await assert.rejects(
-      service.reviewPrepare('s1', join(workspace, 'a.md'), 'r1', ''),
-      (error: unknown) => codeOf(error) === 'activeMarkdown/invalid-request',
-    )
-  } finally {
-    await rm(workspace, { recursive: true, force: true })
-  }
-})
-
-test('reviewCommit 保留发送后新加、未冻结进这一轮的批注', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'am-review-extra-'))
-  const table = createMemoryAnnotationTable()
-  const service = serviceWith({
-    storageDomain: { open: async () => ({ table: () => table }) },
-    sessions: { get: () => ({ header: { cwd: workspace } }) },
-  })
-  const path = join(workspace, 'a.md')
-  const first = annotation()
-  const edited = { ...first, body: '改过的同一批注' }
-  const second = { ...annotation(), id: 'a2', seq: 2 }
-  const pending: PendingReview = {
-    roundId: 'r1',
-    draftAttachmentId: 'd-r1',
-    fileName: 'a-review-r1.md',
-    fileBytes: 10,
-    fileHash: 'f'.repeat(64),
-    sourceHash: 's'.repeat(64),
-    annotations: [first],
-    feedback: '反馈',
-    createdAt: '2026-11-17T00:00:00.000Z',
-  }
-  try {
-    await service.reviewPrepare('s1', path, 'r1', '原文')
-    await service.annotationSave('s1', path, [edited, second], pending)
-    assert.deepEqual(await service.reviewCommit('s1', path, 'r1', ''), { roundId: 'r1', committed: true, snapshotMissing: false })
-    const draft = await service.annotationLoad('s1', path)
-    assert.deepEqual(draft?.annotations.map(item => item.id), ['a1', 'a2'])
-    assert.equal(draft?.annotations[0]?.body, '改过的同一批注')
-    assert.equal(draft?.pending, undefined)
-  } finally {
-    await rm(workspace, { recursive: true, force: true })
-  }
-})
-
-test('reviewCommit 在 pending 快照缺失时仍提交并标 snapshotMissing', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'am-review-missing-'))
-  const table = createMemoryAnnotationTable()
-  const service = serviceWith({
-    storageDomain: { open: async () => ({ table: () => table }) },
-    sessions: { get: () => ({ header: { cwd: workspace } }) },
-  })
-  const path = join(workspace, 'a.md')
-  const pending: PendingReview = {
-    roundId: 'r9',
-    draftAttachmentId: 'd-r9',
-    fileName: 'a-review-r9.md',
-    fileBytes: 10,
-    fileHash: 'f'.repeat(64),
-    sourceHash: 's'.repeat(64),
-    annotations: [annotation()],
-    feedback: '反馈',
-    createdAt: '2026-11-17T00:00:00.000Z',
-  }
-  try {
-    await service.annotationSave('s1', path, [annotation()], pending)
-    const committed = await service.reviewCommit('s1', path, 'r9', '')
-    assert.deepEqual(committed, { roundId: 'r9', committed: true, snapshotMissing: true })
-    assert.equal(await service.annotationLoad('s1', path), null)
-  } finally {
-    await rm(workspace, { recursive: true, force: true })
-  }
+  assert.equal(await service.changeMarks([], '/w/a.md'), null)
+  assert.equal(await service.changeMarks(['  '], '/w/a.md'), null)
+  assert.equal(await service.changeMarks(['s1'], 'relative.md'), null)
 })
 
 test('模型失败以 Remote 错误码返回', async () => {

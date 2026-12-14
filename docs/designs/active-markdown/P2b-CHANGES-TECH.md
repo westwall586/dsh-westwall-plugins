@@ -1,6 +1,6 @@
 # Active Markdown P2b 技术方案：块级更新标记
 
-> 状态：设计定稿（2026-11-18，评审 2），已实现（2026-11-18）；Web 版实机复核通过，桌面版待复核。定位见 [POSITIONING.md](POSITIONING.md)，阶段见 [ROADMAP.md](ROADMAP.md)，批注与旧版快照见 [P2-ANNOTATION-TECH.md](P2-ANNOTATION-TECH.md)。
+> 状态：设计定稿（2026-11-18，评审 2），已实现（2026-11-18）；Web 版实机复核通过，桌面版待复核。第 3–12 节的快照基线与块级 diff 已于 2026-12-14 整体删除，改由 DSH 自己的按轮变更记录驱动，见第 13 节；定位见 [POSITIONING.md](POSITIONING.md)，阶段见 [ROADMAP.md](ROADMAP.md)，批注与旧版快照见 [P2-ANNOTATION-TECH.md](P2-ANNOTATION-TECH.md)。
 >
 > 本文只覆盖 P2b：把「上次发送反馈时的全文快照」当作基线，在文件被改过后标出需要读的地方。批注、附件、发送判定、旧版快照已在 P2a 完成，本文不改它们的行为，只加一个只读的基线读取接口、一层块级 diff，以及一个最小目录。
 >
@@ -352,3 +352,29 @@ const [tocOpen, setTocOpen] = useState(false)
 - 实现偏差：代码块外壳原本用 `background` 简写设置底色，会覆盖更新标记的背景层；改为 `background-color` 后代码块与表格使用同一种标记。
 - 2026-11-19 复核：组件原来的页边竖条被卡片自己的 `overflow: hidden` 裁掉，正文里看不到。先试过把竖条画进组件头部，视觉上贴在卡片内侧、和正文的页边刻度不一致，最终给卡片加一层 `.am-component-slot` 把 `data-diff` 与竖条移到卡片外，位置与文本块一致、按组件标题行对齐。目录圆点从条目文本前移到条目右端，更新行不再比普通行多缩进 12px。
 - Browser 复核：用一份含 H1–H6、表格、代码、链接、移动块与删除块的文档，人工写入一份已发送轮次快照，在 Web 版预览里核对 6 处更新、单一标记、目录 4 个章节点、跳转、关闭后刷新恢复、文件再次变化后计数变为 8、改回基线后归零、未发送附件时隐藏、移除附件后恢复、译文视图隐藏。附件在 Web profile 的上传失败是 P2a 既有环境问题，本轮未改。
+
+## 13. 2026-12-14：改为原生按轮变更
+
+**起因。** 旧基线要求先发一轮反馈，才有一份可比较的全文快照。阅读者常常不发反馈，只在输入框里说几句话让 Agent 改文件，于是标记要么不出现，要么跨多轮累积。同一套判定还有若干静默失效路径：未发送的待发送记录会一直压住标记，附件被手动移除后 committer 可能永远不解除记录，`workingDirectory` 变化会让旧轮次读不到，最新一轮快照缺失时整轮不显示。
+
+**结论。** 标记与底层对齐，直接读 DSH 自己的按轮变更记录，不再保存任何全文基线。
+
+| 项 | 结论 |
+|---|---|
+| 数据源 | 只读 `ctx.workspaceChanges`（summary 与 diff）与 live Session 的 `workspace/changes` 事件，无回退 |
+| 选轮 | 最近一次**列出本文档**的顶层轮次；在文档会话与输入框会话之间按事件时间取最新 |
+| 粒度 | 行级。hunk 里 `+` 行前进并标记，` ` 行只前进，`-` 行不前进 |
+| 计数 | 行落在某个顶层块范围内即该块「更新」；计数仍按块 |
+| 显示 | 行号换主题色并加粗；删掉左侧 3px 刻度 |
+| coarse | 行比较超时时标每个顶层块的起始行号 |
+| 删除 | 不标记、不计数 |
+| 触发 | 页面就绪、文档换版、`useSession(state => state.running)` 由 true 变 false |
+| 存储 | 工作区不再写 `reviews/`；配置存储只留批注草稿与翻译缓存 |
+
+**接口。** Host 新增 `src/changes.ts`：窄端口 `ChangeMarksSources`（`events` / `summary` / `diff`）与两个纯函数 `changedLinesOf`、`newestChangeMarks`，Remote 方法 `changeMarks(sessionIds, path)` 返回 `{ turn, lines, coarse }` 或 `null`。轮次比对要求 `file.path`（相对 `summary.cwd` 或绝对）与文档绝对路径在 realpath 后相等，符号链接与大写盘符不再误判。
+
+**删除。** Host 的 `src/annotate/reviews.ts`、轮次 schema、`requireRoundId`、四个 `review*` 方法、5 轮 / 30 天 / 50 MiB 清理；客户端的基线取数、待发送抑制、`diffBlocks` 与整套块语义键和 Myers 匹配。发送判定保留，但只用于清空已发送批注；`notes.commit` 改为本地移除并落盘，不再调 Host。
+
+**失去的保证。** Host 重启后旧轮次没有标记。标记只在轮次结束时出现，流式写文件的过程中没有。git 快照超时、无 git 时的 shell 改动、超过 2 MiB 的文件都不记录。行级比较不再消解移动，重排段落会被标成变更。行号按轮次结束时的文件计算，之后的外部改动会让标记偏移。
+
+**保留。** 章节更新点、工具栏计数与跳转、`am-diff-flash` 的短暂高亮沿用块级状态，行为不变。

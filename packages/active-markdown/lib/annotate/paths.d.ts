@@ -13,8 +13,5 @@ export declare function requireSessionId(sessionId: unknown): string;
  * 会随工作目录变化，不能让两份草稿抢同一个键。
  */
 export declare function canonicalDocumentPath(path: unknown): string;
-/** 审阅轮次 id：短、稳定，sanitize 后仍能放进文件名。 */
-export declare const ROUND_ID_PATTERN: RegExp;
-export declare function requireRoundId(value: unknown): string;
 /** 一份草稿的 domain 记录键。 */
 export declare function draftKeyOf(sessionId: unknown, path: unknown): string;

@@ -1,13 +1,13 @@
 import { RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol';
-import { AnnotationError, canonicalDocumentPath, requireRoundId, requireSessionId } from "./annotate/paths.js";
+import { AnnotationError, canonicalDocumentPath, requireSessionId } from "./annotate/paths.js";
 import { openAnnotationStore, } from "./annotate/store.js";
 import { exposeActiveMarkdown } from "./shell-path.js";
 import { registerSkillProvider } from "./skill-provider.js";
-import { createReviewStore, nodeReviewFiles, } from "./annotate/reviews.js";
+import { newestChangeMarks, } from "./changes.js";
 import { createTranslationCache, openCacheStore, } from "./translate/cache.js";
 import { LANGUAGES } from "./translate/language.js";
 import { PROMPT_VERSION } from "./translate/prompt.js";
-import { MAX_TEXT_BYTES, translateRequest, TranslateError, } from "./translate/request.js";
+import { translateRequest, TranslateError, } from "./translate/request.js";
 import { Config, configSnapshot } from "./settings.js";
 import { createTranslationStore, nodeFiles, } from "./translate/store.js";
 import { editCheck as checkEditable, writeText as writeDocument, } from "./edit/write.js";
@@ -140,82 +140,49 @@ export default class ActiveMarkdown extends TypertRemoteService {
     async annotationPending(sessionId) {
         return this.callAnnotation(async () => (await this.annotation()).pending(sessionId));
     }
-    /** Write the pending full-text snapshot the annotation round was based on. */
-    async reviewPrepare(sessionId, path, roundId, text) {
-        return this.callAnnotation(async () => {
-            if (typeof text !== 'string' || text === '') {
-                throw new AnnotationError('invalid-request', '缺少原文');
-            }
-            if (Buffer.byteLength(text, 'utf8') > MAX_TEXT_BYTES) {
-                throw new AnnotationError('invalid-request', `原文超过 ${MAX_TEXT_BYTES / 1024 / 1024} MiB`);
-            }
-            return this.reviews().prepare({
-                sessionId: requireSessionId(sessionId),
-                path,
-                roundId,
-                text,
-            });
-        });
-    }
     /**
-     * Promote the pending snapshot, write the round metadata and delete the
-     * draft. A missing pending snapshot is not a failure: the round is marked
-     * `snapshotMissing` and the send is allowed to complete.
+     * The lines the most recent turn that touched this document added or rewrote,
+     * chosen across the document's session and the composer's session. A missing
+     * change record is not an error: the reader gets null and shows no marks.
      */
-    async reviewCommit(sessionId, path, roundId, sentText) {
-        return this.callAnnotation(async () => {
-            const session = requireSessionId(sessionId);
-            const canonical = canonicalDocumentPath(path);
-            const round = requireRoundId(roundId);
-            const annotations = await this.annotation();
-            const draft = await annotations.load({ sessionId: session, path: canonical });
-            const view = await this.reviews().commit({
-                sessionId: session,
-                path: canonical,
-                roundId: round,
-                pending: draft?.pending ?? null,
-                sentText: textField(sentText),
-            });
-            if (view.committed && draft?.pending?.roundId === round) {
-                const sent = new Map(draft.pending.annotations.map(annotation => [annotation.id, JSON.stringify(annotation)]));
-                const remaining = draft.annotations.filter(annotation => sent.get(annotation.id) !== JSON.stringify(annotation));
-                if (remaining.length === 0) {
-                    await annotations.clear({ sessionId: session, path: canonical });
+    async changeMarks(sessionIds, path) {
+        try {
+            const changes = this.serviceOf('workspaceChanges');
+            const sessions = this.serviceOf('sessions');
+            if (changes === null || sessions === null || !Array.isArray(sessionIds))
+                return null;
+            const ids = [];
+            for (const raw of sessionIds) {
+                try {
+                    ids.push(requireSessionId(raw));
                 }
-                else {
-                    // Annotations added or changed after the frozen round are a new, unsent draft.
-                    await annotations.save({ sessionId: session, path: canonical, annotations: remaining, pending: null });
+                catch {
+                    // One malformed id must not hide the other session's record.
                 }
             }
-            return view;
-        });
-    }
-    /** Clear one matching pending record and its snapshot; annotations stay. */
-    async reviewDetach(sessionId, path, roundId) {
-        return this.callAnnotation(async () => {
-            const session = requireSessionId(sessionId);
+            if (ids.length === 0)
+                return null;
             const canonical = canonicalDocumentPath(path);
-            const round = requireRoundId(roundId);
-            const annotations = await this.annotation();
-            const draft = await annotations.load({ sessionId: session, path: canonical });
-            if (draft?.pending?.roundId !== round) {
-                // An attach can fail before its pending record is saved; removing the
-                // orphan snapshot by round id keeps a retry from inheriting stale text.
-                return this.reviews().detach({ sessionId: session, roundId: round });
-            }
-            await this.reviews().detach({ sessionId: session, roundId: round });
-            await annotations.save({
-                sessionId: session,
-                path: canonical,
-                annotations: draft.annotations,
-                pending: null,
-            });
-            return { detached: true };
-        });
-    }
-    /** The newest committed round's full text, or null when it cannot baseline a diff. */
-    async reviewLatest(sessionId, path) {
-        return this.callAnnotation(() => this.reviews().latest({ sessionId, path }));
+            return await newestChangeMarks({
+                events: (sessionId) => {
+                    const session = sessions.get(sessionId);
+                    if (session === undefined || typeof session.ownEvents !== 'function')
+                        return [];
+                    try {
+                        return session.ownEvents().filter(event => event.type === 'workspace/changes');
+                    }
+                    catch {
+                        return [];
+                    }
+                },
+                summary: (sessionId, seq) => changes.summary(sessionId, seq),
+                diff: (sessionId, seq, index, signal) => changes.diff(sessionId, seq, index, signal),
+            }, ids, canonical, new AbortController().signal);
+        }
+        catch {
+            // A disposed session or an unreadable snapshot leaves the UI unmarked.
+            return null;
+        }
     }
     /** Whether this session may edit the file, and the version a guarded save must send back. */
     async editCheck(sessionId, path, bytes) {
@@ -280,7 +247,6 @@ export default class ActiveMarkdown extends TypertRemoteService {
     fileStoreValue;
     cacheValue;
     annotationValue;
-    reviewValue;
     fileStore() {
         this.fileStoreValue ??= createTranslationStore({
             files: nodeFiles,
@@ -293,14 +259,6 @@ export default class ActiveMarkdown extends TypertRemoteService {
     annotation() {
         this.annotationValue ??= openAnnotationStore(this.serviceOf('storageDomain'), { now: () => new Date() });
         return this.annotationValue;
-    }
-    reviews() {
-        this.reviewValue ??= createReviewStore({
-            files: nodeReviewFiles,
-            workspaceOf: (sessionId) => this.workspaceOf(sessionId),
-            now: () => new Date(),
-        });
-        return this.reviewValue;
     }
     cache() {
         this.cacheValue ??= openCacheStore(this.serviceOf('storageDomain')).then((store) => createTranslationCache({
@@ -398,7 +356,7 @@ function textField(value) {
 const METHODS = [
     'describe', 'translate', 'cacheGet', 'cachePut', 'translationSave', 'translationLoad',
     'annotationLoad', 'annotationSave', 'annotationClear', 'annotationPending',
-    'reviewPrepare', 'reviewCommit', 'reviewDetach', 'reviewLatest',
+    'changeMarks',
     'editCheck', 'writeText',
 ];
 Object.defineProperty(ActiveMarkdown.prototype, '@deepseek-ai/dsh-typert-protocol/remote-methods', {

@@ -11,7 +11,7 @@ import type { Context } from '@deepseek-ai/cordis';
 import { TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol';
 import { type AnnotationSaveView } from './annotate/store.ts';
 import type { Annotation, AnnotationDraft, PendingReview } from './annotate/schema.ts';
-import { type ReviewCommitView, type ReviewDetachView, type ReviewLatestView, type ReviewPrepareView } from './annotate/reviews.ts';
+import { type ChangeMarksView } from './changes.ts';
 import { type CachedTranslation, type CachePutView } from './translate/cache.ts';
 import { type DescribeView, type TranslateView } from './translate/request.ts';
 import { type TranslationLoadView, type TranslationSaveView } from './translate/store.ts';
@@ -52,18 +52,12 @@ export default class ActiveMarkdown extends TypertRemoteService {
     annotationClear(sessionId: string, path: string): Promise<Record<string, never>>;
     /** Every draft of one session that holds a pending attachment. */
     annotationPending(sessionId: string): Promise<AnnotationDraft[]>;
-    /** Write the pending full-text snapshot the annotation round was based on. */
-    reviewPrepare(sessionId: string, path: string, roundId: string, text: string): Promise<ReviewPrepareView>;
     /**
-     * Promote the pending snapshot, write the round metadata and delete the
-     * draft. A missing pending snapshot is not a failure: the round is marked
-     * `snapshotMissing` and the send is allowed to complete.
+     * The lines the most recent turn that touched this document added or rewrote,
+     * chosen across the document's session and the composer's session. A missing
+     * change record is not an error: the reader gets null and shows no marks.
      */
-    reviewCommit(sessionId: string, path: string, roundId: string, sentText: string): Promise<ReviewCommitView>;
-    /** Clear one matching pending record and its snapshot; annotations stay. */
-    reviewDetach(sessionId: string, path: string, roundId: string): Promise<ReviewDetachView>;
-    /** The newest committed round's full text, or null when it cannot baseline a diff. */
-    reviewLatest(sessionId: string, path: string): Promise<ReviewLatestView | null>;
+    changeMarks(sessionIds: string[], path: string): Promise<ChangeMarksView | null>;
     /** Whether this session may edit the file, and the version a guarded save must send back. */
     editCheck(sessionId: string, path: string, bytes: number): Promise<EditCheckResult>;
     /** Write one edited document; a missing service or session is a status, never a rejection. */
@@ -80,10 +74,8 @@ export default class ActiveMarkdown extends TypertRemoteService {
     private fileStoreValue?;
     private cacheValue?;
     private annotationValue?;
-    private reviewValue?;
     private fileStore;
     private annotation;
-    private reviews;
     private cache;
     private editFacility;
     /**

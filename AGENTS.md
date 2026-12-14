@@ -9,6 +9,7 @@
 - 公开开源仓库：文档面向用户，不记录个人身份信息、凭据或本机路径
 - 插件各自独立版本、独立发布；未打磨的插件走本地 `link:` 或 GitHub 固定 commit，不占用 npm 版本
 - 安装目标是用户的 DSH profile（桌面版或 Web 版）；插件不修改 DSH 源码，只通过 bundle patch 挂载
+- DSH 源码只读参考、放在仓库外（`DSH_SOURCE`）；本仓库不带 submodule 与源码副本，构建和 CI 都不依赖它
 - 兼容范围由每个包的 `peerDependencies` 与 `dsh.engines.dsh` 声明，安装与启动各校验一次；文档不写死基线，用命令查（见下）
 - 发布是显式动作、由 tag 门控，CI 必须先绿；不自动全量发布
 - 单人维护、单机开发
@@ -29,6 +30,7 @@
 - 聚合清单是生成物：根 `cordis.patch.yml` 与根 `dependencies` 由 `pnpm aggregate` 生成，**禁止手改**
 - **根包与子包不得同时安装**，否则同一行挂两次，启动报 `duplicate loader entry id`
 - 发布只针对打磨到位的包，tag 形如 `dsh-<name>@<version>`；一个 tag 只发一个包
+- **DSH 源码不入库**：不新增 submodule、不复制或软链上游源码。读实现用 `$DSH_SOURCE` 指向的本地检出，版本对齐 `dsh --version` 对应的 `dsh-v<version>` tag；它只读，文档里不写本机绝对路径
 - 公开仓库：文档与代码里不写邮箱、账号凭据、token、本机绝对路径
 - 提交信息用 Conventional Commits
 - **默认在 worktree 上开发，自测通过就合 `main`**：代码改动在 `.agents/worktrees/<任务>` 的 `feat/<name>-<短描述>` 分支上做，从最新 `main` 拉出。主 checkout 只跑桌面端与发布，不放半成品：桌面 App 的插件是 `link:` 到它的，半成品会在下次重启时被用户看到
@@ -43,6 +45,7 @@
 ```bash
 # 查版本基线：工具版本 + 各包声明的 DSH 兼容区间（不要从文档里读死版本号）
 node -v && pnpm -v && dsh --version
+echo "$DSH_SOURCE" && git -C "$DSH_SOURCE" describe --tags  # 源码 tag 应与 dsh --version 对齐
 node -e 'const fs=require("fs");for(const d of fs.readdirSync("packages")){const f="packages/"+d+"/package.json";if(!fs.existsSync(f))continue;const p=JSON.parse(fs.readFileSync(f,"utf8"));console.log(p.name,p.peerDependencies?.["@deepseek-ai/dsh"]??"-")}'
 
 # 日常

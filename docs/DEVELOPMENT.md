@@ -28,50 +28,33 @@ CI 会自动拦住常见错误（聚合清单过期、产物没入库、类型�
 ├── packages/<name>/      # 一个插件包 = 一个可独立安装的 bundle
 ├── templates/hello/      # 新插件蓝本
 ├── scripts/              # aggregate（生成聚合清单）、create-plugin（脚手架）
-├── deepseek-harness/     # submodule：DSH 上游源码，只读参考
 └── docs/                 # 本文档、发布流程、设计决定
 ```
 
-## 上游源码（只读参考）
+## DSH 源码（仓库外，只读参考）
 
-`deepseek-harness/` 是 DSH 上游仓库的 submodule，浅克隆，只用来读实现、查 API；
-它不参与 `packages/*` 的构建与发布，CI 也不初始化它。**不要修改它，也不要在子模块里提交。**
+本仓库**不携带** DSH 源码：`deepseek-harness/` submodule 已移除，仓库里没有源码副本、没有 gitlink，
+构建与 CI 都不依赖上游源码。原因：submodule 把上游仓库钉进插件仓库，版本容易与桌面端脱节，
+CI 还得多一步跳过。
 
-源码版本跟本机安装的 DSH 保持一致，不追上游最新：上游 tag 形如 `dsh-v<version>`，
-`<version>` 直接取自 `dsh --version`（如 `0.2.2-rc.3` → `dsh-v0.2.2-rc.3`）。
+读实现、查 API 时用仓库外的本地检出：
 
-首次检出（按 tag 浅克隆，只拉这一版）：
+- 位置由 `DSH_SOURCE` 环境变量指向（维护者机器上是
+  `~/Developer/OpenSourceCollect/sources/deepseek-harness`）
+- 版本跟本机安装的 DSH 一致，不追上游最新：上游 tag 形如 `dsh-v<version>`，
+  `<version>` 直接取自 `dsh --version`（如 `0.3.0-rc.1` → `dsh-v0.3.0-rc.1`）
+- **只读**：不修改它、不在里面提交；不要把它复制或软链进本仓库，也不要重新登记成 submodule
 
-```sh
-V=$(dsh --version)
-git submodule init                            # 只登记 url，不拉对象
-git clone --depth 1 --branch "dsh-v$V" \
-  git@github.com:deepseek-ai/deepseek-harness.git deepseek-harness
-git submodule absorbgitdirs deepseek-harness  # 内嵌 .git 收进 .git/modules
-```
-
-**不要用 `git submodule update --init` 做首次检出**：父仓库钉的 commit 是 tag tip，不是默认分支 tip，
-`.gitmodules` 的 `shallow = true` 对这次补拉不生效，git 会按 SHA 拉全量历史（200MB+），
-既慢又违背“只读参考”。检出后 `git submodule status` 不应带 `+` 前缀（指针与 tag 一致）。
-
-本机 DSH 升级后，只切 tag、不 unshallow：
+核对与切换版本（浅克隆只拉需要的 tag）：
 
 ```sh
-cd deepseek-harness
-git fetch --depth 1 origin tag dsh-v<version>
-git checkout --detach dsh-v<version>
-cd ..
+dsh --version
+git -C "$DSH_SOURCE" describe --tags        # 应输出 dsh-v<version>
+git -C "$DSH_SOURCE" fetch --depth 1 origin tag "dsh-v<version>"
+git -C "$DSH_SOURCE" checkout --detach "dsh-v<version>"
 ```
 
-切换后父仓库会显示 submodule 指针变化。想把这版源码记进历史，就提交这个指针：
-
-```sh
-git add deepseek-harness
-git commit -m "chore: bump dsh source to dsh-v<version>"
-```
-
-只想本地看、不想让父仓库变脏，可以 `git config submodule.deepseek-harness.ignore all`。
-需要更早的历史时，在子模块里执行 `git fetch --unshallow`（会补全完整历史，体积较大）。
+需要记录“当时读的是哪一版”时，写 tag 名，不写本机绝对路径。
 
 ## 常用命令
 

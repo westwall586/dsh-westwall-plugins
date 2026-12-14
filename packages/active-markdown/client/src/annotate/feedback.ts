@@ -68,12 +68,15 @@ export function renderQuote(input: QuoteInput): string {
   const lines = [
     input.title,
     '',
-    reviewMarker(input.roundId),
-    `source: ${input.sourcePath}`,
-    ...(input.editedSinceOpen === true ? ['本文件已被用户修改，请重新读取。'] : []),
-    '',
   ]
   for (const annotation of resolvable) lines.push(...entryOf(annotation, false), '')
   for (const annotation of changed) lines.push(...entryOf(annotation, true), '')
+  // The record goes last: the composer and the sent-quote chip show the text's
+  // opening, so the marker must not be the first thing a reader sees.
+  lines.push(
+    reviewMarker(input.roundId),
+    `source: ${input.sourcePath}`,
+    ...(input.editedSinceOpen === true ? ['本文件已被用户修改，请重新读取。'] : []),
+  )
   return lines.join('\n').replace(/\n+$/u, '')
 }

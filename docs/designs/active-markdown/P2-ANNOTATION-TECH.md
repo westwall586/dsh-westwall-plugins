@@ -257,9 +257,6 @@ interface ComponentDefinition {
 ```text
 批注 · example.md · 2 条
 
-dsh-active-markdown-review: <roundId>
-source: docs/example.md
-
 行号：42-44
 原文：
 > 原文第一行
@@ -274,20 +271,23 @@ source: docs/example.md
 
 意见：
 > 表格第三列的时间范围不对
+
+dsh-active-markdown-review: <roundId>
+source: docs/example.md
 ```
 
 - `roundId` 是短随机串，只含 `[a-z0-9]`。
 - 标记行必须原样保留：草稿存在性判定与发送兜底都按 `dsh-active-markdown-review: <roundId>` 匹配。
-- 首行是标题，不是标记；会话里的引用卡片显示首行。
+- 首行是标题，记录放最后：会话里的引用卡片显示正文开头，标记不能出现在那里。
 - 没有 `文件路径：` 行，没有结尾指令，路径只出现在 `source:` 一次。
 - 原文与意见按行加 `> `；无法定位的条目排最后，行号后注明「原文可能已变化」。
-- 加入对话后原文被改过时，`source:` 下一行提示「本文件已被用户修改，请重新读取。」
+- 加入对话后原文被改过时，提示行紧跟在末尾的 `source:` 后：「本文件已被用户修改，请重新读取。」
 - 末尾空行去掉。
 
 ### 6.3 加入对话
 
 - 组件拿到 slot 的 `inputActions.insertQuote(text, summary)`。
-- `summary` 是 `{ label, title, detail?, body }`：`label` 是抽屉标题，`title` 是工作区显示路径，`detail` 是条数，`body` 是引用首行的人类标题。
+- `summary` 是 `{ label, title, detail?, body }`：`label` 是抽屉标题，`title` 是工作区显示路径，`detail` 是条数，`body` 是「文档名 · N 条」（不再重复 label 里的「批注」两个字）。
 - 先写 `pendingReview`，再调用 `insertQuote`；`insertQuote` 返回 false 时回滚 pending，返回拒绝，保留批注。
 - 不调用 `inputActions.submit()`，不自动发送。
 - 没有附件通道可退：输入框不支持 `insertQuote` 时明确报错。

@@ -134,8 +134,8 @@ test('插入的文本以人类标题开头并带标记行，摘要与文本首�
   assert.ok(quote !== undefined)
   const lines = quote.text.split('\n')
   assert.equal(lines[0], '批注 · a.md · 1 条')
-  assert.equal(lines[2], 'dsh-active-markdown-review: jjjjjjjj')
-  assert.equal(lines[3], 'source: docs/a.md')
+  assert.equal(lines.at(-2), 'dsh-active-markdown-review: jjjjjjjj')
+  assert.equal(lines.at(-1), 'source: docs/a.md')
   assert.deepEqual(quote.summary, {
     label: '批注',
     title: 'docs/a.md',

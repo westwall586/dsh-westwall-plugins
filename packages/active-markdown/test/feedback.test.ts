@@ -46,9 +46,6 @@ test('引用文本与模板逐行一致：首行标题、标记行、来源与�
   assert.equal(content, [
     TITLE,
     '',
-    'dsh-active-markdown-review: ab12cd34',
-    'source: packages/active-markdown/README.md',
-    '',
     '行号：12-14',
     '原文：',
     '> 原文一',
@@ -56,6 +53,9 @@ test('引用文本与模板逐行一致：首行标题、标记行、来源与�
     '',
     '意见：',
     '> 意见一',
+    '',
+    'dsh-active-markdown-review: ab12cd34',
+    'source: packages/active-markdown/README.md',
   ].join('\n'))
 })
 
@@ -70,7 +70,8 @@ test('首行是人类标题而不是标记，来源路径只出现一次', () =>
   const lines = content.split('\n')
   assert.equal(lines[0], TITLE)
   assert.match(lines[0] ?? '', /^批注 · README\.md · 1 条$/)
-  assert.equal(lines[2], 'dsh-active-markdown-review: r1ab2')
+  assert.equal(lines.at(-2), 'dsh-active-markdown-review: r1ab2')
+  assert.equal(lines.at(-1), `source: ${sourcePath}`)
   assert.equal(content.includes('文件路径：'), false)
   assert.equal(content.split(sourcePath).length - 1, 1)
   assert.equal(content.includes('请根据以上反馈修改该文件'), false)
@@ -115,7 +116,7 @@ test('单行批注的行号不带范围', () => {
   assert.equal(content.includes('行号：7-7'), false)
 })
 
-test('原文已被用户修改时，提示行紧跟在 source 行后', () => {
+test('原文已被用户修改时，提示行紧跟在末尾的 source 行后', () => {
   const content = renderQuote({
     title: TITLE,
     roundId: 'r1',
@@ -124,8 +125,8 @@ test('原文已被用户修改时，提示行紧跟在 source 行后', () => {
     editedSinceOpen: true,
   })
   const lines = content.split('\n')
-  assert.equal(lines[3], 'source: docs/a.md')
-  assert.equal(lines[4], '本文件已被用户修改，请重新读取。')
+  assert.equal(lines.at(-2), 'source: docs/a.md')
+  assert.equal(lines.at(-1), '本文件已被用户修改，请重新读取。')
 })
 
 test('末尾空行被去掉，正文不以换行结束', () => {

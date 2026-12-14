@@ -111,7 +111,10 @@
 [data-active-markdown] .am-line-no[data-change] {
   color: var(--dsw-alias-brand-primary);
   opacity: 1;
-  font-weight: 600;
+  /* A mono face may ship only 400 and 700, so the heavier weight has to be the
+     one it actually has; synthesis covers a face with neither. */
+  font-weight: 700;
+  font-synthesis: weight;
 }
 
 [data-active-markdown] .am-diff-flash .am-line-no[data-change] {

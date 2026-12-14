@@ -14,7 +14,7 @@
 
 - 不教标准 Markdown。front matter、标题、链接、表格、代码块都没有契约。
 - 不做写作引导。场景技能的内容约定不在本包。
-- 不校验没有语法的构造（markmap、callout）。
+- 不校验没有语法的构造（markmap）；callout 只做结构检查，不做语法检查。
 - 不把渲染组件（table、code）暴露到命令行。
 - 不提供 `--help`。参数少且无互斥，裸命令即完整用法。
 - 不接管用户的 shell 配置：只在配置里写一段带标记的 PATH 块，移除时删掉，其他内容不动。
@@ -33,12 +33,12 @@
 
 | id | 语法 | 有校验 | 说明文件 |
 |---|---|---|---|
-| callout | `> [!type] 标题` | 否 | `extensions/callout.md` |
+| callout | `> [!type] 标题` | 是（结构） | `extensions/callout.md` |
 | mermaid | ```` ```mermaid ```` | 是（mermaid） | `extensions/mermaid.md` |
 | markmap | ```` ```markmap ```` / ```` ```mindmap ```` | 否 | `extensions/markmap.md` |
 | math | `$…$` / `$$…$$` / ```` ```math ```` | 是（katex） | `extensions/math.md` |
 
-“有校验”指构造内部存在解析器能判定的错误。markmap 的输入任何 Markdown 都合法，callout 的标记本身是一段合法引用，所以两者不进校验器。
+“有校验”指该扩展有校验器。markmap 的输入任何 Markdown 都合法；callout 的标记本身是一段合法引用，没有解析器能判定的语法错误，所以只查结构（标记位置与正文存在性），不查语法。
 
 ## 3. 分层与依赖方向
 
@@ -291,7 +291,7 @@ JSON 里的 `message` 与人类可读格式一致，不带行号与源码回显�
 **尺寸**：`mermaid.parse` 不检查 `maxTextSize`、`maxEdges`（实测：3.4KB 流程图通过，`maxTextSize: 200`
 时仍通过）。所以校验器自己判：单个 mermaid 块内容超过 `MERMAID_CONFIG.maxTextSize` 字符 →
 `mermaid/too-large`（error）。`maxEdges` 不判——它只作用于布局，判定需要图的内部结构，绑定 mermaid
-内部实现不划算；这条写进承诺边界（§6.4）。
+内部实现不划算；这条写进承诺边界（§6.5）。
 
 **惰性**：没有 mermaid 块时不加载 `mermaid-check.mjs`，不付 DOM 与解析器的启动成本。
 
@@ -307,15 +307,30 @@ JSON 里的 `message` 与人类可读格式一致，不带行号与源码回显�
 
 - 消息用 `error.rawMessage`（不含 `KaTeX parse error:` 前缀和位置后缀），压成一行。
 - 行内公式的列号按行内内容计；该行位于列表或引用前缀里时可能与原始列号有偏移，这是可接受的精度，
-  文档写明即可（见 §6.4）。
-- 没有 `validate` 的扩展不写校验器；`CALLOUT_TYPES` 与 `markmap` 不校验。
+  文档写明即可（见 §6.5）。
+- 没有 `validate` 的扩展不写校验器；markmap 不校验。
 
-### 6.4 承诺边界
+### 6.4 callout
 
-**通过 = 我们覆盖的两类构造都能被对应解析器解析。** 不等于渲染一定成功，具体不覆盖：
+callout 没有解析器能判定的语法错误，校验器只查结构；三条诊断都是 warning，`validate` 仍退出 0：
+
+| code | 触发条件 |
+|---|---|
+| `callout/empty-body` | 解析出的 callout 没有任何正文块 |
+| `callout/marker-not-first` | 标记出现在引用块首个内容行之后，整块按普通引用渲染 |
+| `callout/not-top-level` | 合法标记位于列表项或另一层引用里的引用块首行；解析器只认顶层引用 |
+
+- 行号是标记所在的源文件行；列号是原始行里 `[!` 的 1-based 位置，找不到时为 `-`。
+- 以下情况不报：未知类型（§15 第 2 条）、`]` 后紧跟 `-`/`+` 的折叠语法、围栏代码块里的示例。
+- 嵌套引用里的标记只报 `callout/not-top-level`，不再叠加 `callout/marker-not-first`。
+
+### 6.5 承诺边界
+
+**通过 = mermaid 与 math 能被对应解析器解析，且没有 error 级诊断。** callout 只产 warning，不改变退出码；这不等于渲染一定成功，具体不覆盖：
 
 - `maxEdges` 超限（布局阶段才判定）；
-- markmap、callout 与标准 Markdown 的排版问题；
+- markmap 与标准 Markdown 的排版问题；
+- callout 只查标记位置与正文存在性，不查排版与标题内容；
 - 渲染期资源失败（字体、图标、主题）；
 - 行内公式在列表/引用前缀里的精确列号。
 

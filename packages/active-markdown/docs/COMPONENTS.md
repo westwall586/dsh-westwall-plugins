@@ -200,7 +200,7 @@ export const COMPONENT_REGISTRY: Record<ComponentKind, ComponentDefinition>
 
 ## 10. 校验器
 
-- 只给 `validate` 非空的扩展写；没有语法错误的构造（markmap、callout）不写。
+- 只给 `validate` 非空的扩展写；没有语法错误的构造（markmap）不写。callout 不查语法，只查结构：标记位置与正文存在性。
 - 输入：整份文档（校验器内部按块分派）；输出：诊断数组，每条含 `severity`、`code`、`line`、`column`、`message`。
 - 块一律来自渲染器的 `parseDocument`——校验器不得另写解析器。
 - 行号约定：

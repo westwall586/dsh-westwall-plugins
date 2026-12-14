@@ -7,6 +7,7 @@
  *   node scripts/release.mjs --tag dsh-hello@0.1.0 --publish   # 校验通过后发布该包
  *
  * 只处理形如 dsh-<name>@<version> 的 tag；一个 tag 只对应一个包。
+ * 发布用 npm CLI（OIDC trusted publishing 需要 npm ≥ 11.5.1），不用 pnpm publish。
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -63,9 +64,9 @@ console.log(`[release] ✓ ${pkg.name}@${version}`)
 if (!publish) process.exit(0)
 
 console.log(`[release] 发布 ${pkg.name}@${version} …`)
-const result = spawnSync('pnpm', ['--filter', pkg.name, 'publish', '--access', 'public', '--no-git-checks'], {
-  cwd: root,
+const result = spawnSync('npm', ['publish', '--access', 'public'], {
+  cwd: pkgDir,
   stdio: 'inherit',
 })
-if (result.status !== 0) fail(`pnpm publish 失败（退出码 ${result.status}）`)
+if (result.status !== 0) fail(`npm publish 失败（退出码 ${result.status}）`)
 console.log(`[release] ✓ 已发布 ${pkg.name}@${version}；registry 可见性可能延迟 1–2 分钟`)

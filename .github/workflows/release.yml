@@ -29,7 +29,8 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-          registry-url: https://registry.npmjs.org
+          # 故意不设 registry-url：它会往 .npmrc 写一个占位的 NODE_AUTH_TOKEN，
+          # 让客户端改用静态 token 而不是 OIDC 交换。这里只走 trusted publishing。
 
       - run: pnpm install --frozen-lockfile
 
@@ -45,6 +46,7 @@ jobs:
         if: vars.PUBLISH_ENABLED == 'true'
         env:
           TAG: ${{ inputs.tag || github.ref_name }}
+          NODE_AUTH_TOKEN: ''
         run: node scripts/release.mjs --tag "$TAG" --publish
 
       - name: 未开启发布时的提示

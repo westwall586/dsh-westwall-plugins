@@ -79,6 +79,12 @@ git push origin dsh-<name>@<version>
 推 tag 后由 `.github/workflows/release.yml` 校验并发布（需仓库变量 `PUBLISH_ENABLED=true`；
 未开启时 workflow 只做校验，不发布）。
 
+发布这一步走 **npm CLI**（`npm publish`），pnpm 只负责安装与构建：pnpm 11.3 的 OIDC 交换在
+npm 侧会返回 404，换 npm CLI（Node 24 自带 ≥ 11.5.1）才是 npm 官方支持的路子。
+所以 trusted publisher 配置里必须勾选 **Allow `npm publish`**——只允许 stage publish 的信任
+会让发布被 404 拒掉；workflow 里也不要给 setup-node 设 `registry-url`，它写进去的占位
+`NODE_AUTH_TOKEN` 会让客户端放弃 OIDC。
+
 ## 发布后验证
 
 ```sh

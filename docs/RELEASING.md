@@ -28,6 +28,12 @@
    - Repository：`westwall586/dsh-westwall-plugins`
    - Workflow：`release.yml`
    - Environment：留空（除非使用了 GitHub Environment）
+   - 也可以在本机登录 npm 后用 CLI 配（npm ≥ 11.5.1）：
+     ```sh
+     npm login
+     npm trust github @westwall/dsh-<name> --file release.yml --repo westwall586/dsh-westwall-plugins --allow-publish
+     ```
+     没配好时 CI 的发布步骤会以 `ERR_PNPM_AUTH_TOKEN_EXCHANGE`（404）→ `E404 PUT` 失败，版本号不会被占用。
 2. **仓库里打开发布开关**：
    - Settings → Secrets and variables → Actions → Variables → New variable
    - Name `PUBLISH_ENABLED`，Value `true`

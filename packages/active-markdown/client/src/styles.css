@@ -107,14 +107,25 @@
 }
 
 /* A changed line reads through its number: the brand accent the primary button
-   fills with, and a heavier weight, with no decoration in the gutter. */
+   fills with, plus an underline the width of the digits. The underline, not the
+   weight, is what carries the mark: a code face may ship only one weight, and
+   `1ch` is exactly one digit in a mono face. */
 [data-active-markdown] .am-line-no[data-change] {
   color: var(--dsw-alias-brand-primary);
   opacity: 1;
-  /* A mono face may ship only 400 and 700, so the heavier weight has to be the
-     one it actually has; synthesis covers a face with neither. */
   font-weight: 700;
   font-synthesis: weight;
+}
+
+[data-active-markdown] .am-line-no[data-change]::after {
+  content: '';
+  position: absolute;
+  inset-inline-end: 1em;
+  bottom: 1px;
+  width: calc(var(--am-digits, 2) * 1ch);
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
 }
 
 [data-active-markdown] .am-diff-flash .am-line-no[data-change] {

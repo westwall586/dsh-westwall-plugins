@@ -139,10 +139,25 @@ function renderBlock(
 function componentRow(block: Block, key: string, inner: ReactNode, marked: boolean): ReactNode {
   return (
     <div key={key} className="am-component-row">
-      <span className="am-line-no" aria-hidden="true" {...(marked ? { 'data-change': '' } : {})}>{block.sourceStartLine}</span>
+      <span className="am-line-no" aria-hidden="true" {...lineNumberAttrs(block.sourceStartLine, marked)}>{block.sourceStartLine}</span>
       {inner}
     </div>
   )
+}
+
+/**
+ * The markers one line number carries. `--am-digits` lets the stylesheet size
+ * the underline to the digits alone, which `1ch` matches in a mono face.
+ * @param line - the 1-based source line the number shows.
+ * @param changed - whether this line number is marked.
+ * @returns the attributes to spread on the number span.
+ */
+function lineNumberAttrs(
+  line: number,
+  changed: boolean | undefined,
+): { 'data-change'?: '', style?: React.CSSProperties } {
+  if (changed !== true) return {}
+  return { 'data-change': '', style: { '--am-digits': String(line).length } as React.CSSProperties }
 }
 
 function lineAttrs(line: number, blockId: string): { 'data-line': number, 'data-block-id': string } {
@@ -166,7 +181,7 @@ function renderBlockInner(
       return (
         <Tag key={key} className="am-heading" data-block-id={block.id} data-block-type="heading" data-source-line={block.sourceStartLine} data-anchor={block.anchor} data-diff={status}>
           {numbered
-            ? <span className="am-line-no" aria-hidden="true" {...(changed?.has(block.sourceStartLine) === true ? { 'data-change': '' } : {})}>{block.sourceStartLine}</span>
+            ? <span className="am-line-no" aria-hidden="true" {...lineNumberAttrs(block.sourceStartLine, changed?.has(block.sourceStartLine))}>{block.sourceStartLine}</span>
             : null}
           <span className="am-h-badge" aria-hidden="true">H{level}</span>
           <span className="am-heading-text" {...lineAttrs(block.sourceStartLine, block.id)}>
@@ -379,7 +394,7 @@ function renderLineRows(
 ): ReactNode[] {
   return lines.map((line, index) => (
     <span key={`${key}-l${index}`} className="am-line-row">
-      <span className="am-line-no" aria-hidden="true" {...(changed?.has(line.line) === true ? { 'data-change': '' } : {})}>{line.line}</span>
+      <span className="am-line-no" aria-hidden="true" {...lineNumberAttrs(line.line, changed?.has(line.line))}>{line.line}</span>
       <span className="am-line-body" {...lineAttrs(line.line, blockId)}>
         {renderInline(line.inline, `${key}-l${index}`, labels, actions)}
       </span>

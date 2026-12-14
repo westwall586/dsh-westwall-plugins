@@ -44,16 +44,17 @@ async function canonical(path) {
     }
 }
 /** Whether one listed file names the document, relative to the summary's cwd or absolute. */
-async function matches(file, cwd, target) {
+async function matches(file, cwd, canonicalTarget) {
     const listed = portable(file);
     const absolute = isAbsolute(listed) ? listed : resolve(portable(cwd), listed);
-    const [left, right] = await Promise.all([canonical(absolute), canonical(target)]);
-    return left === right;
+    return await canonical(absolute) === canonicalTarget;
 }
 /** The index of the first listed file that names the document, or -1. */
 async function indexOf(summary, path) {
+    // One target stat for the whole listing: a summary may name hundreds of files.
+    const canonicalTarget = await canonical(path);
     for (let index = 0; index < summary.files.length; index += 1) {
-        if (await matches(summary.files[index].path, summary.cwd, path))
+        if (await matches(summary.files[index].path, summary.cwd, canonicalTarget))
             return index;
     }
     return -1;

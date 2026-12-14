@@ -93,17 +93,18 @@ async function canonical(path: string): Promise<string> {
 }
 
 /** Whether one listed file names the document, relative to the summary's cwd or absolute. */
-async function matches(file: string, cwd: string, target: string): Promise<boolean> {
+async function matches(file: string, cwd: string, canonicalTarget: string): Promise<boolean> {
   const listed = portable(file)
   const absolute = isAbsolute(listed) ? listed : resolve(portable(cwd), listed)
-  const [left, right] = await Promise.all([canonical(absolute), canonical(target)])
-  return left === right
+  return await canonical(absolute) === canonicalTarget
 }
 
 /** The index of the first listed file that names the document, or -1. */
 async function indexOf(summary: ChangeSummaryLike, path: string): Promise<number> {
+  // One target stat for the whole listing: a summary may name hundreds of files.
+  const canonicalTarget = await canonical(path)
   for (let index = 0; index < summary.files.length; index += 1) {
-    if (await matches(summary.files[index]!.path, summary.cwd, path)) return index
+    if (await matches(summary.files[index]!.path, summary.cwd, canonicalTarget)) return index
   }
   return -1
 }

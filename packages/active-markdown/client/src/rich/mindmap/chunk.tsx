@@ -9,11 +9,10 @@ import { scopeMindmapCss } from './css.ts'
 import type { MindmapChunk, MindmapHandle, MindmapMode, MindmapMountOptions } from './contract.ts'
 import { safeMindmapUrl, sanitizeMindmapData } from './sanitize.ts'
 import type { MindmapData, MindmapTheme } from './types.ts'
+import { MAP_SCALE_MAX, MAP_SCALE_MIN, wheelZoomScale } from './zoom.ts'
 
 const STYLE_ATTRIBUTE = 'data-dsh-active-markdown-mindmap'
 const SCOPED_CSS = scopeMindmapCss(mindmapCss)
-const SCALE_MIN = 0.1
-const SCALE_MAX = 4
 
 let styleElement: HTMLStyleElement | undefined
 let styleUsers = 0
@@ -64,15 +63,23 @@ function wheelHandler(
   mode: MindmapMode,
   current: () => MindElixir | undefined,
 ): ((event: WheelEvent) => void) | undefined {
-  if (mode !== 'inline') return undefined
   return (event: WheelEvent): void => {
-    if (!(event.ctrlKey || event.metaKey)) return
-    event.preventDefault()
-    event.stopPropagation()
+    if (mode === 'inline' && !(event.ctrlKey || event.metaKey)) return
     const map = current()
     if (map === undefined) return
-    const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1
-    const next = Math.min(SCALE_MAX, Math.max(SCALE_MIN, map.scaleVal * factor))
+    const next = wheelZoomScale({
+      mode,
+      deltaY: event.deltaY,
+      deltaMode: event.deltaMode,
+      ctrlKey: event.ctrlKey,
+      metaKey: event.metaKey,
+      scale: map.scaleVal,
+      sensitivity: map.scaleSensitivity,
+      viewportHeight: map.container.clientHeight || window.innerHeight,
+    })
+    if (next === null) return
+    event.preventDefault()
+    event.stopPropagation()
     map.scale(next, { x: event.clientX, y: event.clientY })
   }
 }
@@ -98,21 +105,24 @@ async function mount(element: HTMLElement, options: MindmapMountOptions): Promis
       el: root,
       direction: MindElixir.RIGHT,
       editable: options.editable,
-      // The editable page keeps the engine's own add/link/summary menu and
-      // layout/zoom bar; the read-only surfaces must not mutate the map.
+      // The editable page keeps the engine's own add/link/summary menu. The
+      // full-page map always shows the zoom bar; the reading surfaces do not.
       contextMenu: options.editable ? { locale: /^zh/i.test(language) ? cn : en } : false,
-      toolBar: options.editable,
+      toolBar: options.mode === 'page',
       keypress: options.editable,
       allowUndo: options.editable,
       overflowHidden: false,
       theme: options.theme as unknown as Theme,
-      scaleMin: SCALE_MIN,
-      scaleMax: SCALE_MAX,
+      scaleMin: MAP_SCALE_MIN,
+      scaleMax: MAP_SCALE_MAX,
       ...(handleWheel === undefined ? {} : { handleWheel }),
     })
     const failure = await map.init(options.data as unknown as MindElixirData)
     if (failure instanceof Error) throw failure
     const active = map
+    // Read-only pages keep the zoom/fullscreen/center bar but not the layout
+    // direction controls, which would change more than the view.
+    if (!options.editable) root.querySelector('.mind-elixir-toolbar.lt')?.remove()
     // Only editable plaintext data has topics on every node; imported
     // Markdown renders HTML nodes and cannot be serialized as plaintext.
     const onChange = options.editable ? options.onChange : undefined
@@ -146,7 +156,7 @@ async function mount(element: HTMLElement, options: MindmapMountOptions): Promis
     const removeLinks = interceptLinks(root, options.onLink)
     active.scaleFit()
     fitScale = active.scaleVal
-    const clamp = (scale: number): number => Math.min(SCALE_MAX, Math.max(SCALE_MIN, scale))
+    const clamp = (scale: number): number => Math.min(MAP_SCALE_MAX, Math.max(MAP_SCALE_MIN, scale))
     return {
       data: () => active.getData() as unknown as MindmapData,
       plaintext: () => mindElixirToPlaintext(active.getData() as MindElixirData),

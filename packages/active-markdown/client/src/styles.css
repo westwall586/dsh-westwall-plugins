@@ -2431,17 +2431,6 @@
   min-height: 0;
 }
 
-.am-brainstorm-heading {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  color: var(--dsw-alias-label-primary);
-  font-size: var(--am-toolbar-size);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
 .am-brainstorm-state {
   flex: none;
   color: var(--dsw-alias-label-tertiary);

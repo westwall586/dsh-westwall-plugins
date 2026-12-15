@@ -6,7 +6,7 @@ import type { RichLabels } from '../rich/labels.ts'
 import { RichError } from '../rich/fallback.tsx'
 import { MindmapCanvas } from '../rich/mindmap.tsx'
 import type { MindmapMountState } from '../rich/mindmap/contract.ts'
-import { BackIcon, BrainstormIcon } from '../rich/icons.tsx'
+import { BackIcon } from '../rich/icons.tsx'
 import { EditBanner } from '../edit/panel.tsx'
 import { mapEditable, mapFailureMessage, type MapSession } from './model.ts'
 
@@ -85,10 +85,6 @@ export function BrainstormPage({
           <BackIcon />
           {t('brainstorm.exit')}
         </button>
-        <span className="am-brainstorm-heading">
-          <BrainstormIcon />
-          {t('brainstorm.title')}
-        </span>
         <span className="am-toolbar-spacer" />
         {saveLabel === null ? null : <span className="am-brainstorm-state" data-state={saveState}>{saveLabel}</span>}
       </div>

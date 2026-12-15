@@ -2732,6 +2732,16 @@ export function Body({
                   <span className="am-toolbar-spacer" />
                   <button
                     type="button"
+                    className="am-toolbar-button am-toolbar-button--quiet"
+                    aria-label={t('brainstorm.entry')}
+                    title={t('brainstorm.entry')}
+                    onClick={startBrainstorm}
+                  >
+                    <BrainstormIcon />
+                    <span className="am-toolbar-label">{t('brainstorm.entry')}</span>
+                  </button>
+                  <button
+                    type="button"
                     className={stored.status === 'saved'
                       ? 'am-toolbar-button am-toolbar-button--accent'
                       : 'am-toolbar-button am-toolbar-button--quiet'}
@@ -2757,16 +2767,6 @@ export function Body({
                       <span className="am-toolbar-label">{t('edit.action')}</span>
                     </button>
                   ) : null}
-                  <button
-                    type="button"
-                    className="am-toolbar-button am-toolbar-button--quiet"
-                    aria-label={t('brainstorm.entry')}
-                    title={t('brainstorm.entry')}
-                    onClick={startBrainstorm}
-                  >
-                    <BrainstormIcon />
-                    <span className="am-toolbar-label">{t('brainstorm.entry')}</span>
-                  </button>
                   {diff.counts.updated > 0 ? (
                     <>
                       <span className="am-toolbar-rule" />

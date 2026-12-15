@@ -67,7 +67,7 @@ test('mindmap 说明继承 Mind Elixir 纯文本的完整语法', () => {
   const doc = docOf('mindmap')
   for (const feature of [
     '[^id]', '{"color"', '>-标签->', '<-标签->', '- }', ':N',
-    '多个顶层节点', '不识别 `markmap`', '不校验 Mind Elixir',
+    '多个顶层节点', '不接受 Markdown 大纲', '不校验 Mind Elixir',
   ]) {
     assert.ok(doc.includes(feature), `mindmap 说明缺少 ${feature}`)
   }

@@ -259,7 +259,7 @@ export const COMPONENT_REGISTRY: Record<ComponentKind, ComponentDefinition>
 - `assets/cli/`：`active-markdown.mjs`、`mermaid-check.mjs`、`bin/active-markdown`、`versions.json`、
   `extensions/*.md`；`assets/skill/`：底座技能正文与场景技能骨架。均入库。
 - `package.json#files` 含 `assets`。
-- 体积以构建实测为准：当前 mermaid chunk 3.32MB、mindmap chunk 332KB、math chunk 262KB；CLI 引擎实测约 3.8MB。
+- 体积以构建实测为准：当前 mermaid chunk 3.32MB、mindmap chunk 333KB、math chunk 262KB；CLI 引擎实测约 3.8MB。
   CLI 入口不得包含 mermaid，客户端入口不得包含任何 chunk 的重库——体积门会失败。
 
 ## 13. 提交前检查表

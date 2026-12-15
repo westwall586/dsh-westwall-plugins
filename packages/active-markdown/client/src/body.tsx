@@ -642,6 +642,8 @@ export function Body({
   brainstormOpenRef.current = brainstormOpen
   const brainstormRef = useRef(brainstorm)
   brainstormRef.current = brainstorm
+  /** The annotation snapshot is declared further down; the map gates read it through this ref. */
+  const annotationCountRef = useRef(0)
   const mapReloadingRef = useRef(false)
   const mapWasOpen = useRef(false)
   // Folder folds and the update cursor are document preferences: they survive a
@@ -768,7 +770,7 @@ export function Body({
     if (classifyMapText(snapshot.text) === 'plaintext') {
       const result = await editCommand.check(sessionId, path, bytes)
       const check: EditCheckResult = result ?? { status: 'unsupported', reason: 'fs' }
-      const entry = canEnterEdit({ view: 'source', pending: 0, gate: { check, bytes } })
+      const entry = canEnterEdit({ view: 'source', pending: annotationCountRef.current, gate: { check, bytes } })
       if (entry.ok) write = { sessionId, path }
     }
     brainstorm.open(mapInputOf(snapshot.text, write), snapshot)
@@ -778,6 +780,11 @@ export function Body({
     const ready = stateRef.current
     if (ready.status !== 'ready' || editRef.current.status !== 'reading' || viewRef.current !== 'source') return
     if (sessionId === undefined || path === undefined) return
+    const pending = annotationCountRef.current
+    if (pending > 0 && classifyMapText(ready.text) === 'plaintext') {
+      setNotice({ text: t('edit.pending', { count: pending }), undo: false })
+      return
+    }
     find.close()
     setTocOpen(false)
     setPeek(null)
@@ -794,7 +801,7 @@ export function Body({
       if (node !== null) readingRef.current?.record(viewRef.current, node.scrollTop)
       setBrainstormOpen(true)
     })
-  }, [openBrainstormFor, find, sessionId, path, documentKey])
+  }, [openBrainstormFor, find, sessionId, path, documentKey, t])
 
   const exitBrainstorm = useCallback((): void => {
     void brainstormRef.current?.flush()
@@ -1183,6 +1190,7 @@ export function Body({
   )
   const annotations = useMemo<Notes>(() => writer?.notes ?? NO_NOTES, [writer])
   const annotationList = snapshot.annotations
+  annotationCountRef.current = annotationList.length
   const pendingReview = snapshot.pending
   // Selector returns a boolean, so typing in the composer does not re-render the
   // document; only the marker appearing or leaving does.

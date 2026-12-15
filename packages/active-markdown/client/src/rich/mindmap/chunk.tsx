@@ -3,6 +3,7 @@ import MindElixir from 'mind-elixir'
 import type { MindElixirData, Operation, Theme } from 'mind-elixir'
 import { mindElixirToPlaintext, plaintextToMindElixir } from 'mind-elixir/plaintextConverter'
 import { parseMarkdown } from '@mind-elixir/import-markdown'
+import { cn, en } from 'mind-elixir/i18n'
 import mindmapCss from 'mind-elixir/style.css'
 import { scopeMindmapCss } from './css.ts'
 import type { MindmapChunk, MindmapHandle, MindmapMode, MindmapMountOptions } from './contract.ts'
@@ -78,19 +79,29 @@ function wheelHandler(
 
 async function mount(element: HTMLElement, options: MindmapMountOptions): Promise<MindmapHandle> {
   acquireStyle()
+  // The scoped stylesheet addresses `.am-mindmap .map-container`; keep the
+  // wrapper and the engine's own root as two elements so those rules match.
+  const wrapper = document.createElement('div')
+  wrapper.className = 'am-mindmap'
+  wrapper.setAttribute('data-am-mindmap', '')
+  element.append(wrapper)
   const root = document.createElement('div')
-  root.className = 'am-mindmap map-container'
-  root.setAttribute('data-am-mindmap', '')
-  element.append(root)
+  root.className = 'map-container'
+  wrapper.append(root)
   let map: MindElixir | undefined
   const handleWheel = wheelHandler(options.mode, () => map)
+  // Follow the host's locale (it mirrors the UI), then the browser's language.
+  const language = document.documentElement.lang
+    || (typeof navigator === 'undefined' ? '' : navigator.language)
   try {
     map = new MindElixir({
       el: root,
       direction: MindElixir.RIGHT,
       editable: options.editable,
-      contextMenu: false,
-      toolBar: false,
+      // The editable page keeps the engine's own add/link/summary menu and
+      // layout/zoom bar; the read-only surfaces must not mutate the map.
+      contextMenu: options.editable ? { locale: /^zh/i.test(language) ? cn : en } : false,
+      toolBar: options.editable,
       keypress: options.editable,
       allowUndo: options.editable,
       overflowHidden: false,
@@ -102,20 +113,25 @@ async function mount(element: HTMLElement, options: MindmapMountOptions): Promis
     const failure = await map.init(options.data as unknown as MindElixirData)
     if (failure instanceof Error) throw failure
     const active = map
-    let lastText = mindElixirToPlaintext(active.getData() as MindElixirData)
+    // Only editable plaintext data has topics on every node; imported
+    // Markdown renders HTML nodes and cannot be serialized as plaintext.
+    const onChange = options.editable ? options.onChange : undefined
+    let lastText = onChange === undefined
+      ? undefined
+      : mindElixirToPlaintext(active.getData() as MindElixirData)
     let fitScale = active.scaleVal
     let scheduled = false
     let disposed = false
     const emit = (): void => {
-      if (disposed || scheduled || options.onChange === undefined) return
+      if (disposed || scheduled || onChange === undefined) return
       scheduled = true
       queueMicrotask(() => {
         scheduled = false
-        if (disposed) return
+        if (disposed || lastText === undefined) return
         const next = mindElixirToPlaintext(active.getData() as MindElixirData)
         if (next === lastText) return
         lastText = next
-        options.onChange?.(next)
+        onChange?.(next)
       })
     }
     const onOperation = (operation: Operation): void => {
@@ -154,13 +170,13 @@ async function mount(element: HTMLElement, options: MindmapMountOptions): Promis
         active.bus.removeListener('scale', onScale)
         removeLinks()
         active.destroy()
-        root.remove()
+        wrapper.remove()
         releaseStyle()
       },
     }
   } catch (error) {
     map?.destroy()
-    root.remove()
+    wrapper.remove()
     releaseStyle()
     throw error
   }

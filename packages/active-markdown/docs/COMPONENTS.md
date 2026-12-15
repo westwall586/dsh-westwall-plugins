@@ -8,8 +8,8 @@
 
 | 词 | 含义 |
 |---|---|
-| 扩展 | Active Markdown 相对标准 Markdown 增加的构造：callout、mermaid、markmap、math |
-| 渲染组件 | 渲染器内部的块类型：table、code、callout、mermaid、markmap、math。table 与 code 是标准 Markdown，不是扩展 |
+| 扩展 | Active Markdown 相对标准 Markdown 增加的构造：callout、mermaid、mindmap、math |
+| 渲染组件 | 渲染器内部的块类型：table、code、callout、mermaid、mindmap、math。table 与 code 是标准 Markdown，不是扩展 |
 | 渲染器 | 浏览器半体里把块变成视图的部分，运行在 `client.js` 与懒加载 chunk 里 |
 | 核心层 | `src/format/`：解析、块模型、扩展注册表、校验规则、引擎配置。无 DOM、无 React |
 | 面（face） | 组件的一个可独立演进的关注点，见 §6 |
@@ -21,7 +21,8 @@
 ```
 src/format/           核心层：extensions · parse · blocks · model · callout · math · engines · validate · cli
 client/src/components 渲染层：组件表 · chunks 元数据 · 视图分派 · 懒加载入口
-client/src/rich       视图实现：mermaid / markmap / math / 外壳 / 降级
+client/src/rich       视图实现：mermaid / mindmap / math / 外壳 / 降级
+client/src/brainstorm 头脑风暴：导图输入分类、草稿/保存状态机、全页视图
 ```
 
 规则：
@@ -57,7 +58,7 @@ P1 的迁移映射（行为零变化）：
 
 ```ts
 export type Syntax =
-  | { kind: 'fence'; info: string }                          // ```mermaid  ```math  ```markmap
+  | { kind: 'fence'; info: string }                          // ```mermaid  ```math  ```mindmap
   | { kind: 'block-delimiter'; open: string; close: string }  // $$…$$
   | { kind: 'inline-delimiter'; open: string; close: string } // $…$
   | { kind: 'quote-marker' }                                  // > [!type] 标题
@@ -84,15 +85,15 @@ export const EXTENSIONS: readonly Extension[]
 
 约束：
 
-- `id` 是**永久契约**：kebab-case，等于说明文件名，等于 CLI 参数。改名等于让旧文档与旧技能失效。
-- `syntax` 是永久契约，只增不删。别名新增时排进数组，规范写法放第一个。
+- `id` 是**稳定契约**：kebab-case，等于说明文件名，等于 CLI 参数。
+- `syntax` 登记当前接受的写法；规范写法放第一个，别名排在其后。
 - `title`、`summary` 是**单语**（中文），给命令输出与模型看；界面文案走 `locale/*.json` 的双语通道。两条通道不互相翻译。
 - 说明文件路径固定为 `${id}.md`，不再单设 `doc` 字段。
 - `ComponentKind` 定义在 `src/format/model.ts`（块类型），只有渲染能力位留在组件表；命令层不读它。
 - `validate` 与 `engines` 必须相容：`validate: 'mermaid'` 时 `engines` 含 `'mermaid'`；没有 `validate` 的条目不得有校验器文件。
 - 注册表只描述“是什么”，不描述“怎么写文档”，也不携带渲染能力位。
 - 新增校验引擎要同时改：`validate` 与 `engines` 的联合类型、`Engines` 注入接口、`versions.json` 的引擎段、打包脚本。
-- 数组顺序即索引输出顺序：callout、mermaid、markmap、math。
+- 数组顺序即索引输出顺序：callout、mermaid、mindmap、math。
 
 ## 4. 契约 B：组件定义
 
@@ -123,7 +124,7 @@ export const COMPONENT_REGISTRY: Record<ComponentKind, ComponentDefinition>
   守卫 10 保证每个 `ComponentKind` 都有分派分支。
 - `componentOf(block)` 把块投影成 `ComponentView`，负责 label、签名与可复制文本；`label` 为 `null` 表示该块不进外壳
   （当前只有 callout 的未知类型）。
-- `degraded` 为 `source-with-error` 的组件必须能拿到原始源码（mermaid、markmap、math 的源码字段）；`plain` 表示只显示文本。
+- `degraded` 为 `source-with-error` 的组件必须能拿到原始源码（mermaid、mindmap、math 的源码字段）；`plain` 表示只显示文本。
 - 文档注释写在表的条目上，视图里不再判断“我是什么类型”。
 
 ## 5. 两张表怎么对齐
@@ -176,11 +177,11 @@ export const COMPONENT_REGISTRY: Record<ComponentKind, ComponentDefinition>
 
 ## 8. 替换一个扩展的实现
 
-思维导图换库是正常演进，不是例外。
+扩展换渲染引擎是正常演进，不是例外。
 
 - **公开契约**：`id`、`syntax`、块语义、在普通 Markdown 里的降级形态、说明文件描述的写法。
 - **要改**：`renderer` 指向的实现、`engines` 的版本、`rich/<id>/` 的视图、`chunk` 的体积、`versions.json`。
-- **不改**：`syntax` 里的围栏与定界符（需要新名时把旧名保留为别名，新名排第一并加兼容说明）；说明文件除版本行与兼容说明外不动。
+- **不改**：说明文件除版本行外不动；需要改变语法时，注册表、说明文件、解析器与守卫同一次更新，不保留旧围栏的兼容渲染。
 - **校验器**：只有解析规则变化（不再被同一解析器接受）时才改，并在 fixture 与 `samples.ts` 同步。
 - 替换后必须重跑守卫：围栏仍能产块、行内定界符仍带定位、说明文件的 H1 与类型表仍对得上。
 
@@ -196,15 +197,15 @@ export const COMPONENT_REGISTRY: Record<ComponentKind, ComponentDefinition>
 - 结构：H1（与 `title` 一致）、一两句用法、必要的约束。
 - 源文件 ≤40 行，注入后 ≤41 行。它直接进模型上下文，不二次总结。
 - callout 的类型表与 `CALLOUT_TYPES` 逐项一致，由测试比对。
-- 不教标准 Markdown，不写写作建议，不写实现细节（换实现时整份不动，除版本行与兼容说明）。
+- 不教标准 Markdown，不写写作建议，不写实现细节（换实现时整份不动，除版本行外）。
 
 ## 10. 校验器
 
-- 只给 `validate` 非空的扩展写；没有语法错误的构造（markmap）不写。callout 不查语法，只查结构：标记位置与正文存在性。
+- 只给 `validate` 非空的扩展写；没有语法错误的构造（mindmap）不写。callout 不查语法，只查结构：标记位置与正文存在性。
 - 输入：整份文档（校验器内部按块分派）；输出：诊断数组，每条含 `severity`、`code`、`line`、`column`、`message`。
 - 块一律来自渲染器的 `parseDocument`——校验器不得另写解析器。
 - 行号约定：
-  - fenced 块（mermaid、markmap、```` ```math ````）的内容第 1 行 = fence 行 +1，所以 `源行 = 块起始行 + 块内行`。
+  - fenced 块（mermaid、mindmap、```` ```math ````）的内容第 1 行 = fence 行 +1，所以 `源行 = 块起始行 + 块内行`。
   - `$$…$$` 块必须带“公式首行/首列”，因为 `$$` 可能单独一行、也可能与公式同行。
   - 行内 `$…$` 必须在解析阶段写入 `line`、`column`：`mathInline` 规则把 `state.pos` 存进 `token.meta`，`blocks.ts` 用父 inline token 的 `content` 与块起始行换算。列号按行内内容计，列表/引用前缀会造成偏移，属可接受精度。
 - 错误归一化（两种解析器都要覆盖，各有 fixture）：
@@ -258,7 +259,7 @@ export const COMPONENT_REGISTRY: Record<ComponentKind, ComponentDefinition>
 - `assets/cli/`：`active-markdown.mjs`、`mermaid-check.mjs`、`bin/active-markdown`、`versions.json`、
   `extensions/*.md`；`assets/skill/`：底座技能正文与场景技能骨架。均入库。
 - `package.json#files` 含 `assets`。
-- 体积以构建实测为准：当前 mermaid chunk 3.32MB、math chunk 262KB；CLI 引擎实测约 3.8MB。
+- 体积以构建实测为准：当前 mermaid chunk 3.32MB、mindmap chunk 332KB、math chunk 262KB；CLI 引擎实测约 3.8MB。
   CLI 入口不得包含 mermaid，客户端入口不得包含任何 chunk 的重库——体积门会失败。
 
 ## 13. 提交前检查表
@@ -273,7 +274,7 @@ export const COMPONENT_REGISTRY: Record<ComponentKind, ComponentDefinition>
 
 ## 14. 版本与兼容
 
-- `id`、`syntax` 只增不删。
+- 扩展的 `id` 与 `syntax` 是公开契约，改动时注册表、说明文件、解析器与生成物同一次更新。
 - 命令退出码只有 0/1；失败 code 与诊断 code 只增不改。
 - 说明文件的版本行来自构建，不手写。
 - 块模型新增字段（如 `texLine`）只加不改，旧字段语义不动。

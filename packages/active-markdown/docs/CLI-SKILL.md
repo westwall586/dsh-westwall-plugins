@@ -14,7 +14,7 @@
 
 - 不教标准 Markdown。front matter、标题、链接、表格、代码块都没有契约。
 - 不做写作引导。场景技能的内容约定不在本包。
-- 不校验没有语法的构造（markmap）；callout 只做结构检查，不做语法检查。
+- 不校验围栏里的 Mind Elixir 纯文本（mindmap）；callout 只做结构检查，不做语法检查。
 - 不把渲染组件（table、code）暴露到命令行。
 - 不提供 `--help`。参数少且无互斥，裸命令即完整用法。
 - 不接管用户的 shell 配置：只在配置里写一段带标记的 PATH 块，移除时删掉，其他内容不动。
@@ -24,7 +24,7 @@
 | 词 | 含义 |
 |---|---|
 | 扩展（extension） | Active Markdown 相对标准 Markdown 增加的构造，目前四个 |
-| 渲染组件（component） | 渲染器内部的块类型：table、code、callout、mermaid、markmap、math；table 与 code 不是扩展 |
+| 渲染组件（component） | 渲染器内部的块类型：table、code、callout、mermaid、mindmap、math；table 与 code 不是扩展 |
 | 全局命令 | 安装到 `~/.dsh-active-markdown/` 的 `active-markdown` |
 | 场景技能 | 用户与 Agent 一起编写的技能，落到 `~/.agents/skills/<name>/SKILL.md` |
 | 底座技能 | 本包随附的 bundled 技能 `active-markdown`，只创建场景技能 |
@@ -35,10 +35,10 @@
 |---|---|---|---|
 | callout | `> [!type] 标题` | 是（结构） | `extensions/callout.md` |
 | mermaid | ```` ```mermaid ```` | 是（mermaid） | `extensions/mermaid.md` |
-| markmap | ```` ```markmap ```` / ```` ```mindmap ```` | 否 | `extensions/markmap.md` |
+| mindmap | ```` ```mindmap ```` | 否 | `extensions/mindmap.md` |
 | math | `$…$` / `$$…$$` / ```` ```math ```` | 是（katex） | `extensions/math.md` |
 
-“有校验”指该扩展有校验器。markmap 的输入任何 Markdown 都合法；callout 的标记本身是一段合法引用，没有解析器能判定的语法错误，所以只查结构（标记位置与正文存在性），不查语法。
+“有校验”指该扩展有校验器。mindmap 的输入是 Mind Elixir 纯文本，只做围栏识别，不校验节点内容；callout 的标记本身是一段合法引用，没有解析器能判定的语法错误，所以只查结构（标记位置与正文存在性），不查语法。
 
 ## 3. 分层与依赖方向
 
@@ -47,7 +47,7 @@ flowchart TB
   L2["第二层 · 解析核心 src/format<br/>扩展注册表 · 解析 · 块模型 · 文本 · 定位 · 校验规则 · 引擎配置"]
   L3a["第三层 · 命令行<br/>assets/cli → ~/.dsh-active-markdown"]
   L3b["第三层 · 渲染器<br/>client/src/components + rich chunks"]
-  L1["第一层 · 第三方库<br/>markdown-it / mermaid / katex / markmap / linkedom"]
+  L1["第一层 · 第三方库<br/>markdown-it / mermaid / katex / mind-elixir / linkedom"]
   L2 --> L3a
   L2 --> L3b
   L3a -- 注入引擎实例 --> L2
@@ -98,7 +98,7 @@ flowchart TB
   extensions/
     callout.md
     mermaid.md
-    markmap.md
+    mindmap.md
     math.md
 ```
 
@@ -308,7 +308,7 @@ JSON 里的 `message` 与人类可读格式一致，不带行号与源码回显�
 - 消息用 `error.rawMessage`（不含 `KaTeX parse error:` 前缀和位置后缀），压成一行。
 - 行内公式的列号按行内内容计；该行位于列表或引用前缀里时可能与原始列号有偏移，这是可接受的精度，
   文档写明即可（见 §6.5）。
-- 没有 `validate` 的扩展不写校验器；markmap 不校验。
+- 没有 `validate` 的扩展不写校验器；mindmap 不校验。
 
 ### 6.4 callout
 
@@ -329,7 +329,7 @@ callout 没有解析器能判定的语法错误，校验器只查结构；三条
 **通过 = mermaid 与 math 能被对应解析器解析，且没有 error 级诊断。** callout 只产 warning，不改变退出码；这不等于渲染一定成功，具体不覆盖：
 
 - `maxEdges` 超限（布局阶段才判定）；
-- markmap 与标准 Markdown 的排版问题；
+- mindmap 与标准 Markdown 的排版问题；
 - callout 只查标记位置与正文存在性，不查排版与标题内容；
 - 渲染期资源失败（字体、图标、主题）；
 - 行内公式在列表/引用前缀里的精确列号。

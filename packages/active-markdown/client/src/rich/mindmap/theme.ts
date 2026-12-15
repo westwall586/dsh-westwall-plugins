@@ -3,63 +3,54 @@ import type { MindmapTheme } from './types.ts'
 
 export type MindmapScheme = 'light' | 'dark'
 
-interface FallbackColors {
-  labelPrimary: string
-  labelSecondary: string
-  labelTertiary: string
-  background: string
-  surface: string
-  elevated: string
-  border: string
-  borderStrong: string
-  link: string
-  brand: string
-  business: string
-}
+type PaletteRole =
+  | 'labelPrimary'
+  | 'labelSecondary'
+  | 'bgLayer1'
+  | 'bgLayer2'
+  | 'bgLayer3'
+  | 'borderL2'
+  | 'link'
+  | 'brandPrimary'
+
+type FallbackColors = Record<PaletteRole, string>
 
 const LIGHT: FallbackColors = {
   labelPrimary: '#1f2328',
   labelSecondary: '#59636e',
-  labelTertiary: '#818b98',
-  background: '#ffffff',
-  surface: '#f6f8fa',
-  elevated: '#eaeef2',
-  border: '#d0d7de',
-  borderStrong: '#afb8c1',
+  bgLayer1: '#ffffff',
+  bgLayer2: '#f6f8fa',
+  bgLayer3: '#eaeef2',
+  borderL2: '#d0d7de',
   link: '#0969da',
-  brand: '#1f2328',
-  business: '#0969da',
+  brandPrimary: '#1f2328',
 }
 
 const DARK: FallbackColors = {
   labelPrimary: '#e6edf3',
   labelSecondary: '#9198a1',
-  labelTertiary: '#6e7681',
-  background: '#0d1117',
-  surface: '#161b22',
-  elevated: '#21262d',
-  border: '#30363d',
-  borderStrong: '#484f58',
+  bgLayer1: '#0d1117',
+  bgLayer2: '#161b22',
+  bgLayer3: '#21262d',
+  borderL2: '#30363d',
   link: '#4493f8',
-  brand: '#e6edf3',
-  business: '#4493f8',
+  brandPrimary: '#e6edf3',
 }
 
-type TokenName = keyof FallbackColors
-
-/** Pick a resolved token, falling back to the scheme's concrete neutral color. */
-function token(palette: Record<string, string>, name: TokenName, scheme: MindmapScheme): string {
-  const value = palette[name]
+/** Pick a resolved palette value, falling back to the scheme's concrete color. */
+function token(palette: Record<string, string>, role: PaletteRole, scheme: MindmapScheme): string {
+  const value = palette[role]
   if (typeof value === 'string' && value.trim() !== '') return value
-  return (scheme === 'dark' ? DARK : LIGHT)[name]
+  return (scheme === 'dark' ? DARK : LIGHT)[role]
 }
 
 /**
  * Build a Mind Elixir theme from resolved palette colors.
  *
- * Branch colors stay inside the host's restrained neutrals: one link accent and
+ * Branch colors stay inside the host's restrained tokens: the link accent and
  * one label neutral, never a ten-color category palette and never a CSS var
- * (the engine paints SVG strokes from these strings).
+ * (the engine paints SVG strokes from these strings). The root keeps the ink
+ * brand border instead of the library's blue default.
  * @param palette - resolved tokens from `readPalette`.
  * @param scheme - the host's light or dark scheme.
  * @returns a theme with only concrete color values.
@@ -67,17 +58,17 @@ function token(palette: Record<string, string>, name: TokenName, scheme: Mindmap
 export function mindmapTheme(palette: Record<string, string>, scheme: MindmapScheme): MindmapTheme {
   const labelPrimary = token(palette, 'labelPrimary', scheme)
   const labelSecondary = token(palette, 'labelSecondary', scheme)
-  const background = token(palette, 'background', scheme)
-  const surface = token(palette, 'surface', scheme)
-  const elevated = token(palette, 'elevated', scheme)
-  const borderStrong = token(palette, 'borderStrong', scheme)
+  const background = token(palette, 'bgLayer1', scheme)
+  const surface = token(palette, 'bgLayer2', scheme)
+  const elevated = token(palette, 'bgLayer3', scheme)
+  const border = token(palette, 'borderL2', scheme)
   const link = token(palette, 'link', scheme)
-  const brand = token(palette, 'brand', scheme)
-  const paletteColors = [...new Set([link, labelSecondary])]
+  const brand = token(palette, 'brandPrimary', scheme)
+  const branchColors = [...new Set([link, labelSecondary])]
   return {
     name: scheme === 'dark' ? 'dsh-dark' : 'dsh-light',
     type: scheme,
-    palette: paletteColors,
+    palette: branchColors,
     cssVar: {
       '--node-gap-x': '26px',
       '--node-gap-y': '8px',
@@ -99,7 +90,7 @@ export function mindmapTheme(palette: Record<string, string>, scheme: MindmapSch
       '--topic-padding': '4px 8px',
       '--panel-color': labelPrimary,
       '--panel-bgcolor': surface,
-      '--panel-border-color': borderStrong,
+      '--panel-border-color': border,
       '--map-padding': '36px 48px',
     },
   }

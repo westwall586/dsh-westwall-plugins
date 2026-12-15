@@ -20,12 +20,12 @@ test('主题只用解析后的颜色，分支色收在链接与中性色两种�
   const palette = {
     labelPrimary: '#111111',
     labelSecondary: '#666666',
-    background: '#fafafa',
-    surface: '#ffffff',
-    elevated: '#eeeeee',
-    borderStrong: '#cccccc',
+    bgLayer1: '#fafafa',
+    bgLayer2: '#ffffff',
+    bgLayer3: '#eeeeee',
+    borderL2: '#cccccc',
     link: '#0055ff',
-    brand: '#222222',
+    brandPrimary: '#222222',
   }
   for (const scheme of ['light', 'dark'] as const) {
     const theme = mindmapTheme(palette, scheme)
@@ -39,6 +39,8 @@ test('主题只用解析后的颜色，分支色收在链接与中性色两种�
     assert.equal(theme.cssVar?.['--bgcolor'], '#fafafa')
     assert.equal(theme.cssVar?.['--root-border-color'], '#222222')
     assert.equal(theme.cssVar?.['--main-color'], '#111111')
+    assert.equal(theme.cssVar?.['--main-bgcolor'], '#ffffff')
+    assert.equal(theme.cssVar?.['--panel-border-color'], '#cccccc')
   }
 })
 

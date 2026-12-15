@@ -813,6 +813,11 @@ export function Body({
     void openBrainstormFor({ text: state.text, version: state.version }, state.bytes)
   }, [brainstormOpen, state, brainstorm, openBrainstormFor])
 
+  // Leaving the pane (a hidden tab collapses the body) still owes any pending
+  // map edit to the crate. The flush is version-guarded, so a closed tab's
+  // crate disposal wins over this late write.
+  useEffect(() => () => { void brainstorm?.flush() }, [brainstorm])
+
   /**
    * The stored translation a reopened document can show without a model call.
    * A saved file wins over the automatic cache; the probe also decides whether

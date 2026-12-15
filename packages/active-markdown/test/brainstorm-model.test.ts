@@ -8,7 +8,6 @@ import {
   mapFailureMessage,
   mapInputOf,
   mapReduce,
-  mapSessionPending,
   type MapInput,
   type MapSourceSnapshot,
 } from '../client/src/brainstorm/model.ts'
@@ -38,7 +37,6 @@ test('挂载不改变状态：只有 edit 才把干净的会话变成 dirty', ()
   const session = createMapSession(PLAINTEXT, SNAPSHOT, 1)
   assert.equal(session.save.status, 'clean')
   assert.equal(session.draft, SNAPSHOT.text)
-  assert.equal(mapSessionPending(session), false)
   const stored = { ...session, base: { text: '- Root\n', version: 'v1' } }
   assert.equal(mapReduce(stored, { type: 'edit', text: '- Root\n  - Child\n' }).save.status, 'dirty')
 })

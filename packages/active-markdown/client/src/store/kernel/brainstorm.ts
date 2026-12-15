@@ -37,7 +37,6 @@ export interface Brainstorm {
   /** Open or reconcile the map; an unresolved draft is never silently replaced. */
   open(input: MapInput, snapshot: MapSourceSnapshot): void
   edit(text: string): void
-  save(): Promise<MapSaveOutcome>
   retry(): Promise<MapSaveOutcome>
   overwrite(): Promise<MapSaveOutcome>
   flush(): Promise<MapSaveOutcome>
@@ -166,7 +165,8 @@ export function createBrainstorm(deps: BrainstormDeps, slot: BrainstormSlot): Br
       if (session.save.status === 'stale') return 'stale'
       if (session.save.status === 'saving') {
         if (inFlight === null) return 'clean'
-        await inFlight
+        const outcome = await inFlight
+        if (outcome !== 'clean') return outcome
         continue
       }
       const outcome = await runSave('replace')
@@ -237,7 +237,6 @@ export function createBrainstorm(deps: BrainstormDeps, slot: BrainstormSlot): Br
     },
     open,
     edit,
-    save: flush,
     retry: () => {
       const session = slot.session
       if (session !== null && session.save.status === 'failed' && session.save.overwrite) {

@@ -37,7 +37,7 @@ function attributeRole(tag: string, name: string): AttributeRole {
 export function safeMindmapUrl(value: string): string | null {
   const trimmed = value.trim()
   if (trimmed === '') return null
-  const compact = trimmed.replace(/[\u0000-\u0020\u007f]+/g, '')
+  const compact = trimmed.replace(/[\s\u0000-\u001f\u007f]+/g, '')
   const scheme = /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(compact)
   if (scheme === null) return trimmed
   const name = scheme[1]!.toLowerCase()

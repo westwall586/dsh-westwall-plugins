@@ -66,11 +66,6 @@ export function createMapSession(input: MapInput, snapshot: MapSourceSnapshot, r
   return { input, base: snapshot, draft: snapshot.text, save: { status: 'clean' }, revision }
 }
 
-/** True while the session has a draft or save state that must not be silently thrown away. */
-export function mapSessionPending(session: MapSession | null): boolean {
-  return session !== null && session.save.status !== 'clean'
-}
-
 /**
  * Apply one map event. Folds never dispatch here, so they never mark the draft
  * dirty; only an edit does. A stale session keeps its draft and ignores further

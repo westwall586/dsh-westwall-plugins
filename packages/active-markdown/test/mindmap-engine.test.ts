@@ -92,6 +92,7 @@ test('文档 HTML 被清洗：脚本、事件、样式与危险链接都不留�
   assert.match(clean, /<a href="https:\/\/example\.test\/a">ok<\/a>/)
   assert.match(clean, /<img src="x" alt="pic">/)
   assert.equal(safeMindmapUrl('java\nscript:alert(1)'), null)
+  assert.equal(safeMindmapUrl('\u00a0javascript:alert(1)'), null)
   assert.equal(safeMindmapUrl('mailto:a@b.test'), 'mailto:a@b.test')
 })
 

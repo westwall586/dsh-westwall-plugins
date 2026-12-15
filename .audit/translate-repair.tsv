@@ -1,0 +1,10 @@
+ts	phase	decision	why	evidence	result
+2026-12-14T10:19:51Z	design	repair runs per chunk with 3 extra user turns	operator chose chunk-scoped budget and no cross-request history	this chat 18:09 design exchange	agreed
+2026-12-14T10:19:51Z	scaffold	created worktree .agents/worktrees/repair-unaligned-translation	keep implementation isolated from main until tests and Web verification pass	branch feat/active-markdown-repair-unaligned	deps installed
+2026-12-14T10:21:14Z	design	skipped parallel architect exploration	operator and lead already settled the architecture in this exchange	this chat 18:00-18:09 design discussion	skip, rationale recorded
+2026-12-14T10:21:14Z	design	skipped interrogate	no contested design left after operator decisions	this chat 18:09	skip, rationale recorded
+2026-12-14T10:21:14Z	run	no external wake event; verify after each unit	local autonomous run with no CI watcher needed	worktree tests	in progress
+2026-12-14T10:51:15Z	verify	status copy covers heading mismatches; blank-only drift no longer spends repair turns	user said any mismatch shows the unaligned notice, and blank-only drift cannot be fixed by the model	commit b2bc53f, verify mismatchSection contentRange and repair tests	590 tests green
+2026-12-14T10:51:15Z	verify	temporary Web injection dropped one translated line; first repair call fixed 293/293 and peek opened	prove the real repair conversation works against the live Host	commit b2bc53f, Web profile on port 18787, temporary mirror only	aligned and peek verified
+2026-12-14T10:51:15Z	merge	merged to main and pushed as b2bc53f	user asked for it merged by morning	git push origin main	merged, branch and worktree removed
+2026-12-14T10:51:48Z	review	cross-model trail audit skipped	this environment exposes no alternate model provider for a different-model reviewer	list_subagent_models returned no LLM providers	same-model lead review only

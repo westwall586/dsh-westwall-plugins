@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
+import { plaintextToMindElixir } from 'mind-elixir/plaintextConverter'
 
 import { parseDocument } from '../src/format/blocks.ts'
 import { CALLOUT_TYPES } from '../src/format/callout.ts'
@@ -60,6 +61,24 @@ test('callout 说明里的类型表与 CALLOUT_TYPES 逐项一致', () => {
     }]
   })
   assert.deepEqual(rows, CALLOUT_TYPES.map(type => ({ id: type.id, aliases: [...type.aliases] })))
+})
+
+test('mindmap 说明继承 Mind Elixir 纯文本的完整语法', () => {
+  const doc = docOf('mindmap')
+  for (const feature of [
+    '[^id]', '{"color"', '>-标签->', '<-标签->', '- }', ':N',
+    '多个顶层节点', '不识别 `markmap`', '不校验 Mind Elixir',
+  ]) {
+    assert.ok(doc.includes(feature), `mindmap 说明缺少 ${feature}`)
+  }
+  const example = /```mindmap\n([\s\S]*?)```/.exec(doc)
+  assert.ok(example !== null, 'mindmap 说明缺少完整示例')
+  const data = plaintextToMindElixir(example[1]!)
+  assert.equal(data.nodeData.topic, '根节点')
+  assert.equal(data.nodeData.children?.[0]?.metadata?.refId, 'a')
+  assert.equal(data.nodeData.children?.[0]?.style?.color, '#3298db')
+  assert.equal(data.summaries?.[0]?.label, '叶子一和叶子二')
+  assert.equal(data.arrows?.[0]?.label, '推进')
 })
 
 test('每条 syntax 都能被 parseDocument 识别', () => {

@@ -38,3 +38,15 @@ test('正文解释命令如何被其他技能调用，且不抄扩展语法', ()
   assert.doesNotMatch(source, /> \[!/)
   assert.doesNotMatch(source, /scenario-skill/)
 })
+
+test('正文说明用头脑风暴起草文档的流程与两条成文路径', () => {
+  for (const text of [source, asset]) {
+    assert.match(text, /## 用「头脑风暴」起草文档/)
+    assert.match(text, /active-markdown extensions mindmap/)
+    assert.match(text, /源码编辑/)
+    assert.match(text, /重新读取/)
+    assert.match(text, /扩展成正式 Markdown 文档/)
+    assert.match(text, /另开一个新的 Markdown 文件/)
+    assert.match(text, /由场景技能或用户决定/)
+  }
+})

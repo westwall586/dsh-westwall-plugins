@@ -194,7 +194,7 @@ export const COMPONENT_REGISTRY: Record<ComponentKind, ComponentDefinition>
   > 内置 <插件版本> · 引擎 <name> <version>[, <name> <version>]
   ```
 
-- 结构：H1（与 `title` 一致）、一两句用法、必要的约束。
+- 结构：H1（与 `title` 一致）、用法、必要的语法规则与约束；从上游格式继承语法的扩展（如 mindmap）要把完整语法写进来，不能只留一句指针。
 - 源文件 ≤40 行，注入后 ≤41 行。它直接进模型上下文，不二次总结。
 - callout 的类型表与 `CALLOUT_TYPES` 逐项一致，由测试比对。
 - 不教标准 Markdown，不写写作建议，不写实现细节（换实现时整份不动，除版本行外）。
@@ -234,7 +234,8 @@ export const COMPONENT_REGISTRY: Record<ComponentKind, ComponentDefinition>
 4. 每个行内节点在行内公式上都有定位；`MathBlock` 有公式首行/首列（纯函数测试，不需要浏览器）。
 5. `validate` 字段、`validate/<id>.ts`、正反 fixture 三者双向一致；没有 `validate` 的扩展没有校验器文件。
 6. fixture 端到端：对合法/非法样例跑 `validate`，校验退出码、诊断 code、行列。
-7. 说明文件 H1 与 `title` 一致；源文件 ≤40 行；callout 说明里的类型表与 `CALLOUT_TYPES` 一致。
+7. 说明文件 H1 与 `title` 一致；源文件 ≤40 行；callout 说明里的类型表与 `CALLOUT_TYPES` 一致；
+   `mindmap` 说明覆盖纯文本的节点、引用 ID、样式、连接线、概要与转义规则，示例能被 `plaintextToMindElixir` 解析。
 8. 生成物无 diff：`assets/cli/**`、`versions.json`、技能正文的扩展清单块。
 9. `COMPONENT_REGISTRY[].chunk` 与 `chunks.ts` 的键双向一致；能力位、`measure`、`degraded` 全部显式；
    带 `chunk` 的组件必须有降级形态。
@@ -249,7 +250,7 @@ export const COMPONENT_REGISTRY: Record<ComponentKind, ComponentDefinition>
     **不写死类型数量**。注册 id 与 `detectType()` 的返回值不一定相同（如 `classDiagram` → `class`），
     守卫先按别名归一化再比对；自检样例在装入垫片后的 Node 环境里全部能解析（守卫测试走与被测 CLI 相同的入口，
     自己装 DOM 全局，不复制垫片逻辑）。
-15. 技能正文：含三条固定段落与 `/active-markdown` 触发说明；不含围栏标记、`> [!`、扩展字段说明；
+15. 技能正文：含指令安装/更新、命令复用、头脑风暴起草流程与 `/active-markdown` 触发说明；不含围栏标记、`> [!`、扩展字段说明；
     扩展清单块重新生成后无 diff。
 16. 签名稳定：每个组件型块有 golden 测试（同内容同签名、改内容变签名、跨版本格式变更需显式更新并带迁移）。
 

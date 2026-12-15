@@ -780,7 +780,7 @@
   background-color: var(--dsw-alias-bg-layer-1);
 }
 
-[data-active-markdown] .am-mindmap .me-root .me-tpc {
+[data-active-markdown] .am-mindmap .map-container .me-root .me-tpc {
   font-size: 20px;
   font-weight: 600;
 }
@@ -2402,6 +2402,109 @@
   [data-active-markdown] .am-edit-conflict {
     padding: 12px;
   }
+}
+
+/* Brainstorm takes the whole pane: the Body root stops scrolling and the map
+   fills the space below the toolbar. */
+[data-active-markdown][data-brainstorm] {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+[data-active-markdown][data-brainstorm] .am-toolbar {
+  position: relative;
+  margin: 0;
+  flex: none;
+}
+
+.am-brainstorm-page {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.am-brainstorm-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: var(--am-toolbar-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.am-brainstorm-state {
+  flex: none;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 0.82em;
+  white-space: nowrap;
+}
+
+.am-brainstorm-state[data-state='dirty'] {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.am-brainstorm-state[data-state='stale'],
+.am-brainstorm-state[data-state='failed'] {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+[data-active-markdown] .am-brainstorm-page > .am-edit-banner {
+  margin: 10px 12px 0;
+}
+
+.am-brainstorm-conflict {
+  margin: 10px 12px 0;
+  padding: 12px 14px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
+  font-size: 0.92em;
+}
+
+.am-brainstorm-map {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.am-brainstorm-map .am-mindmap-host {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+}
+
+.am-brainstorm-map .am-status {
+  height: 100%;
+  padding: 0;
+}
+
+.am-brainstorm-loading {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.am-brainstorm-error {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+/* In the fence the engine keeps fold clicks but gives the wheel back to the
+   reading scroller; touch drags follow the scroll direction too. */
+[data-active-markdown] .am-rich-view .am-mindmap .map-container {
+  touch-action: pan-y;
 }
 
 /* The plugin page mounts this section outside the preview, so it carries its own layout. */

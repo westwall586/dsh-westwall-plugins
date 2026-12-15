@@ -44,7 +44,7 @@ import {
   type AnnotationSpan,
   type Span,
 } from './annotate/overlap.ts'
-import { EMPTY_SNAPSHOT, refFrom, useEdit, useNotes, useTranslation, useViewPreferences } from './store/index.ts'
+import { EMPTY_SNAPSHOT, refFrom, useBrainstorm, useEdit, useNotes, useTranslation, useViewPreferences } from './store/index.ts'
 import type { DocumentRef, DocumentStore, Notes, Reading, Registration, TranslationRun, View } from './store/index.ts'
 import type {
   ContextMenuTarget,
@@ -71,6 +71,8 @@ import {
   type WriteTextResult,
 } from './edit/model.ts'
 import { ConflictPanel, EditBanner, EditToolbar, useEditCommand } from './edit/panel.tsx'
+import { BrainstormPage } from './brainstorm/page.tsx'
+import { classifyMapText, mapInputOf, type MapSourceSnapshot, type MapWrite } from './brainstorm/model.ts'
 import { FindBar } from './find/bar.tsx'
 import { createFindController, type FindController } from './find/controller.ts'
 import { scrollportOf } from './scroll.ts'
@@ -95,7 +97,7 @@ import {
   type SelectionAction,
   type SelectionMenuValue,
 } from './menus.ts'
-import { CheckIcon, CopyIcon } from './rich/icons.tsx'
+import { BrainstormIcon, CheckIcon, CopyIcon } from './rich/icons.tsx'
 import { READ_CAP, loadDocument, sessionFileOf } from './source.ts'
 import { InstructionAsk } from './translate/ask.tsx'
 import { normalize } from './translate/plan.ts'
@@ -632,6 +634,16 @@ export function Body({
   // The draft belongs to the file, not to this body: a tab switch keeps it, only a
   // close or an external rewrite drops it (the crate decides that).
   const { edit: draft, state: edit } = useEdit(documents, sessionId, path)
+  // The map draft belongs to the file too: a tab switch keeps it, closing the
+  // tab or overwriting the file drops it in the crate.
+  const { brainstorm, session: mapSession } = useBrainstorm(documents, sessionId, path)
+  const [brainstormOpen, setBrainstormOpen] = useState(false)
+  const brainstormOpenRef = useRef(brainstormOpen)
+  brainstormOpenRef.current = brainstormOpen
+  const brainstormRef = useRef(brainstorm)
+  brainstormRef.current = brainstorm
+  const mapReloadingRef = useRef(false)
+  const mapWasOpen = useRef(false)
   // Folder folds and the update cursor are document preferences: they survive a
   // tab switch and reset when another document takes the pane.
   const { preferences, view: storedView, collapsed, updateCursor } = useViewPreferences(documents, sessionId, path)
@@ -680,7 +692,10 @@ export function Body({
   useEffect(() => {
     const node = container.current
     if (node === null || reading === null) return
-    const onScroll = (): void => { readingRef.current?.record(viewRef.current, node.scrollTop) }
+    const onScroll = (): void => {
+      if (brainstormOpenRef.current) return
+      readingRef.current?.record(viewRef.current, node.scrollTop)
+    }
     node.addEventListener('scroll', onScroll, { passive: true })
     return () => {
       node.removeEventListener('scroll', onScroll)
@@ -717,6 +732,19 @@ export function Body({
     node.scrollTop = next
   }, [view, reading])
 
+  // Brainstorm takes over the same scroller; ignore its scroll events and put
+  // the reading position back when the map closes.
+  useLayoutEffect(() => {
+    if (mapWasOpen.current && !brainstormOpen) {
+      const node = container.current
+      if (node !== null && reading !== null) {
+        const target = reading.get(view)
+        if (node.scrollTop !== target) node.scrollTop = target
+      }
+    }
+    mapWasOpen.current = brainstormOpen
+  }, [brainstormOpen, reading, view, readingClock])
+
   const applyEdit = useCallback((event: EditEvent) => {
     if (draft === null) return editRef.current
     const next = draft.reduce(event)
@@ -730,6 +758,60 @@ export function Body({
   }, [t])
 
   const editCommand = useEditCommand({ host, onEvent: applyEdit, onError: handleEditError })
+
+  const openBrainstormFor = useCallback(async (
+    snapshot: MapSourceSnapshot,
+    bytes: number,
+  ): Promise<void> => {
+    if (brainstorm === null || sessionId === undefined || path === undefined) return
+    let write: MapWrite | null = null
+    if (classifyMapText(snapshot.text) === 'plaintext') {
+      const result = await editCommand.check(sessionId, path, bytes)
+      const check: EditCheckResult = result ?? { status: 'unsupported', reason: 'fs' }
+      const entry = canEnterEdit({ view: 'source', pending: 0, gate: { check, bytes } })
+      if (entry.ok) write = { sessionId, path }
+    }
+    brainstorm.open(mapInputOf(snapshot.text, write), snapshot)
+  }, [brainstorm, sessionId, path, editCommand.check])
+
+  const startBrainstorm = useCallback((): void => {
+    const ready = stateRef.current
+    if (ready.status !== 'ready' || editRef.current.status !== 'reading' || viewRef.current !== 'source') return
+    if (sessionId === undefined || path === undefined) return
+    find.close()
+    setTocOpen(false)
+    setPeek(null)
+    setEditor(null)
+    setDrawerOpen(false)
+    setAsk(null)
+    setErrorOpen(false)
+    setNotice(null)
+    const snapshot: MapSourceSnapshot = { text: ready.text, version: ready.version }
+    void openBrainstormFor(snapshot, ready.bytes).then(() => {
+      if (docKeyRef.current !== documentKey) return
+      if (stateRef.current.status !== 'ready' || editRef.current.status !== 'reading' || viewRef.current !== 'source') return
+      const node = container.current
+      if (node !== null) readingRef.current?.record(viewRef.current, node.scrollTop)
+      setBrainstormOpen(true)
+    })
+  }, [openBrainstormFor, find, sessionId, path, documentKey])
+
+  const exitBrainstorm = useCallback((): void => {
+    void brainstormRef.current?.flush()
+    setBrainstormOpen(false)
+  }, [])
+
+  const reloadMapConflict = useCallback((): void => {
+    mapReloadingRef.current = true
+    brainstormRef.current?.discard()
+    rendererRef.current?.reload()
+  }, [])
+
+  useEffect(() => {
+    if (!brainstormOpen || mapReloadingRef.current || state.status !== 'ready' || brainstorm === null) return
+    if (brainstorm.getState() !== null) return
+    void openBrainstormFor({ text: state.text, version: state.version }, state.bytes)
+  }, [brainstormOpen, state, brainstorm, openBrainstormFor])
 
   /**
    * The stored translation a reopened document can show without a model call.
@@ -826,6 +908,9 @@ export function Body({
       setEditError(null)
       setExitConfirm(false)
       setEditedSinceOpen(false)
+      brainstormRef.current?.discard()
+      setBrainstormOpen(false)
+      mapReloadingRef.current = false
     } else if (stateRef.current.status !== 'ready') {
       // 刷新恢复的页签、或读完前的又一次重读：屏幕上是空的，但上一次读到的正文
       // 还在 lastLoadRef 里，所以这里只把屏幕交回 loading，不动翻译运行。
@@ -833,10 +918,15 @@ export function Body({
     }
     void loadDocument(readBytes, { sessionId, path }, controller.signal).then((result) => {
       if (controller.signal.aborted) return
+      mapReloadingRef.current = false
       if (result.status !== 'ready') {
         if (changedDocument || editRef.current.status === 'reading') {
           setState(result)
           rendererRef.current?.failed()
+          if (brainstormOpenRef.current) {
+            brainstormRef.current?.discard()
+            setBrainstormOpen(false)
+          }
         }
         return
       }
@@ -880,11 +970,18 @@ export function Body({
         setEditError(null)
         // 换文档时这次读取本来就会重置 body，只有同一个文档被改写才需要告知。
         if (!changedDocument) setNotice({ text: t('edit.externalDiscarded'), undo: false })
+        brainstormRef.current?.discard()
         return
       }
       if (decision === 'reload' && !changedDocument) {
         // 版本变了、正文没变，而且不在编辑态：屏幕上的东西都还能用，只换正文与
         // 版本。翻译运行不受影响，译文还能继续显示。
+        const map = brainstormRef.current
+        const mapState = map?.getState()
+        if (map !== null && mapState != null && mapState.save.status === 'clean'
+          && (mapState.base.version !== result.version || mapState.base.text !== result.text)) {
+          map.discard()
+        }
         setState(ready)
         return
       }
@@ -902,6 +999,17 @@ export function Body({
         setAttachError(null)
         setNotice(keepNotice.current)
         keepNotice.current = null
+      }
+      const map = brainstormRef.current
+      const mapState = map?.getState()
+      if (map !== null && mapState != null
+        && (mapState.base.version !== result.version || mapState.base.text !== result.text)) {
+        const pending = mapState.save.status !== 'clean'
+        map.discard()
+        if (pending) {
+          if (!changedDocument) setNotice({ text: t('edit.externalDiscarded'), undo: false })
+          setBrainstormOpen(false)
+        }
       }
       setState(ready)
       restoreTranslation(result.text, requestToken.current)
@@ -2186,8 +2294,18 @@ export function Body({
   const rememberSavedOriginal = useCallback((
     text: string,
     result: Extract<WriteTextResult, { status: 'saved' }>,
+    options?: { quiet?: boolean },
   ): void => {
-    setState({ status: 'ready', text, absolutePath: result.absolutePath, version: result.version, bytes: result.bytes })
+    const next: Extract<BodyState, { status: 'ready' }> = {
+      status: 'ready',
+      text,
+      absolutePath: result.absolutePath,
+      version: result.version,
+      bytes: result.bytes,
+    }
+    stateRef.current = next
+    lastLoadRef.current = { text, version: result.version }
+    setState(next)
     setEditability({ status: 'ok', absolutePath: result.absolutePath, version: result.version })
     setEditedSinceOpen(true)
     setExitConfirm(false)
@@ -2195,17 +2313,36 @@ export function Body({
     if (run !== null) {
       // 保存后的原文已经是新的，正在跑的分段目标对不上了。
       run.abort()
-      setNotice({ text: t('edit.translationStale'), undo: false })
+      if (options?.quiet !== true) setNotice({ text: t('edit.translationStale'), undo: false })
     }
   }, [t, run])
 
+  useEffect(() => {
+    if (brainstorm === null) return
+    return brainstorm.onSaved(({ text, result }) => {
+      // Map autosaves are steady background writes, so they update the source
+      // and abort a running translation without firing a toast on every save.
+      rememberSavedOriginal(text, result, { quiet: true })
+    })
+  }, [brainstorm, rememberSavedOriginal])
+
   const enterEdit = useCallback(async (): Promise<void> => {
-    const ready = stateRef.current
-    if (ready.status !== 'ready' || sessionId === undefined || path === undefined) return
+    if (sessionId === undefined || path === undefined) return
     if (view === 'translated') {
       chooseView('source')
       return
     }
+    const map = brainstormRef.current
+    if (map !== null) {
+      const outcome = await map.flush()
+      if (outcome !== 'clean') {
+        setNotice({ text: t('brainstorm.editBlocked'), undo: false })
+        return
+      }
+    }
+    if (brainstormOpenRef.current) setBrainstormOpen(false)
+    const ready = stateRef.current
+    if (ready.status !== 'ready') return
     const pendingCount = annotationList.length
     const result = await editCommand.check(sessionId, path, ready.bytes)
     const check: EditCheckResult = result ?? { status: 'unsupported', reason: 'fs' }
@@ -2456,7 +2593,7 @@ export function Body({
 
   // Claim Cmd/Ctrl+F only while the preview owns the keyboard.
   useEffect(() => {
-    if (state.status !== 'ready' || editPhase) return
+    if (state.status !== 'ready' || editPhase || brainstormOpen) return
     const intercepts = (target: EventTarget | null): boolean => {
       if (document.querySelector('.am-component-overlay, .am-drawer-scrim') !== null) return false
       if (find.targetInBar(target)) return true
@@ -2498,7 +2635,7 @@ export function Body({
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [state.status, editPhase, find])
+  }, [state.status, editPhase, brainstormOpen, find])
 
   useEffect(() => {
     find.rescan()
@@ -2506,7 +2643,13 @@ export function Body({
 
   return (
     <div className="am-frame">
-      <div className="am-root" ref={scrolling} data-active-markdown data-editing={editPhase ? 'true' : undefined}>
+      <div
+        className="am-root"
+        ref={scrolling}
+        data-active-markdown
+        data-editing={editPhase ? 'true' : undefined}
+        data-brainstorm={brainstormOpen ? '' : undefined}
+      >
         {state.status === 'loading' && <div className="am-status" role="status"><span className="am-spinner" aria-hidden="true" />{t('loading')}</div>}
         {state.status === 'too-large' && (
           <EmptyState
@@ -2524,7 +2667,20 @@ export function Body({
             action={{ label: t('retry'), run: reload }}
           />
         )}
-        {state.status === 'ready' && (
+        {state.status === 'ready' && (brainstormOpen ? (
+          <BrainstormPage
+            session={mapSession}
+            rootTopic={editFileName.replace(/\.[^./\\]+$/, '')}
+            labels={labels.rich}
+            t={t}
+            onExit={exitBrainstorm}
+            onChange={(value) => { brainstorm?.edit(value) }}
+            onRetry={() => { void brainstorm?.retry() }}
+            onReload={reloadMapConflict}
+            onOverwrite={() => { void brainstorm?.overwrite() }}
+            onLink={openLink}
+          />
+        ) : (
           <>
             {/* Before the toolbar so the sticky box rests at the offset it sticks at. */}
             {!editPhase ? <FindBar controller={find} labels={findLabels} /> : null}
@@ -2588,6 +2744,16 @@ export function Body({
                       <span className="am-toolbar-label">{t('edit.action')}</span>
                     </button>
                   ) : null}
+                  <button
+                    type="button"
+                    className="am-toolbar-button am-toolbar-button--quiet"
+                    aria-label={t('brainstorm.entry')}
+                    title={t('brainstorm.entry')}
+                    onClick={startBrainstorm}
+                  >
+                    <BrainstormIcon />
+                    <span className="am-toolbar-label">{t('brainstorm.entry')}</span>
+                  </button>
                   {diff.counts.updated > 0 ? (
                     <>
                       <span className="am-toolbar-rule" />
@@ -2828,8 +2994,8 @@ export function Body({
               </RenderBoundary>
             )}
           </>
-        )}
-        {view === 'source' && !editPhase ? (
+        ))}
+        {view === 'source' && !editPhase && !brainstormOpen ? (
           <div className="am-pins">
             {annotationList.map(annotation => (
               annotation.kind !== 'text' || pinTops[annotation.id] === undefined
@@ -2849,7 +3015,7 @@ export function Body({
             ))}
           </div>
         ) : null}
-        {peek === null ? null : (
+        {peek === null || brainstormOpen ? null : (
           <div
             ref={peekPanel}
             className="am-peek"
@@ -2863,7 +3029,7 @@ export function Body({
             <div className="am-peek-text">{peek.text}</div>
           </div>
         )}
-        {ask === null ? null : (
+        {ask === null || brainstormOpen ? null : (
           <InstructionAsk
             left={ask.left}
             top={ask.top}
@@ -2878,7 +3044,7 @@ export function Body({
             onConfirm={value => retranslate(value)}
           />
         )}
-        {editor === null || editPhase ? null : (
+        {editor === null || editPhase || brainstormOpen ? null : (
           <AnnotationPopover
             left={editor.left}
             top={editor.top}
@@ -2924,7 +3090,7 @@ export function Body({
           )}
       </div>
       <AnnotationDrawer
-        open={drawerOpen && !editPhase}
+        open={drawerOpen && !editPhase && !brainstormOpen}
         annotations={annotationList}
         editingId={editingId}
         readOnly={view === 'translated'}

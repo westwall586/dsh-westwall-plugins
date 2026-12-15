@@ -7,6 +7,7 @@
  * 的常驻观察者在页签记录真的消失时调用。
  */
 import type { HostBridge } from '../context.ts'
+import type { Brainstorm } from './kernel/brainstorm.ts'
 import type { Edit } from './kernel/edit.ts'
 import type { Notes } from './kernel/notes.ts'
 import type { ViewPreferences } from './kernel/preferences.ts'
@@ -45,6 +46,8 @@ export interface DocumentStore {
   readingFor(session: string, path: string): Reading
   /** 取该文档的编辑草稿；文档还没被打开过时先建 crate。 */
   editFor(session: string, path: string): Edit
+  /** 取该文档的头脑风暴会话；文档还没被打开过时先建 crate。 */
+  brainstormFor(session: string, path: string): Brainstorm
   /** 取该文档的视图偏好；文档还没被打开过时先建 crate。 */
   viewFor(session: string, path: string): ViewPreferences
   /**
@@ -149,6 +152,10 @@ export function createDocumentStore(deps: DocumentStoreDeps): DocumentStore {
 
     editFor(session, path) {
       return find(path, session).crate.edit
+    },
+
+    brainstormFor(session, path) {
+      return find(path, session).crate.brainstorm
     },
 
     viewFor(session, path) {

@@ -9,7 +9,8 @@ export {
   type DocumentMount,
   type Registration,
 } from './observer.ts'
-export { useEdit, useNotes, useTranslation, useViewPreferences } from './binding.ts'
+export { useBrainstorm, useEdit, useNotes, useTranslation, useViewPreferences } from './binding.ts'
+export { type Brainstorm, type BrainstormDeps, type BrainstormSaved, type BrainstormSlot, type MapSaveOutcome, createBrainstorm, createBrainstormSlot } from './kernel/brainstorm.ts'
 export { type Edit, type EditRestoreLine, type EditSlot } from './kernel/edit.ts'
 export {
   FALLBACK_DESCRIBE,

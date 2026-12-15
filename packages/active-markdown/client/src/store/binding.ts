@@ -4,11 +4,13 @@
  */
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 import { EMPTY_SNAPSHOT, type AnnotationSnapshot } from './kernel/notes.ts'
+import type { Brainstorm } from './kernel/brainstorm.ts'
 import type { Edit } from './kernel/edit.ts'
 import { EMPTY_COLLAPSED, type ViewPreferences } from './kernel/preferences.ts'
 import type { TranslationRun } from './kernel/translation.ts'
 import type { TranslationState } from '../translate/state.ts'
 import type { EditState } from '../edit/state.ts'
+import type { MapSession } from '../brainstorm/model.ts'
 import type { View } from './kernel/view.ts'
 import type { DocumentStore, NotesWriter } from './document.ts'
 import type { DocumentRef } from './ref.ts'
@@ -89,6 +91,28 @@ export function useEdit(
   )
   const getSnapshot = useCallback(() => (edit === null ? NO_EDIT : edit.getState()), [edit])
   return { edit, state: useSyncExternalStore(subscribe, getSnapshot, getSnapshot) }
+}
+
+/** Subscribe the body to its file's Brainstorm session. Unmounting keeps the draft in the crate. */
+export function useBrainstorm(
+  store: DocumentStore,
+  session: string | undefined,
+  path: string | undefined,
+): { brainstorm: Brainstorm | null, session: MapSession | null } {
+  const brainstorm = useMemo(
+    () => (session === undefined || path === undefined ? null : store.brainstormFor(session, path)),
+    [store, session, path],
+  )
+  const subscribe = useCallback(
+    (listener: () => void) => (brainstorm === null ? NO_SUBSCRIBE : brainstorm.subscribe(listener)),
+    [brainstorm],
+  )
+  const getSnapshot = useCallback(
+    () => (brainstorm === null ? null : brainstorm.getState()),
+    [brainstorm],
+  )
+  const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+  return { brainstorm, session: state }
 }
 
 /** Subscribe the body to its file's view preferences, for the folder folds and the update cursor. */

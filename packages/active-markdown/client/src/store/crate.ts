@@ -3,6 +3,7 @@
  * 所以生命周期收敛到一处 `dispose(reason)` 的 switch 里，而不是散在调用方。
  */
 import type { HostBridge } from '../context.ts'
+import { createBrainstorm, createBrainstormSlot, type Brainstorm, type BrainstormSlot } from './kernel/brainstorm.ts'
 import { createEdit, createEditSlot, type Edit, type EditSlot } from './kernel/edit.ts'
 import {
   clearStored,
@@ -54,6 +55,8 @@ export interface Crate {
   readonly run: TranslationRun
   /** 编辑草稿：切走再切回要完整保留，关闭页签或文件被外部改写时丢弃。 */
   readonly edit: Edit
+  /** 头脑风暴的导图草稿与会话：跟随 crate 留存，关闭页签或卸载时丢弃。 */
+  readonly brainstorm: Brainstorm
   /** 视图偏好：目录折叠与更新游标。 */
   readonly view: ViewPreferences
   /**
@@ -100,6 +103,8 @@ export function createCrate(deps: CrateDeps): Crate {
   const run = createTranslationRun({ key: deps.key, path: storedPath, host: hostCall })
   const editSlot: EditSlot = createEditSlot()
   const edit = createEdit(editSlot)
+  const brainstormSlot: BrainstormSlot = createBrainstormSlot()
+  const brainstorm = createBrainstorm({ host: hostCall }, brainstormSlot)
   const viewSlot: ViewPreferencesSlot = createPreferencesSlot()
   const view = createPreferences(viewSlot)
 
@@ -148,6 +153,7 @@ export function createCrate(deps: CrateDeps): Crate {
     for (const entry of entries.values()) entry.handle.slot.listeners.clear()
     entries.clear()
     chains.clear()
+    brainstorm.dispose()
     disposed = true
   }
 
@@ -173,6 +179,7 @@ export function createCrate(deps: CrateDeps): Crate {
     reading,
     run,
     edit,
+    brainstorm,
     view,
     get empty() {
       return entries.size === 0

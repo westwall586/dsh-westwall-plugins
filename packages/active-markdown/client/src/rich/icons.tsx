@@ -102,6 +102,18 @@ export function WrapIcon({ size }: IconProps = {}): ReactElement {
   )
 }
 
+/** Enter Brainstorm: three nodes joined as a small map. */
+export function BrainstormIcon({ size }: IconProps = {}): ReactElement {
+  return (
+    <IconShell size={size}>
+      <rect x="2" y="6.5" width="4" height="3" rx="1" />
+      <rect x="10" y="2.5" width="4" height="3" rx="1" />
+      <rect x="10" y="10.5" width="4" height="3" rx="1" />
+      <path d="M6 8h2M8 8l2-3.5M8 8l2 3.5" />
+    </IconShell>
+  )
+}
+
 /** Fit the whole drawing into the panel. */
 export function FitIcon({ size }: IconProps = {}): ReactElement {
   return <IconShell size={size}><path d="M2 6V2h4M14 6V2h-4M14 10v4h-4M2 10v4h4" /></IconShell>

@@ -1,7 +1,7 @@
 /** The block model P0 renders and later phases annotate. */
 import type { CalloutFamily } from './callout.ts'
 
-export type ComponentKind = 'table' | 'code' | 'callout' | 'mermaid' | 'markmap' | 'math'
+export type ComponentKind = 'table' | 'code' | 'callout' | 'mermaid' | 'mindmap' | 'math'
 
 export type Inline =
   | { kind: 'text', text: string }
@@ -63,10 +63,9 @@ export interface MermaidBlock extends BlockBase {
   content: string
 }
 
-export interface MarkmapBlock extends BlockBase {
-  type: 'markmap'
-  /** `markmap` or `mindmap`; the fence info string picks which alias the author wrote. */
-  lang: string
+/** A `mindmap` fence; Mind Elixir plaintext lives in `content`. */
+export interface MindmapBlock extends BlockBase {
+  type: 'mindmap'
   content: string
 }
 
@@ -129,7 +128,7 @@ export interface DividerBlock extends BlockBase {
 }
 
 export type Block =
-  | HeadingBlock | ParagraphBlock | CodeBlock | MermaidBlock | MarkmapBlock | MathBlock | TableBlock | ListBlock
+  | HeadingBlock | ParagraphBlock | CodeBlock | MermaidBlock | MindmapBlock | MathBlock | TableBlock | ListBlock
   | QuoteBlock | CalloutBlock | DividerBlock
 
 /** Concatenate the readable text of one inline tree. */
@@ -159,7 +158,7 @@ export function blockText(block: Block): string {
     case 'paragraph': return inlineText(block.inline)
     case 'code': return block.content
     case 'mermaid':
-    case 'markmap': return block.content
+    case 'mindmap': return block.content
     case 'math': return block.tex
     case 'table': return [...block.header, ...block.rows.flat()].map(cell => inlineText(cell.inline)).join(' | ')
     case 'list': return block.items.map(item => item.text).join('\n')

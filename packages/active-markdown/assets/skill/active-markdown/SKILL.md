@@ -7,7 +7,7 @@ disable-model-invocation: true
 安装或更新 `active-markdown` 命令，并说明它如何在其他技能里复用。
 
 <!-- begin:extensions -->
-本技能随插件 0.0.1 发布，支持的扩展：callout、mermaid、markmap、math。
+本技能随插件 0.0.1 发布，支持的扩展：callout、mermaid、mindmap、math。
 <!-- end:extensions -->
 
 ## 前置

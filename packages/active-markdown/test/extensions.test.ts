@@ -17,7 +17,7 @@ function docOf(id: string): string {
 function sampleFor(syntax: Syntax): string {
   switch (syntax.kind) {
     case 'fence': {
-      const body = syntax.info === 'mermaid' ? 'graph TD\n  A --> B' : syntax.info === 'math' ? 'x + y' : '# 根'
+      const body = syntax.info === 'mermaid' ? 'graph TD\n  A --> B' : syntax.info === 'math' ? 'x + y' : '- 根\n  - 子'
       return `\`\`\`${syntax.info}\n${body}\n\`\`\``
     }
     case 'block-delimiter':
@@ -30,7 +30,7 @@ function sampleFor(syntax: Syntax): string {
 }
 
 test('注册表顺序固定且 id 唯一', () => {
-  assert.deepEqual(EXTENSIONS.map(extension => extension.id), ['callout', 'mermaid', 'markmap', 'math'])
+  assert.deepEqual(EXTENSIONS.map(extension => extension.id), ['callout', 'mermaid', 'mindmap', 'math'])
   assert.equal(new Set(EXTENSIONS.map(extension => extension.id)).size, EXTENSIONS.length)
 })
 
@@ -99,7 +99,7 @@ test('每条 syntax 都能被 parseDocument 识别', () => {
 
 test('renderer 指向的组件都在组件表里，且不落进标准 Markdown 的 table/code', () => {
   const renderers = EXTENSIONS.map(extension => extension.renderer)
-  assert.deepEqual(renderers, ['callout', 'mermaid', 'markmap', 'math'])
+  assert.deepEqual(renderers, ['callout', 'mermaid', 'mindmap', 'math'])
   for (const renderer of renderers) assert.ok(COMPONENT_REGISTRY[renderer] !== undefined, renderer)
   assert.equal(renderers.includes('table'), false)
   assert.equal(renderers.includes('code'), false)

@@ -104,7 +104,7 @@ export function collectComponentRanges(blocks: readonly Block[]): ComponentRange
   const ranges: ComponentRange[] = []
   walkBlocks(blocks, (block) => {
     if (block.type !== 'code' && block.type !== 'table' && block.type !== 'callout'
-      && block.type !== 'mermaid' && block.type !== 'markmap' && block.type !== 'math') return
+      && block.type !== 'mermaid' && block.type !== 'mindmap' && block.type !== 'math') return
     ranges.push({ blockId: block.id, lineStart: block.sourceStartLine, lineEnd: block.sourceEndLine })
   })
   return ranges

@@ -198,9 +198,9 @@ function buildBlocks(tokens: readonly Token[], start: number, end: number, conte
           index += 1
           break
         }
-        if (lang === 'mermaid' || lang === 'markmap' || lang === 'mindmap') {
+        if (lang === 'mermaid' || lang === 'mindmap') {
           const base = {
-            id: makeId(context, lang === 'mermaid' ? 'mermaid' : 'markmap', content),
+            id: makeId(context, lang, content),
             ...linesOf(token, context),
             headingPath: [...context.headingPath],
             text: content,
@@ -208,7 +208,7 @@ function buildBlocks(tokens: readonly Token[], start: number, end: number, conte
           }
           blocks.push(lang === 'mermaid'
             ? { ...base, type: 'mermaid', lang: 'mermaid' }
-            : { ...base, type: 'markmap', lang })
+            : { ...base, type: 'mindmap' })
           index += 1
           break
         }

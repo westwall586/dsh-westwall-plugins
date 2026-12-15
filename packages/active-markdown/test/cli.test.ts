@@ -17,7 +17,7 @@ import type { Diagnostic } from '../src/format/validate/types.ts'
 const DOCS: Readonly<Record<string, string>> = {
   callout: '# Callout\n',
   mermaid: '# Mermaid\n',
-  markmap: '# Markmap\n',
+  mindmap: '# Mindmap\n',
   math: '# Math\n',
 }
 

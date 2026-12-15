@@ -1,7 +1,7 @@
 /** Package-local dynamic chunks: entry point, IIFE global, and output file name of each. */
 
 /** The chunk families the component table can declare. */
-export type ChunkKind = 'mermaid' | 'markmap' | 'math'
+export type ChunkKind = 'mermaid' | 'mindmap' | 'math'
 
 /** One chunk's build inputs and the file name it is written to. */
 export interface ChunkDefinition {
@@ -17,6 +17,6 @@ export interface ChunkDefinition {
  */
 export const CHUNKS: Record<ChunkKind, ChunkDefinition> = {
   mermaid: { entryPoint: 'client/src/rich/mermaid/chunk.tsx', globalName: 'DshActiveMarkdownMermaid', fileName: 'client.mermaid.js' },
-  markmap: { entryPoint: 'client/src/rich/markmap/chunk.tsx', globalName: 'DshActiveMarkdownMarkmap', fileName: 'client.markmap.js' },
+  mindmap: { entryPoint: 'client/src/rich/mindmap/chunk.tsx', globalName: 'DshActiveMarkdownMindmap', fileName: 'client.mindmap.js' },
   math: { entryPoint: 'client/src/rich/math/chunk.tsx', globalName: 'DshActiveMarkdownMath', fileName: 'client.math.js' },
 }

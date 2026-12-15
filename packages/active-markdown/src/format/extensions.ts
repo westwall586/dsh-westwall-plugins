@@ -47,15 +47,12 @@ export const EXTENSIONS: readonly Extension[] = [
     renderer: 'mermaid',
   },
   {
-    id: 'markmap',
-    title: 'Markmap',
-    summary: '围栏里的思维导图',
-    syntax: [
-      { kind: 'fence', info: 'markmap' },
-      { kind: 'fence', info: 'mindmap' },
-    ],
+    id: 'mindmap',
+    title: 'Mindmap',
+    summary: '围栏里的思维导图（Mind Elixir 纯文本）',
+    syntax: [{ kind: 'fence', info: 'mindmap' }],
     engines: [],
-    renderer: 'markmap',
+    renderer: 'mindmap',
   },
   {
     id: 'math',

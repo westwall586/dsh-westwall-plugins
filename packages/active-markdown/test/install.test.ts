@@ -19,9 +19,9 @@ const TREE = [
   'bin/active-markdown.cmd',
   'extensions',
   'extensions/callout.md',
-  'extensions/markmap.md',
   'extensions/math.md',
   'extensions/mermaid.md',
+  'extensions/mindmap.md',
   'mermaid-check.mjs',
   'versions.json',
 ]
@@ -91,7 +91,7 @@ test('install 产出的目录树与源一致且启动器为 755', async () => {
       assert.deepEqual(await readFile(join(target, file)), await readFile(join(cliDir, file)), file)
     }
     assert.equal((await stat(join(target, 'bin/active-markdown'))).mode & 0o777, 0o755)
-    for (const id of ['callout', 'mermaid', 'markmap', 'math']) {
+    for (const id of ['callout', 'mermaid', 'mindmap', 'math']) {
       assert.ok((await readFile(join(target, 'extensions', `${id}.md`), 'utf8')).length > 0, id)
     }
   } finally {

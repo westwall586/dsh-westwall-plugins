@@ -754,42 +754,44 @@
   border-color: var(--dsw-alias-border-l3);
 }
 
-/* The mind-map renderer ships light-theme defaults; every color below comes from the host theme. */
-.am-markmap-canvas {
+/* The host box the lazy Mind Elixir chunk fills; the chunk scopes its own
+   stylesheet under `.am-mindmap`, so only sizing and host-token overrides live here. */
+.am-mindmap-host {
+  position: relative;
   display: block;
   width: 100%;
+  min-width: 0;
+}
+
+.am-mindmap-host > .am-mindmap {
+  position: absolute;
+  inset: 0;
+}
+
+.am-rich-view .am-mindmap-host {
   height: 420px;
-  --markmap-text-color: var(--dsw-alias-label-primary);
-  --markmap-code-bg: var(--dsw-alias-markdown-inline-code);
-  --markmap-code-color: var(--dsw-alias-label-primary);
-  --markmap-a-color: var(--dsw-alias-link);
-  --markmap-a-hover-color: var(--dsw-alias-link);
-  --markmap-circle-open-bg: var(--dsw-alias-bg-layer-1);
-  --markmap-highlight-bg: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 30%, transparent);
 }
 
-/* markmap injects its own palette inside the SVG; repaint from theme tokens.
-   The element selector outranks the injected `.markmap` rule. */
-svg.am-markmap-canvas {
-  --markmap-text-color: var(--dsw-alias-label-primary);
-  --markmap-a-color: var(--dsw-alias-link);
-  --markmap-a-hover-color: var(--dsw-alias-link);
-  --markmap-code-bg: var(--dsw-alias-markdown-inline-code);
-  --markmap-code-color: var(--dsw-alias-label-secondary);
-  --markmap-circle-open-bg: var(--dsw-alias-bg-layer-1);
-  --markmap-font: 14px/20px var(--dsh-font-family-code, sans-serif);
-}
-
-.am-markmap-canvas.markmap {
+/* The library's own boxes are sized with host tokens so the map matches the
+   theme and the reader's content size rather than the engine's defaults. */
+[data-active-markdown] .am-mindmap .map-container {
   font-family: inherit;
-  font-weight: 400;
   font-size: var(--dsh-content-font-size, 14px);
+  background-color: var(--dsw-alias-bg-layer-1);
 }
 
-/* In place the map reads as a picture: the wheel scrolls the page and a click
-   opens the panel, the same contract mermaid keeps. */
-.am-rich-view .am-markmap-canvas {
-  pointer-events: none;
+[data-active-markdown] .am-mindmap .me-root .me-tpc {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+[data-active-markdown] .am-mindmap .map-container a {
+  cursor: pointer;
+}
+
+/* The fence keeps its folds but not its pointer-drag pan; the panel still pans. */
+.am-rich-view .am-mindmap .map-container {
+  cursor: default;
 }
 
 /* The expanded diagram fills the panel and keeps its zoom bar at the bottom. */
@@ -818,15 +820,8 @@ svg.am-markmap-canvas {
   transform-origin: 0 0;
 }
 
-/* markmap's own rule makes every label box 9999px wide, which both clips the
-   text at the node edge and makes its measurement disagree with the rendered
-   font. Sizing the box to its content fixes both. */
-svg.am-markmap-canvas .markmap-foreign > div {
-  width: max-content;
-}
-
-/* The native-scene copy keeps markmap's own pan and zoom, so it fills the stage. */
-.am-rich-scene-native .am-markmap-canvas {
+/* The panel copy owns pan and zoom, so its host fills the stage. */
+.am-rich-scene-native .am-mindmap-host {
   width: 100%;
   height: 100%;
 }
@@ -898,7 +893,8 @@ svg.am-markmap-canvas .markmap-foreign > div {
   max-height: 100%;
 }
 
-.am-rich-panel-body .am-markmap-canvas {
+.am-rich-panel-body .am-mindmap-host {
+  flex: 1 1 auto;
   height: 100%;
 }
 

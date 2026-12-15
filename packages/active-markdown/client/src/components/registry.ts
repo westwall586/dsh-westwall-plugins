@@ -89,11 +89,12 @@ export const COMPONENT_REGISTRY: Record<ComponentKind, ComponentDefinition> = {
     chunk: 'mermaid',
     degraded: 'source-with-error',
   },
-  markmap: {
-    kind: 'markmap',
+  mindmap: {
+    kind: 'mindmap',
     measure: 'graphic',
-    capabilities: { fullscreen: true, clickToExpand: true, zoom: true, pan: true, wrap: false, panelWrap: false, copy: true, annotate: true },
-    chunk: 'markmap',
+    // Folding is the map's own click; keep it from also opening the expanded panel.
+    capabilities: { fullscreen: true, clickToExpand: false, zoom: true, pan: true, wrap: false, panelWrap: false, copy: true, annotate: true },
+    chunk: 'mindmap',
     degraded: 'source-with-error',
   },
   math: {
@@ -109,7 +110,7 @@ export const COMPONENT_REGISTRY: Record<ComponentKind, ComponentDefinition> = {
  * Block types that render through the component shell, and so set their own
  * width from `measure`; every other block goes in the shared reading column.
  */
-export const COMPONENT_BLOCKS: ReadonlySet<string> = new Set(['code', 'table', 'mermaid', 'markmap', 'math'])
+export const COMPONENT_BLOCKS: ReadonlySet<string> = new Set(['code', 'table', 'mermaid', 'mindmap', 'math'])
 
 /** One header button slot, in the order the shell renders them. */
 export type FrameButton = 'fullscreen' | 'wrap' | 'annotate' | 'copy'
@@ -136,7 +137,7 @@ export type ComponentLabel =
   | { kind: 'code', lang: string }
   | { kind: 'callout', type: CalloutType }
   | { kind: 'mermaid' }
-  | { kind: 'markmap' }
+  | { kind: 'mindmap' }
   | { kind: 'math' }
 
 export interface ComponentView {
@@ -202,15 +203,15 @@ export function componentOf(block: Block): ComponentView | null {
         measure: COMPONENT_REGISTRY.mermaid.measure,
         copyText: block.content,
       }
-    case 'markmap':
+    case 'mindmap':
       return {
-        kind: 'markmap',
-        label: { kind: 'markmap' },
-        signature: `markmap:${block.lang}:${hashText(block.content)}:${block.content.length}`,
+        kind: 'mindmap',
+        label: { kind: 'mindmap' },
+        signature: `mindmap:${hashText(block.content)}:${block.content.length}`,
         lineStart: block.sourceStartLine,
         lineEnd: block.sourceEndLine,
-        capabilities: COMPONENT_REGISTRY.markmap.capabilities,
-        measure: COMPONENT_REGISTRY.markmap.measure,
+        capabilities: COMPONENT_REGISTRY.mindmap.capabilities,
+        measure: COMPONENT_REGISTRY.mindmap.measure,
         copyText: block.content,
       }
     case 'math':
@@ -240,8 +241,8 @@ export function componentLabel(view: ComponentView, format: (key: string, params
       return format('component.callout', { type: calloutLabel(view.label.type, format) })
     case 'mermaid':
       return format('component.mermaid')
-    case 'markmap':
-      return format('component.markmap')
+    case 'mindmap':
+      return format('component.mindmap')
     case 'math':
       return format('component.math')
   }

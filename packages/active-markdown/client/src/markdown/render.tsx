@@ -11,7 +11,7 @@ import { resolveCallout } from '../../../src/format/callout.ts'
 import { splitSourceLines, type SourceLine } from './lines.ts'
 import { isRemoteSource } from '../images.ts'
 import type { AnnotationLabels } from '../annotate/form.tsx'
-import { MarkmapView } from '../rich/markmap.tsx'
+import { MindmapView } from '../rich/mindmap.tsx'
 import { MermaidView } from '../rich/mermaid.tsx'
 import { MathInline, MathView } from '../rich/math.tsx'
 import type { RichLabels } from '../rich/labels.ts'
@@ -227,7 +227,7 @@ function renderBlockInner(
     case 'code':
     case 'table':
     case 'mermaid':
-    case 'markmap':
+    case 'mindmap':
     case 'math': {
       const component = componentOf(block)
       if (component === null) return null
@@ -247,7 +247,7 @@ function renderBlockInner(
               case 'table': return renderTable(block, key, labels, actions, context.wrap)
               case 'code': return renderCode(block, context.wrap, labels)
               case 'mermaid': return <MermaidView code={block.content} labels={labels.rich} expanded={context.expanded} />
-              case 'markmap': return <MarkmapView code={block.content} labels={labels.rich} expanded={context.expanded} />
+              case 'mindmap': return <MindmapView code={block.content} labels={labels.rich} expanded={context.expanded} onLink={actions.openLink} />
               case 'math': return <MathView tex={block.tex} labels={labels.rich} />
             }
           }}

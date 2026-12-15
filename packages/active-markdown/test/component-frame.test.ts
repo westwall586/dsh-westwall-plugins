@@ -59,16 +59,19 @@ test('能力表按组件给按钮，图才有点击放大与缩放平移', () =>
     '  A --> B',
     '```',
     '',
-    '```markmap',
-    '# 根',
+    '```mindmap',
+    '- 根',
     '```',
   ].join('\n')
   const components = parseDocument(source).blocks.map(componentOf)
-  assert.deepEqual(components.map(component => component?.kind), ['mermaid', 'markmap'])
+  assert.deepEqual(components.map(component => component?.kind), ['mermaid', 'mindmap'])
+  assert.deepEqual(components[0]!.capabilities, {
+    fullscreen: true, clickToExpand: true, zoom: true, pan: true, wrap: false, panelWrap: false, copy: true, annotate: true,
+  })
+  assert.deepEqual(components[1]!.capabilities, {
+    fullscreen: true, clickToExpand: false, zoom: true, pan: true, wrap: false, panelWrap: false, copy: true, annotate: true,
+  })
   for (const component of components) {
-    assert.deepEqual(component!.capabilities, {
-      fullscreen: true, clickToExpand: true, zoom: true, pan: true, wrap: false, panelWrap: false, copy: true, annotate: true,
-    })
     assert.deepEqual(frameButtons(component!.capabilities), ['copy', 'annotate', 'fullscreen'])
   }
 })
@@ -77,7 +80,7 @@ test('按钮顺序固定为换行、复制、批注、全屏，callout 只有批
   assert.deepEqual(frameButtons(COMPONENT_REGISTRY.table.capabilities), ['annotate', 'fullscreen'])
   assert.deepEqual(frameButtons(COMPONENT_REGISTRY.code.capabilities), ['wrap', 'copy', 'annotate', 'fullscreen'])
   assert.deepEqual(frameButtons(COMPONENT_REGISTRY.mermaid.capabilities), ['copy', 'annotate', 'fullscreen'])
-  assert.deepEqual(frameButtons(COMPONENT_REGISTRY.markmap.capabilities), ['copy', 'annotate', 'fullscreen'])
+  assert.deepEqual(frameButtons(COMPONENT_REGISTRY.mindmap.capabilities), ['copy', 'annotate', 'fullscreen'])
   assert.deepEqual(frameButtons(COMPONENT_REGISTRY.callout.capabilities), ['annotate'])
   for (const definition of Object.values(COMPONENT_REGISTRY)) {
     assert.equal(definition.capabilities.zoom, definition.capabilities.pan, `${definition.kind} 的缩放与拖动同开同关`)
@@ -194,7 +197,7 @@ test('宽度档位按下文的读法分配：散文限宽、表格与代码铺�
   assert.equal(COMPONENT_REGISTRY.math.measure, 'wide')
   assert.equal(COMPONENT_REGISTRY.callout.measure, 'prose')
   assert.equal(COMPONENT_REGISTRY.mermaid.measure, 'graphic')
-  assert.equal(COMPONENT_REGISTRY.markmap.measure, 'graphic')
+  assert.equal(COMPONENT_REGISTRY.mindmap.measure, 'graphic')
 })
 
 test('组件视图把档位带出来，外壳才能只靠一条规则排版', () => {
@@ -205,7 +208,7 @@ test('组件视图把档位带出来，外壳才能只靠一条规则排版', ()
 })
 
 test('只有组件自己定宽，其余块都进同一个阅读列', () => {
-  const componentTypes = ['code', 'table', 'mermaid', 'markmap', 'math']
+  const componentTypes = ['code', 'table', 'mermaid', 'mindmap', 'math']
   for (const type of componentTypes) assert.ok(COMPONENT_BLOCKS.has(type), `${type} 走组件路径`)
   const proseTypes = ['heading', 'paragraph', 'list', 'quote', 'divider', 'callout']
   for (const type of proseTypes) assert.equal(COMPONENT_BLOCKS.has(type), false, `${type} 进阅读列`)

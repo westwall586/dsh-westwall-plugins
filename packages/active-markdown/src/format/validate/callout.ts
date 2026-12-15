@@ -34,7 +34,7 @@ function collectLiteralRanges(blocks: readonly Block[], ranges: LineRange[]): vo
     switch (block.type) {
       case 'code':
       case 'mermaid':
-      case 'markmap':
+      case 'mindmap':
       case 'math':
         ranges.push({ start: block.sourceStartLine, end: block.sourceEndLine })
         break

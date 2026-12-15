@@ -363,21 +363,21 @@ callout 没有解析器能判定的语法错误，校验器只查结构；三条
 - provider 不引入 `@deepseek-ai/dsh-skill`：候选与定义按结构化类型声明，rank 600 写成本地常量并注明来源。
 - 注册用 `ctx.inject(['skills'], …)`。服务不存在时跳过；正文读不出来时 `list` 返回空、`get` 返回 undefined，
   不弄崩技能目录。
-- 同一份 `SKILL.md` 也可以直接复制到 `~/.agents/skills/active-markdown/` 当文件系统技能用。
-  frontmatter 与正文都按标准写，这是选标准形态的原因。
+- 技能里的安装脚本用相对路径指向插件 `assets/`，因此只支持随插件分发；只把 `SKILL.md` 复制到
+  `~/.agents/skills/active-markdown/` 时安装命令不可用。
 
 ### 7.3 正文结构
 
-1. 一句定位：安装或更新命令，说明如何在其他技能里复用，并介绍用「头脑风暴」起草、成文的基本流程；写清触发手势 `/active-markdown`。
+1. 一句定位：安装或更新命令，说明如何在其他技能里复用；写清触发手势 `/active-markdown`。
 2. 前置检查：`node "<技能目录>/../../install.mjs" --status`，读 `installed`、`bundled`、`target`。
-   相等就跳到第 4 步；`null` 进入安装；不等则交给用户决定。
-3. 安装或更新（检查点）：说明目标目录、体积、会写 PATH 块（Windows 不写），用户确认后运行 install；
+   相等就跳到第 5 步；`null` 进入安装；不等则交给用户决定。
+3. 安装或更新（检查点）：说明目标目录、体积和 PATH 配置（见平台），用户确认后运行 install；
    随后复验 `installed` 等于 `bundled`。`[install/failed]` 原样转述并停；`[install/warn]` 说明终端短名可能缺失。
    移除只在用户明确要求时做，同样先确认。
-4. 命令如何被其他技能使用：三步——前置 `active-markdown --version`、取格式 `active-markdown extensions`、
+4. 平台：macOS/Linux 写 shell rc；Windows 给目录让用户自己加。
+5. 命令如何被其他技能使用：三步——前置 `active-markdown --version`、取格式 `active-markdown extensions`、
    写完 `active-markdown validate <文件>`。说明写法由那个技能决定，格式细节在 `extensions` 的输出里，不抄进正文。
-5. 用「头脑风暴」起草文档：先用 `active-markdown extensions mindmap` 的语法把整份提纲写成一个以 `- ` 开头的 `.md` 文件；与用户讨论，讨论中用户可能在 Markdown 视图（源码编辑）或「头脑风暴」里直接改文件，继续前重新读取；结束后由场景技能选择把同一份文件改写成正式文档，或保留提纲、另开 Markdown 写正式文档。这里只做功能说明，不抄语法、不替场景技能规定写作规范。
-6. 平台：macOS/Linux 写 shell rc；Windows 给目录让用户自己加。
+6. 用「头脑风暴」起草文档：这是头脑风暴模式下的特有格式，用 `active-markdown extensions mindmap` 的语法把整份提纲写成一个以 `- ` 开头的 `.md` 文件，不加标题、front matter 或 `mindmap` 围栏；与用户讨论，讨论中用户可能在 Markdown 视图（源码编辑）或「头脑风暴」里直接改文件，继续前重新读取；结束后由场景技能选择把同一份文件改写成正式文档（不能以 `- ` 开头），或保留提纲、另开 Markdown 写正式文档。这里只做功能说明，不抄语法、不替场景技能规定写作规范。
 7. 不做：不创建场景技能、不替场景技能决定正式文档的结构与写作风格、不教标准 Markdown、不抄扩展语法。
 
 ### 7.4 自查
@@ -392,7 +392,7 @@ callout 没有解析器能判定的语法错误，校验器只查结构；三条
 
 4. 正文没有扩展语法、类型表与字段说明。
 5. 正文不包含创建技能的步骤或模板。
-6. 正文说明头脑风暴起草、讨论、成文的两条路径，并明确选择由场景技能或用户决定。
+6. 正文说明头脑风暴起草、讨论、成文的两条路径，说明不用围栏且正式文档不以 `- ` 开头，并明确选择由场景技能或用户决定。
 
 ## 8. 安装、版本与卸载
 
@@ -412,7 +412,7 @@ callout 没有解析器能判定的语法错误，校验器只查结构；三条
 - 不提供设置页。插件设置页只保留阅读相关配置。
 - 非 DSH 环境：包内 `assets/cli/` 就是同一份产物，README 给一行脚本命令；也可以手工复制。
 - 包 `README.md` 增加一节用户视角的说明：安装/更新/移除、短名的两种生效方式、卸载后命令不再可用；不写内部设计。
-- 支持 macOS 与 Linux。Windows 未支持（启动器是 POSIX sh）；需要时用 WSL 或 Git Bash。
+- macOS 与 Linux 由安装脚本写 shell rc 的 PATH 块；Windows 提供 `active-markdown.cmd` 启动器，安装脚本不改 PATH，按输出提示手动加入。
 
 ## 9. 构建与产物
 

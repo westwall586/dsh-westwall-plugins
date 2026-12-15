@@ -250,7 +250,7 @@ export const COMPONENT_REGISTRY: Record<ComponentKind, ComponentDefinition>
     **不写死类型数量**。注册 id 与 `detectType()` 的返回值不一定相同（如 `classDiagram` → `class`），
     守卫先按别名归一化再比对；自检样例在装入垫片后的 Node 环境里全部能解析（守卫测试走与被测 CLI 相同的入口，
     自己装 DOM 全局，不复制垫片逻辑）。
-15. 技能正文：含指令安装/更新、命令复用、头脑风暴起草流程与 `/active-markdown` 触发说明；不含围栏标记、`> [!`、扩展字段说明；
+15. 技能正文：含指令安装/更新与平台、命令复用、头脑风暴起草流程与 `/active-markdown` 触发说明；不含围栏标记、`> [!`、扩展字段说明；
     扩展清单块重新生成后无 diff。
 16. 签名稳定：每个组件型块有 golden 测试（同内容同签名、改内容变签名、跨版本格式变更需显式更新并带迁移）。
 

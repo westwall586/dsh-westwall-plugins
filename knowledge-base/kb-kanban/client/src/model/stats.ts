@@ -158,7 +158,8 @@ function buildHeatmap(notes: readonly KbNote[], now: Date): HeatmapStats {
     date.setDate(start.getDate() + week * 7)
     const month = date.getMonth() + 1
     if (month !== lastMonth) {
-      monthMarks.push({ column: week, month })
+      // 窗口从月中开始时，首月只露出一角；不给它标签，避免与下个月的标签重叠。
+      if (!(week === 0 && start.getDate() !== 1)) monthMarks.push({ column: week, month })
       lastMonth = month
     }
   }

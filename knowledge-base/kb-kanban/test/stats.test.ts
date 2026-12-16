@@ -69,6 +69,15 @@ test('热力图 84 格、周一起始、未来格留空', () => {
   assert.equal(cells.find(cell => cell.date === '2026-12-17')?.future, true)
 })
 
+test('热力图只标窗口内开始的月份，不给窗口首月的残角贴标签', () => {
+  const { monthMarks } = buildDashboard(snapshot([]), NOW, labelOf).heatmap
+  assert.deepEqual(monthMarks, [
+    { column: 1, month: 10 },
+    { column: 5, month: 11 },
+    { column: 10, month: 12 },
+  ])
+})
+
 test('热力图按最近秩法动态分四档，同值归低档', () => {
   assert.deepEqual(heatThresholds([1, 1, 2, 3, 4, 5]), { p25: 1, p50: 2, p75: 4 })
   assert.deepEqual(heatThresholds([1]), { p25: 1, p50: 1, p75: 1 })

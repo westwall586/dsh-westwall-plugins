@@ -1,5 +1,5 @@
 /** 扫描知识库的 wiki 目录，产出只含元数据的快照。 */
-import { open, readdir, stat } from 'node:fs/promises'
+import { lstat, open, readdir, stat } from 'node:fs/promises'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import type { KbNote, KbSnapshotResult } from './contract.ts'
 import { parseFrontmatter } from './frontmatter.ts'
@@ -97,7 +97,8 @@ export async function scanKnowledgeBase(root: string): Promise<KbSnapshotResult>
 
   const wiki = join(root, 'wiki')
   try {
-    const info = await stat(wiki)
+    // wiki 是扫描根下的一个条目；它本身是符号链接时不跟随。
+    const info = await lstat(wiki)
     if (!info.isDirectory()) return failure('missing-wiki', `知识库目录缺少 wiki 目录：${wiki}`)
     await readdir(wiki)
   } catch (error) {

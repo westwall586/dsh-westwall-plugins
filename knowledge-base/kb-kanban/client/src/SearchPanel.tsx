@@ -11,6 +11,7 @@ import {
   SparkleIcon,
 } from './icons.tsx'
 import { DOMAIN_OPTIONS, TYPE_OPTIONS } from './model/search.ts'
+import { isSubmitEnter } from './model/keyboard.ts'
 import type { PageEvent, PanelView } from './model/state.ts'
 
 interface SearchPanelProps {
@@ -118,7 +119,7 @@ export function SearchPanel({ panel, dispatch, t }: SearchPanelProps): React.Rea
   }, [panel.popover, dispatch])
 
   const onKeywordKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
-    if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+    if (!isSubmitEnter(event.key, event.nativeEvent.isComposing, event.nativeEvent.keyCode)) return
     event.preventDefault()
     dispatch({ type: 'submit' })
   }

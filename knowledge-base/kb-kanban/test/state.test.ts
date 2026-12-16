@@ -67,6 +67,26 @@ test('刷新从 ready 保留快照，旧请求 ID 的结算被丢弃', () => {
   assert.equal(viewAfter.kind, 'dashboard')
 })
 
+test('刷新保留草稿与已提交条件，结算后同样保留', () => {
+  let state = readyState()
+  state = reduce(state, { type: 'edit-keyword', value: '知识库' }).state
+  state = reduce(state, { type: 'submit' }).state
+  const draft = state.draft
+  const applied = state.applied
+  const refreshed = reduce(state, { type: 'refresh' })
+  assert.equal(refreshed.state.draft, draft)
+  assert.equal(refreshed.state.applied, applied)
+  assert.equal(selectPageView(refreshed.state, NOW, labelOf).kind, 'results')
+  const settled = reduce(refreshed.state, {
+    type: 'settled',
+    requestId: 2,
+    result: { status: 'ok', snapshot: snapshot([note({ id: 'a.md', title: '知识库体系', createdAt: NOW })]) },
+  })
+  assert.equal(settled.state.draft, draft)
+  assert.equal(settled.state.applied, applied)
+  assert.equal(selectPageView(settled.state, NOW, labelOf).kind, 'results')
+})
+
 test('草稿修改不影响已提交内容，提交后生效', () => {
   const ready = readyState()
   const edited = reduce(ready, { type: 'edit-keyword', value: '知识库' })
@@ -140,6 +160,19 @@ test('× 可见性看草稿或已提交条件', () => {
   assert.equal(view(typed), true)
   const clearedDraft = reduce(typed, { type: 'edit-keyword', value: '  ' }).state
   assert.equal(view(clearedDraft), false)
+})
+
+test('草稿清空后 applied 条件仍让 × 可见，点 × 一次清空', () => {
+  let state = readyState()
+  state = reduce(state, { type: 'edit-keyword', value: '知识库' }).state
+  state = reduce(state, { type: 'submit' }).state
+  state = reduce(state, { type: 'edit-keyword', value: '' }).state
+  const view = selectPageView(state, NOW, labelOf)
+  assert.equal(view.kind, 'results')
+  if (view.kind === 'results') assert.equal(view.panel.clearVisible, true)
+  const cleared = reduce(state, { type: 'clear-all' }).state
+  assert.equal(cleared.applied.keyword, '')
+  assert.equal(selectPageView(cleared, NOW, labelOf).kind, 'dashboard')
 })
 
 test('提交空白关键词回到看板', () => {

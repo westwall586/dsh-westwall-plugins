@@ -1,5 +1,5 @@
 /** 扫描知识库的 wiki 目录，产出只含元数据的快照。 */
-import { open, readdir, stat } from 'node:fs/promises';
+import { lstat, open, readdir, stat } from 'node:fs/promises';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { parseFrontmatter } from "./frontmatter.js";
 /** frontmatter 只会出现在文件开头，读取超过这一段没有意义。 */
@@ -93,7 +93,8 @@ export async function scanKnowledgeBase(root) {
     }
     const wiki = join(root, 'wiki');
     try {
-        const info = await stat(wiki);
+        // wiki 是扫描根下的一个条目；它本身是符号链接时不跟随。
+        const info = await lstat(wiki);
         if (!info.isDirectory())
             return failure('missing-wiki', `知识库目录缺少 wiki 目录：${wiki}`);
         await readdir(wiki);

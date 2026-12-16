@@ -10,9 +10,10 @@
  * `dsh.engines.dsh`（写在 dsh 字段下的同名结构）不是 DSH 读取的字段，写了等于没写：
  * 插件会按 peer 区间判定，而 peer 区间一旦收窄就会在 DSH 升级后整包被拒。
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { discoverPackages } from './package-dirs.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const problems = []
@@ -48,9 +49,8 @@ function check(file, label, { requirePeer = true } = {}) {
   }
 }
 
-for (const dir of readdirSync(join(root, 'packages')).sort()) {
-  if (!/^[a-z0-9-]+$/.test(dir)) continue
-  check(join(root, 'packages', dir, 'package.json'), `packages/${dir}`)
+for (const { category, dir, path } of discoverPackages(root)) {
+  check(join(path, 'package.json'), `${category}/${dir}`)
 }
 check(join(root, 'templates', 'hello', 'package.json'), 'templates/hello')
 // 根聚合包是 private 的整包组合，不对外发布，也就不写 peer；它的兼容区间只由引擎字段表达。

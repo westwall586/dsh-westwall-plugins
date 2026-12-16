@@ -9,13 +9,13 @@
  * 只处理形如 dsh-<name>@<version> 的 tag；一个 tag 只对应一个包。
  * 发布用 npm CLI（OIDC trusted publishing 需要 npm ≥ 11.5.1），不用 pnpm publish。
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { discoverPackages } from './package-dirs.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const packagesDir = join(root, 'packages')
 const TAG_RE = /^dsh-([a-z0-9][a-z0-9-]*)@(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/
 
 function fail(message) {
@@ -37,15 +37,12 @@ if (match === null) fail(`tag 不符合 dsh-<name>@<version>：${tag}`)
 const [, name, version] = match
 const expectedPackage = `@westwall/dsh-${name}`
 
-const pkgDir = join(packagesDir, name)
-const pkgPath = join(pkgDir, 'package.json')
-if (!existsSync(pkgPath)) fail(`没有找到包目录 packages/${name}`)
-
-const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'))
+const located = discoverPackages(root).find(({ pkg }) => pkg.name === expectedPackage)
+if (located === undefined) fail(`没有找到包 ${expectedPackage}（查过 packages/ 与 knowledge-base/）`)
+const { category, dir, path: pkgDir, pkg } = located
 const rootPkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 
-if (pkg.name !== expectedPackage) fail(`packages/${name} 的包名是 ${pkg.name}，应为 ${expectedPackage}`)
-if (pkg.version !== version) fail(`packages/${name} 的版本是 ${pkg.version}，与 tag 的 ${version} 不一致`)
+if (pkg.version !== version) fail(`${category}/${dir} 的版本是 ${pkg.version}，与 tag 的 ${version} 不一致`)
 if (pkg.dsh?.bundle?.patch === undefined) fail(`${pkg.name} 没有声明 dsh.bundle.patch`)
 if (pkg.engines?.dsh === undefined) fail(`${pkg.name} 没有声明顶层 engines.dsh`)
 if (pkg.peerDependencies?.['@deepseek-ai/dsh'] === undefined) fail(`${pkg.name} 没有声明 @deepseek-ai/dsh peer 区间`)

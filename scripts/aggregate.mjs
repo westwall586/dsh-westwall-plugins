@@ -8,12 +8,12 @@
  *   pnpm aggregate          # 重新生成
  *   pnpm aggregate:check    # 只校验（CI / 提交前）
  */
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { discoverPackages } from './package-dirs.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const packagesDir = join(root, 'packages')
 const SELF_NAME = '@westwall/dsh-plugins'
 const SELF_ID = 'dsh-plugins'
 const SELF_VERSION = '0.0.0'
@@ -43,20 +43,16 @@ function extractRows(yaml) {
 }
 
 const discovered = []
-for (const dir of readdirSync(packagesDir).sort()) {
-  if (!/^[a-z0-9-]+$/.test(dir)) continue
-  const pkgPath = join(packagesDir, dir, 'package.json')
-  if (!existsSync(pkgPath)) continue
-  const pkg = readJson(pkgPath)
+for (const { category, dir, path, pkg } of discoverPackages(root)) {
   const patchRel = pkg.dsh?.bundle?.patch
   if (patchRel === undefined) continue
-  const patchPath = join(packagesDir, dir, patchRel)
+  const patchPath = join(path, patchRel)
   const rows = extractRows(readFileSync(patchPath, 'utf8'))
   if (rows.length === 0) {
     console.warn(`[aggregate] 跳过 ${pkg.name}：cordis.patch.yml 里没有可提取的行`)
     continue
   }
-  discovered.push({ dir, name: pkg.name, version: pkg.version, rows })
+  discovered.push({ category, dir, name: pkg.name, version: pkg.version, rows })
 }
 
 for (const name of MOUNT_PRIORITY) {
@@ -88,7 +84,7 @@ for (const p of ordered) {
   const rows = p.rows.filter((row) => !seenRowIds.has(row.id))
   if (rows.length === 0) continue
   for (const row of rows) seenRowIds.add(row.id)
-  patchLines.push('', `# from packages/${p.dir}`, '- insert:')
+  patchLines.push('', `# from ${p.category}/${p.dir}`, '- insert:')
   for (const row of rows) {
     patchLines.push(`    - id: ${row.id}`, `      name: '${row.name}'`)
   }

@@ -1,6 +1,6 @@
 # 插件文案与图标规范
 
-本规范约束 `packages/*` 里每个插件的用户可见文案与图标。新插件从模板生成后，先按本规范补齐展示面，再进入功能开发和发布。
+本规范约束仓库所有插件包分类目录（`packages/*`、`knowledge-base/*` 等）里每个插件的用户可见文案与图标。新插件从模板生成后，先按本规范补齐展示面，再进入功能开发和发布。
 
 安装步骤与兼容性见 [DEVELOPMENT.md](DEVELOPMENT.md)，发布流程见 [RELEASING.md](RELEASING.md)。本规范只回答一件事，用户第一次看到和第一次使用插件时，应该看到什么。
 
@@ -194,10 +194,10 @@ jira-worklogs 的日历加对勾图标是正例。一个日历主体，一个对
 
 ```sh
 dsh plugin --profile <profile> add \
-  "git+https://github.com/westwall586/dsh-westwall-plugins.git#<commit>&path:/packages/<插件目录>"
+  "git+https://github.com/westwall586/dsh-westwall-plugins.git#<commit>&path:/<分类目录>/<插件目录>"
 ```
 
-`<commit>` 是 40 位提交 SHA，`<插件目录>` 是包目录名。不要在每份 README 里重复维护一份会增长的插件清单，清单只在仓库根 README 维护。
+`<commit>` 是 40 位提交 SHA；`<分类目录>` 是 `packages` 或 `knowledge-base`，`<插件目录>` 是包目录名。不要在每份 README 里重复维护一份会增长的插件清单，清单只在仓库根 README 维护。
 
 私有 Jira、Git 或其他内部服务地址属于插件配置，不写进 README。README 只写占位示例，例如 `https://jira.example.com`。
 
@@ -263,7 +263,7 @@ dsh plugin --profile <profile> add \
 模板与脚手架已经带上这套结构。
 
 - `templates/hello/README.md` 是可复制的骨架，占位符需要逐项替换。
-- `pnpm create-plugin <name>` 生成新包后，先按本规范补 `locale/*.json`、README 与图标，再进入功能开发。
+- `pnpm create-plugin <name>`（其他分类目录加 `--category <dir>`）生成新包后，先按本规范补 `locale/*.json`、README 与图标，再进入功能开发。
 - 未来可以增加 `scripts/check-plugin-copy.mjs`，在 CI 里检查机械项。它可以检查 locale 文件是否存在且非空、标题与描述长度、README 必需章节、图标尺寸与体积、相关链接、以及凭据与私有地址的常见模式。本次改动不创建这个脚本。
 
 维护这份规范时，先改规则，再改模板与已有插件。规则与实现不一致时，以本规范为准，并在同一个改动里修正模板与示例。

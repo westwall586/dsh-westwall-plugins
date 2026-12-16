@@ -7,7 +7,7 @@
 | 项 | 取值 |
 |---|---|
 | npm scope | `@westwall` |
-| 单插件包名 | `@westwall/dsh-<name>`，目录 `packages/<name>` |
+| 单插件包名 | `@westwall/dsh-<name>`，目录 `<分类目录>/<name>`（当前 `packages/` 与 `knowledge-base/`） |
 | 根聚合包名 | `@westwall/dsh-plugins`（`private: true`，暂不发布） |
 | 插件 id | 小写、短、稳定；默认与目录名一致 |
 
@@ -16,7 +16,7 @@
 | 方式 | 适用场景 | 说明 |
 |---|---|---|
 | 本地 `link:` | 开发调试 | 改代码重启即生效；依赖变化需重新安装 |
-| GitHub 固定 commit | 未发布、试用、分享 | spec 钉 40 位 commit + `&path:/packages/<name>`；仓库公开 |
+| GitHub 固定 commit | 未发布、试用、分享 | spec 钉 40 位 commit + `&path:/<分类目录>/<name>`；仓库公开 |
 | npm | 打磨到位、长期使用 | 版本号不可复用；发布前按发布流程校验 |
 | 市场索引 | 希望“一键安装” | 索引条目指向 npm 版本或 git commit |
 
@@ -31,6 +31,11 @@
 - `lib/`（以及有浏览器半体时的 `client.js`）**入库**：从 GitHub 安装时 pnpm 不构建，只打包仓库里已有的文件。
 - `files` 必须包含运行时入口、`cordis.patch.yml`、`locale/`、`icon.svg`、README。
 - 发布前用 `npm pack --dry-run` 核对实际产物。
+
+## 分类目录
+
+- 顶层分类目录由 `scripts/package-dirs.mjs` 的 `CATEGORY_DIRS` 定义；新增目录要同步 `pnpm-workspace.yaml`、CI 的产物检查与文档。
+- 聚合、清单校验、脚手架与发布都通过同一份分类列表找包，tag 仍只按包名指向一个包。
 
 ## 兼容性
 

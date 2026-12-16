@@ -3,6 +3,8 @@
 本目录下每个子目录 = 一个独立插件包（一个 DSH bundle）。改动某个包之前，先读它自己的
 `README.md`（用户视角）与 `docs/`（内部设计）。
 
+这里的通用规则适用于所有插件包分类目录，包括 [../knowledge-base/AGENTS.md](../knowledge-base/AGENTS.md)。
+
 ## 插件目录
 
 | 目录 | 说明 | 状态 |
@@ -19,7 +21,7 @@
 
 ### 结构
 
-- 新插件用 `pnpm create-plugin <name> [id]` 生成，不要手抄模板。
+- 新插件用 `pnpm create-plugin <name> [id]` 生成，不要手抄模板；其他分类目录用 `--category <dir>` 指定（如 `--category knowledge-base`）。
 - 一个插件包至少包含：`package.json`（`dsh.bundle.patch`、可选 `dsh.client`、`peerDependencies`、
   `files`）、`cordis.patch.yml`（`insert` 行）、`src/index.ts`（宿主半体）、`icon.svg`、
   `locale/*.json`（插件页标题与描述）、测试、`README.md`。
@@ -70,12 +72,12 @@
 
 ```sh
 # 单包测试与类型检查
-cd packages/<name>
+cd <分类目录>/<name>
 pnpm test
 pnpm typecheck
 
 # 安装冒烟（从仓库根执行）：装 → 启 → 检查 → 摘除还原
-node scripts/smoke-install.mjs link:$(pwd)/packages/<name>
+node scripts/smoke-install.mjs link:$(pwd)/<分类目录>/<name>
 ```
 
 有浏览器半体（`client.js`）的改动不能只跑单测：用 Web profile 起服务做实测，

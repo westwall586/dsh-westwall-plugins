@@ -21,10 +21,10 @@ dsh plugin --profile <profile> add @westwall/dsh-<插件名>
 
 ```sh
 dsh plugin --profile <profile> add \
-  "git+https://github.com/westwall586/dsh-westwall-plugins.git#<commit>&path:/packages/<插件目录>"
+  "git+https://github.com/westwall586/dsh-westwall-plugins.git#<commit>&path:/<分类目录>/<插件目录>"
 ```
 
-- `<commit>` 是 40 位提交 SHA，`<插件目录>` 是包所在的目录名。
+- `<commit>` 是 40 位提交 SHA；`<分类目录>` 是 `packages` 或 `knowledge-base`，`<插件目录>` 是包所在的目录名。
 - 固定提交意味着内容可复现；升级时换成新的 SHA 重新安装。
 - 仓库是公开的，安装不需要登录 GitHub。
 
@@ -33,7 +33,7 @@ dsh plugin --profile <profile> add \
 适用于开发调试：
 
 ```sh
-dsh plugin --profile <profile> add link:/绝对路径/packages/<插件目录>
+dsh plugin --profile <profile> add link:/绝对路径/<分类目录>/<插件目录>
 ```
 
 本地目录是符号链接，改动代码后重启宿主即可生效，不需要重新安装（除非改了依赖）。
@@ -59,6 +59,7 @@ dsh plugin --profile <profile> add \
 | [资讯工作台](packages/feed-ultra/README.md) | RSS、GitHub 榜单、每日早报与 X 书签收进一个工作区，按天阅读并做 AI 翻译 | **草稿** · 推荐本地安装 |
 | [网页剪藏](packages/web-clipper/README.md) | 把侧栏浏览器当前页作为 Markdown 附件加进会话，并在可配置目录保存可读副本（桌面版） | **草稿** · 推荐本地安装 |
 | [友好表达](packages/friendly-expression/README.md) | 用可编辑的受控表达约束 Agent 的措辞与结构，并把 Mermaid 代码块渲染成可缩放的图 | **v0.1** · npm 安装 |
+| [知识库看板](knowledge-base/kb-kanban/README.md) | 右侧栏查看知识库概览、最近新增、活动与类型分布，按标题、别名、描述搜索 wiki 笔记 | **草稿** · 推荐本地安装 |
 
 ## 兼容性
 

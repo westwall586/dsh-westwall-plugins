@@ -4,7 +4,7 @@
 
 ## 只需要记住三件事
 
-1. **新增插件**：`pnpm create-plugin <name>`，然后 `pnpm install && pnpm -r build`。
+1. **新增插件**：`pnpm create-plugin <name> [id]`，其他分类目录加 `--category <dir>`；然后 `pnpm install && pnpm -r build`。
 2. **怎么用**：自己用 `link:` 装；分享/换机用 GitHub 固定 commit。这两种都**不需要发布**。
 3. **要发 npm**：按 [RELEASING.md](RELEASING.md) 走一遍，最后打 `dsh-<name>@<version>` tag。
 
@@ -26,10 +26,13 @@ CI 会自动拦住常见错误（聚合清单过期、产物没入库、类型�
 ├── cordis.patch.yml      # 生成物：根行 + 各插件行，不要手改
 ├── pnpm-workspace.yaml   # workspace 与 pnpm 设置
 ├── packages/<name>/      # 一个插件包 = 一个可独立安装的 bundle
+├── knowledge-base/<name>/ # 另一个插件包分类目录，同样是可独立安装的 bundle
 ├── templates/hello/      # 新插件蓝本
-├── scripts/              # aggregate（生成聚合清单）、create-plugin（脚手架）
+├── scripts/              # package-dirs（分类目录来源）、aggregate（生成聚合清单）、create-plugin（脚手架）
 └── docs/                 # 本文档、发布流程、设计决定
 ```
+
+插件包的顶层分类目录由 `scripts/package-dirs.mjs` 的 `CATEGORY_DIRS` 统一维护；当前是 `packages/` 与 `knowledge-base/`。聚合、清单校验、脚手架与发布都从这一份列表找包，CI 的产物检查也要覆盖每个分类目录。
 
 ## DSH 源码（仓库外，只读参考）
 
@@ -60,7 +63,7 @@ git -C "$DSH_SOURCE" checkout --detach "dsh-v<version>"
 
 ```sh
 pnpm install                       # 一次装齐全部 workspace 依赖
-pnpm create-plugin <name> [id]     # 生成 packages/<name>
+pnpm create-plugin <name> [id]     # 生成 packages/<name>；其他分类加 --category
 pnpm -r build                      # 构建全部插件
 pnpm -r typecheck                  # 类型检查
 pnpm -r test                       # 单元测试
@@ -76,13 +79,19 @@ pnpm install
 pnpm -r build
 ```
 
-模板会生成 `packages/<name>`（`@westwall/dsh-<name>`，插件 id `<id>`），并自动重跑聚合。
+模板会生成 `packages/<name>`（`@westwall/dsh-<name>`，插件 id `<id>`），并自动重跑聚合。其他分类目录用：
+
+```sh
+pnpm create-plugin <name> [id] --category knowledge-base
+```
+
+生成的包在 `knowledge-base/<name>/`；包名、插件 id、聚合与发布 tag 规则不变。
 新插件的标题、描述、README 与图标按 [PLUGIN-GUIDE.md](PLUGIN-GUIDE.md) 完成。
 之后的开发循环：
 
 ```sh
 pnpm --filter @westwall/dsh-<name> build
-dsh plugin --profile <profile> add link:$(pwd)/packages/<name>
+dsh plugin --profile <profile> add link:$(pwd)/<分类目录>/<name>
 ```
 
 ## 插件包解剖
@@ -145,7 +154,7 @@ CI 只在推送 `main` 时运行（`.github/workflows/ci.yml`），它是推送�
 
 ```sh
 # 装进一个验证用 profile
-dsh plugin --profile web add link:$(pwd)/packages/<name>
+dsh plugin --profile web add link:$(pwd)/<分类目录>/<name>
 
 # 启动宿主；确认无「did not activate」等告警
 dsh --profile web --port 18787 --no-open
@@ -160,7 +169,7 @@ dsh plugin --profile web remove @westwall/dsh-<name>
 也可以一条命令完成「安装 → 启动 → 检查 → 摘除还原」：
 
 ```sh
-node scripts/smoke-install.mjs link:$(pwd)/packages/<name> --expect "[dsh-<name>] mounted"
+node scripts/smoke-install.mjs link:$(pwd)/<分类目录>/<name> --expect "[dsh-<name>] mounted"
 ```
 
 ### Web 自主测试
@@ -258,7 +267,7 @@ window.__X_TRACE_RESET__()    // 清空，做一次干净的复现
 - 默认开启的日志会一直刷维护者的控制台；
 - 删掉时注意把**同一次提交里的修复留下**——日志和修复往往在同一轮产生，
   要逐文件确认删的是 `trace(...)` 调用而不是它旁边的判断逻辑；
-- 删完检查产物：`grep -c "__X_TRACE" packages/<name>/client.js` 应为 0。
+- 删完检查产物：`grep -c "__X_TRACE" <分类目录>/<name>/client.js` 应为 0。
 
 **发给维护者时一并说明**：
 

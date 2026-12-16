@@ -2,7 +2,7 @@
 
 ## 项目定位
 
-本项目是 dsh-westwall-plugins，定位是面向 DeepSeek Harness（DSH）用户的插件库：`packages/*` 每个都是一个可独立安装、独立版本的 bundle，根包是把全部插件一次装齐的聚合 bundle；插件通过 npm、GitHub 固定 commit 或本地目录分发。
+本项目是 dsh-westwall-plugins，定位是面向 DeepSeek Harness（DSH）用户的插件库：顶层分类目录（当前 `packages/` 与 `knowledge-base/`）下每个子目录都是一个可独立安装、独立版本的 bundle，根包是把全部插件一次装齐的聚合 bundle；插件通过 npm、GitHub 固定 commit 或本地目录分发。分类目录列表由 `scripts/package-dirs.mjs` 统一维护。
 
 **技术指标**：
 
@@ -27,6 +27,7 @@
 
 - 构建产物**入库**：`lib/`（有浏览器半体时含 `client.js`）。从 GitHub 安装时 pnpm 不构建，CI 会校验产物与源码一致
 - 插件包必须**自包含**：源码不 import 兄弟包，依赖里不出现 `workspace:`。bundle 组合（一个包随附另一个可独立安装的 bundle 的行）是唯一例外，规则见 [packages/AGENTS.md](packages/AGENTS.md)
+- 新增顶层分类目录时同步 `scripts/package-dirs.mjs`、`pnpm-workspace.yaml`、CI 的产物检查与 [DEVELOPMENT.md](docs/DEVELOPMENT.md) 的目录说明
 - 聚合清单是生成物：根 `cordis.patch.yml` 与根 `dependencies` 由 `pnpm aggregate` 生成，**禁止手改**
 - **根包与子包不得同时安装**，否则同一行挂两次，启动报 `duplicate loader entry id`
 - 发布只针对打磨到位的包，tag 形如 `dsh-<name>@<version>`；一个 tag 只发一个包
@@ -46,7 +47,7 @@
 # 查版本基线：工具版本 + 各包声明的 DSH 兼容区间（不要从文档里读死版本号）
 node -v && pnpm -v && dsh --version
 echo "$DSH_SOURCE" && git -C "$DSH_SOURCE" describe --tags  # 源码 tag 应与 dsh --version 对齐
-node -e 'const fs=require("fs");for(const d of fs.readdirSync("packages")){const f="packages/"+d+"/package.json";if(!fs.existsSync(f))continue;const p=JSON.parse(fs.readFileSync(f,"utf8"));console.log(p.name,p.engines?.dsh??"-")}'
+node --input-type=module -e 'import { discoverPackages } from "./scripts/package-dirs.mjs"; for (const p of discoverPackages(process.cwd())) console.log(p.pkg.name, p.pkg.engines?.dsh ?? "-")'
 
 # 日常
 pnpm install                       # 装齐 workspace 依赖
@@ -62,6 +63,7 @@ node scripts/smoke-install.mjs <spec>   # 装 → 启动 → 校验 → 摘除�
 
 - [DEVELOPMENT.md](docs/DEVELOPMENT.md)：目录结构、构建与测试、新增插件、包解剖与硬规则。写代码、加插件前
 - [packages/AGENTS.md](packages/AGENTS.md)：插件包通用规则与插件目录。改动任何包前（进入包目录时也会被自动加载）
+- [knowledge-base/AGENTS.md](knowledge-base/AGENTS.md)：知识库插件目录与包列表
 - [RELEASING.md](docs/RELEASING.md)：发版步骤、验证与回滚，以及自动发布的一次性配置。发布前
 - [decisions.md](docs/decisions.md)：命名、分发方式、版本管理、兼容性。做设计取舍时
 - [PLUGIN-GUIDE.md](docs/PLUGIN-GUIDE.md)：插件标题、描述、README、图标与互推规则。写用户可见文案前

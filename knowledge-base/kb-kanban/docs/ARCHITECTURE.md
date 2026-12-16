@@ -44,6 +44,10 @@ tab 定义声明 `keepMounted: true`，所以隐藏标签页时主体保持挂�
 
 点击结果或最近新增时，Client 按 `sessionFileAddress` 的规则拼出 `dsh-resource://file/session/<sessionId>/<绝对路径>`，交给当前 tab 的 `openResource`。Host 的文件读取本来就允许工作区外的路径，插件不自行渲染 Markdown，也不依赖 `active-markdown`。
 
+## 字号
+
+看板字号由 DSH 的 `--dsh-content-font-size` 派生，默认 14px 时与定稿线稿一致，最小设置下有下限；等宽标签用 `--ds-font-family-code`。
+
 ## 验证
 
 ```sh

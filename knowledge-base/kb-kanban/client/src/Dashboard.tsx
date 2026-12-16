@@ -69,7 +69,7 @@ export function Dashboard({ stats, t, onOpenNote }: DashboardProps): React.React
               {stats.heatmap.monthMarks.map(mark => (
                 <span
                   key={`${mark.column}-${mark.month}`}
-                  style={{ gridColumn: `${mark.column + 1} / span ${mark.column >= 11 ? 1 : 2}` }}
+                  style={{ gridColumn: `${mark.column + 1} / span ${Math.min(3, 12 - mark.column)}` }}
                 >
                   {t(`month.${mark.month}`)}
                 </span>

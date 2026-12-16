@@ -378,6 +378,7 @@ interface SearchState {
 ## 9. 视觉与无障碍
 
 - 字体、间距、圆角、阴影参考定稿线稿；配色、边框、背景使用 DSH 主题 token，保持明暗主题可用。
+- 看板字号跟随 DSH 的内容字号设置，默认设置下与线稿一致。
 - 所有操作控件使用真实的 `button` / `input` / `label`；不要用带 `role` 或点击事件的 `div` 冒充按钮。
 - 图标按钮必须有 `aria-label`；分段模式组用 `role="group"` 并标注组名，各按钮用 `aria-pressed`；`Aa` 使用 `aria-pressed`；`×` 和刷新按钮要有明确的标签与 tooltip。
 - 输入框、搜索面板和弹层需要可见的键盘焦点样式；弹层支持 Esc 关闭。

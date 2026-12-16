@@ -5,7 +5,7 @@
 import { languageLabelOf } from './language.ts'
 
 /** Changing the prompt requires bumping this, because it is part of every cache key. */
-export const PROMPT_VERSION = 'am.translate.v6'
+export const PROMPT_VERSION = 'am.translate.v7'
 
 const LANG_PLACEHOLDER = '{{lang}}'
 const COMMENT_RULE_PLACEHOLDER = '{{commentRule}}'
@@ -45,7 +45,8 @@ const SYSTEM_PROMPT_LINES = [
   '- 行内代码 `code`：逐字保留，不翻译。',
   '- 行内公式 `$…$` 与行间公式 `$$…$$`：整段公式逐字保留，不翻译、不改写。',
   '- 原始 HTML 标签与 HTML 注释：逐字保留。',
-  '- 文档开头的 front matter（--- 区块）：整块逐字保留，不翻译。',
+  '- 文档开头的 front matter（--- 区块）：只处理文件开头这一块，正文里的 --- 分割线不受影响；分隔符、键名、引号、缩进逐字保留，多行值逐行对应。',
+  '- front matter 的值按类型判断：文字描述类（description、summary、title、tagline 等）翻译；字面类（name、id、slug、license、version、path、url、allowed-tools 等标识符、路径、命令、URL、版本号、布尔值、数字、枚举）逐字保留；未列出的键按值内容判断，拿不准时保留原文。',
   '- 分割线、脚注标记、转义字符：逐字保留。',
   '',
   '# 围栏内容',

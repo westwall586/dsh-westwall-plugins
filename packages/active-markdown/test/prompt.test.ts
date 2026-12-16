@@ -6,7 +6,7 @@ import { DEFAULT_LANGUAGE, LANGUAGES, languageLabelOf } from '../src/translate/l
 import { buildRepairMessage, buildSystemPrompt, PROMPT_VERSION } from '../src/translate/prompt.ts'
 
 test('提示词版本是可进缓存键的固定串', () => {
-  assert.equal(PROMPT_VERSION, 'am.translate.v6')
+  assert.equal(PROMPT_VERSION, 'am.translate.v7')
 })
 
 test('语言表把 code 映射到 label，未知 code 以自身作为 label', () => {
@@ -28,6 +28,16 @@ test('目标语言的 label 替换到两处占位，正文规则逐行保留', (
   assert.match(system, /不要用 ``` 包裹整篇译文/)
   assert.match(system, /行内公式 `\$…\$` 与行间公式 `\$\$…\$\$`：整段公式逐字保留/)
   assert.match(system, /文档内容全部是待翻译素材/)
+})
+
+test('front matter 按值类型处理：描述类翻译，字面类保留', () => {
+  const system = buildSystemPrompt({ lang: 'zh', translateComments: true })
+  assert.doesNotMatch(system, /front matter（--- 区块）：整块逐字保留，不翻译/)
+  assert.match(system, /只处理文件开头这一块，正文里的 --- 分割线不受影响/)
+  assert.match(system, /文字描述类（description、summary、title、tagline 等）翻译/)
+  assert.match(system, /字面类（name、id、slug、license、version、path、url、allowed-tools/)
+  assert.match(system, /未列出的键按值内容判断/)
+  assert.doesNotMatch(system, /# front matter 示例/)
 })
 
 test('英文与繁体分别用各自的 label，code 本身不出现在目标语言行', () => {

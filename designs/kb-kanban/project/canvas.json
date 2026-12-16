@@ -1,0 +1,213 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-16T03:52:00Z"
+  },
+  "title": "知识库看板 · 右侧栏线稿",
+  "launch": {
+    "view": "canvas",
+    "page": "c-refined"
+  },
+  "pages": [
+    {
+      "id": "current",
+      "name": "旧线稿"
+    },
+    {
+      "id": "variants",
+      "name": "方案对比 · A / B（C 已定型）"
+    },
+    {
+      "id": "c-refined",
+      "name": "C 细化 · 定稿"
+    }
+  ],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 572,
+      "h": 775,
+      "title": "01 默认 · 3:4"
+    },
+    "Search.dc.html": {
+      "x": 652,
+      "y": 0,
+      "w": 572,
+      "h": 775,
+      "title": "02 搜索 · 3:4"
+    },
+    "Filters.dc.html": {
+      "x": 1304,
+      "y": 0,
+      "w": 572,
+      "h": 775,
+      "title": "03 筛选 · 3:4"
+    },
+    "Square-Main.dc.html": {
+      "x": 0,
+      "y": 895,
+      "w": 752,
+      "h": 775,
+      "title": "04 默认 · 1:1"
+    },
+    "States.dc.html": {
+      "x": 832,
+      "y": 895,
+      "w": 1120,
+      "h": 763,
+      "title": "05 空态 · 3:4"
+    },
+    "Scope.dc.html": {
+      "x": 0,
+      "y": 1790,
+      "w": 572,
+      "h": 775,
+      "title": "06 搜索范围 · 3:4"
+    },
+    "Settings.dc.html": {
+      "x": 1200,
+      "y": 1766,
+      "w": 760,
+      "h": 520,
+      "title": "C 细化 · 插件页设置",
+      "page": "c-refined"
+    },
+    "Variant-UI.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1304,
+      "h": 763,
+      "title": "方案 A · UI（视觉层级优先）",
+      "page": "variants"
+    },
+    "Variant-UX.dc.html": {
+      "x": 0,
+      "y": 883,
+      "w": 1304,
+      "h": 763,
+      "title": "方案 B · UX（最近动态与切换优先）",
+      "page": "variants"
+    },
+    "Variant-PM.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1304,
+      "h": 763,
+      "title": "C 定稿 · 3:4 首页 / 1:1 搜索",
+      "page": "c-refined"
+    },
+    "C-Home-Square.dc.html": {
+      "x": 0,
+      "y": 883,
+      "w": 740,
+      "h": 763,
+      "title": "C 细化 · 1:1 看板",
+      "page": "c-refined"
+    },
+    "C-Popovers.dc.html": {
+      "x": 820,
+      "y": 883,
+      "w": 1120,
+      "h": 763,
+      "title": "C 细化 · 筛选与范围",
+      "page": "c-refined"
+    },
+    "C-States.dc.html": {
+      "x": 0,
+      "y": 1766,
+      "w": 1120,
+      "h": 1526,
+      "title": "C 细化 · 空态与异常",
+      "page": "c-refined"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Search.dc.html",
+    "Filters.dc.html",
+    "Square-Main.dc.html",
+    "States.dc.html",
+    "Scope.dc.html",
+    "Settings.dc.html",
+    "Variant-UI.dc.html",
+    "Variant-UX.dc.html",
+    "Variant-PM.dc.html",
+    "C-Home-Square.dc.html",
+    "C-Popovers.dc.html",
+    "C-States.dc.html"
+  ],
+  "notes": {
+    "canvas-title": {
+      "x": 0,
+      "y": -320,
+      "text": "知识库看板 · 宽栏线稿",
+      "kind": "title1",
+      "maxW": 2316
+    },
+    "rules": {
+      "x": 1956,
+      "y": 0,
+      "w": 360,
+      "color": "blue",
+      "text": "已定规则\n\n· 空搜索：全部 wiki，创建时间倒序，滚动加载\n· 搜索面板：范围（wiki，预留 workspace）+ 关键词；类型 / 领域筛选收进同一个面板\n· 关键词：标题 / aliases / description；前后 trim；空格分词取交集\n· 模式：摘要 / 全文 / 智能；Aa 区分大小写（默认关）\n· 排序：标题命中 > aliases > description，同级创建时间倒序\n· 筛选：同维度并集，跨维度交集，可与关键词叠加\n· 点击整行：在右侧栏打开笔记，交给 DSH 当前 Markdown 预览\n· 刷新：打开、切回标签页自动刷新，另留手动刷新\n· 底部只显示 count / total"
+    },
+    "assumptions": {
+      "x": 1956,
+      "y": 560,
+      "w": 360,
+      "color": "orange",
+      "text": "本稿假设\n\n· 显示名暂定「知识库看板」，右侧栏 tab 标题「知识库」\n· 按 3:4（540×720）与 1:1（720×720）两种宽栏绘制\n· 搜索模式做成互斥的三段：摘要（标题 / 别名 / 描述）/ 全文 / 智能\n· Aa = 区分大小写，默认关闭\n· 类型、领域筛选收进同一个搜索面板，作为 pill chips\n· 范围选择器预留 workspace 等后续目录\n· 未配置时显示引导，不在侧栏内编辑目录\n· 空关键词 + 筛选时按筛选结果显示（我的理解）\n· 全文、智能、其他目录是否首期实现待定"
+    },
+    "variants-title": {
+      "x": 0,
+      "y": -320,
+      "text": "方案对比 · A / B（C 已定型）",
+      "kind": "title1",
+      "maxW": 1744,
+      "page": "variants"
+    },
+    "variant-notes-ui": {
+      "x": 1384,
+      "y": 0,
+      "w": 340,
+      "color": "blue",
+      "page": "variants",
+      "text": "A · UI 视觉层级\n\n· 热力图 + 494 做主视觉，右侧按月新增\n· 下方双卡：最近新增 / 类型分布\n· 搜索区压低存在感，结果限宽 600\n· 一眼最有看板感，视觉层级最强"
+    },
+    "variant-notes-ux": {
+      "x": 1384,
+      "y": 883,
+      "w": 340,
+      "color": "green",
+      "page": "variants",
+      "text": "B · UX 最近动态优先\n\n· 最近新增按日期分组置顶\n· 紧凑热力图 + 统计在下\n· 显式「清空 ×」回看板\n· Aa / 全文 / 智能标成「后续」"
+    },
+    "variant-notes-pm": {
+      "x": 1384,
+      "y": 1766,
+      "w": 340,
+      "color": "purple",
+      "page": "variants",
+      "text": "C 已定型\n\n· 首页 / 搜索 / 状态细化见「C 细化 · 定稿」页\n· A / B 留作对比参考"
+    },
+    "c-title": {
+      "x": 0,
+      "y": -320,
+      "text": "C 方案 · 定稿细化",
+      "kind": "title1",
+      "maxW": 1960,
+      "page": "c-refined"
+    },
+    "c-rules": {
+      "x": 1384,
+      "y": 0,
+      "w": 340,
+      "color": "teal",
+      "page": "c-refined",
+      "text": "定稿交互\n\n· 关键词 / 筛选 / 模式选定后，按回车或点搜索图标提交\n· × 清除全部搜索条件（关键词 + 类型/领域），立即回看板\n· Aa 默认关闭；全文 / 智能 / workspace 禁用并标「后续」\n· 结果纵向排列，别名默认展示；底部 count / total\n· 点击结果或最近新增，由 DSH 内置在新标签打开笔记，看板状态不动\n· 手动刷新在搜索面板第一行尾；打开 / 切回自动刷新"
+    }
+  },
+  "designSystems": []
+}

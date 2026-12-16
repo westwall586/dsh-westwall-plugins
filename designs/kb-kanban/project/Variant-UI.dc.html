@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>A · UI 视觉层级 · 知识库看板</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+*{box-sizing:border-box}
+body{margin:0;-webkit-font-smoothing:antialiased;background:#eef1f5}
+button,input{font:inherit;color:inherit}
+h2,h3{margin:0;font:inherit}
+ul{margin:0;padding:0;list-style:none}
+.sheet{width:1304px;height:763px;box-sizing:border-box;padding:10px;display:flex;gap:24px;background:#eef1f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;color:#1b2128;overflow:hidden}
+.pcol{flex:none;display:flex;flex-direction:column;gap:8px}
+.pcol--340{width:540px}
+.pcol--sq{width:720px}
+.cap{flex:none;height:15px;font-size:11px;line-height:15px;color:#4f5964;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cap b{font-weight:600;color:#1b2128;margin-right:6px}
+.pane{width:100%;height:720px;flex:none;display:flex;flex-direction:column;background:#fff;border:1px solid #d4d9df;border-radius:10px;overflow:hidden}
+.tabs{flex:none;display:flex;align-items:center;gap:4px;height:34px;padding:0 8px;background:#f7f8fa;border-bottom:1px solid #e4e8ed}
+.tab{display:inline-flex;align-items:center;gap:6px;height:25px;padding:0 8px;border:1px solid #d9dee5;border-radius:7px;background:#fff;font-size:11.5px;white-space:nowrap;color:#1b2128}
+.tabx{display:inline-flex;align-items:center;justify-content:center;width:14px;height:20px;padding:0;border:0;border-radius:4px;background:transparent;color:#7d8794;font:inherit;font-size:11px;line-height:1}
+.tico{flex:none;width:14px;height:14px;border-radius:4px;background:#2f5fcc;color:#fff;font-size:7px;line-height:14px;text-align:center;font-weight:600;letter-spacing:.2px}
+.sp{flex:1 1 auto}
+.ib{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:8px;background:transparent;color:#4b5562;padding:0}
+.body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;padding:14px 16px 0;gap:12px}
+
+/* search */
+.searchpanel{position:relative;z-index:2;flex:none;box-sizing:border-box;border:1px solid #cfd6de;border-radius:12px;background:#fff}
+.searchpanel--focus{border-color:#2f5fcc;box-shadow:0 0 0 2px rgba(47,95,204,.14)}
+.srow1{display:flex;align-items:center;gap:8px;height:44px;padding:0 8px;box-sizing:border-box}
+.scope{flex:none;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 8px;border:0;border-radius:7px;background:#f2f5f9;color:#2d3641;font:inherit;font-size:11px;font-weight:500;white-space:nowrap}
+.scope svg{color:#5f6772}
+.vsep{flex:none;width:1px;height:16px;background:#e4e8ed}
+.sicon{flex:none;color:#5f6772}
+.sinput{flex:1 1 auto;min-width:0;border:0;outline:0;font:inherit;font-size:12px;color:#1b2128;background:transparent;padding:0}
+.sinput::placeholder{color:#687381}
+.sinput::-webkit-search-cancel-button,.sinput::-webkit-search-decoration{-webkit-appearance:none;appearance:none}
+.clear{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:0;border-radius:6px;background:transparent;color:#5f6b78;padding:0}
+.aa{flex:none;display:inline-flex;align-items:center;justify-content:center;height:26px;min-width:28px;padding:0 5px;border:1px solid transparent;border-radius:6px;background:transparent;color:#5f6772;font:inherit;font-size:11px;font-weight:600;letter-spacing:.2px}
+.hdivider{height:1px;background:#edf0f3}
+.srow2{display:flex;align-items:center;gap:6px;height:34px;padding:0 10px;box-sizing:border-box}
+.tchip{flex:none;display:inline-flex;align-items:center;gap:4px;height:25px;box-sizing:border-box;padding:0 8px;border:1px solid #e1e6ec;border-radius:999px;background:#fff;color:#3c4652;font:inherit;font-size:10.5px;white-space:nowrap}
+.tchip svg{color:#7a8490}
+.modes{display:inline-flex;align-items:center;gap:2px;height:26px;margin-left:auto;padding:2px;box-sizing:border-box;border-radius:8px;background:#f1f4f8}
+.mbtn{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:#55606c;font:inherit;font-size:10px;white-space:nowrap}
+.mbtn--on{background:#fff;color:#1b2128;font-weight:600;box-shadow:0 1px 2px rgba(17,24,39,.08)}
+.mbtn svg{color:#55606c}
+
+/* search results */
+.search-col{flex:1 1 auto;min-height:0;width:100%;max-width:600px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.results{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;width:100%}
+.reslist{flex:1 1 auto;min-height:0;overflow:hidden;margin:0;padding:0;list-style:none;border-top:1px solid #edf0f3}
+.ritem{padding:9px 0 8px;border-bottom:1px solid #edf0f3}
+.rtitle{margin:0;font-size:13px;line-height:1.35;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rmeta{display:flex;align-items:center;gap:6px;margin-top:2px;font-size:10.5px;line-height:1.35;color:#5a6673;white-space:nowrap;min-width:0}
+.rtype{flex:none;font-family:'SF Mono',Menlo,Consolas,monospace;font-size:9.5px;color:#244a9e}
+.rsep{flex:none;color:#9aa3ae}
+.rdom{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.rdate{flex:none;color:#5a6673;font-variant-numeric:tabular-nums}
+.rdesc{margin:3px 0 0;font-size:11.5px;line-height:1.5;color:#5a6673;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+mark{background:#e6edff;color:#153a8c;border-radius:2px;padding:0 1px}
+.foot{flex:none;display:flex;align-items:center;justify-content:center;height:30px;border-top:1px solid #edf0f3;background:#fafbfc;font-size:10.5px;color:#5c6672;font-variant-numeric:tabular-nums}
+
+/* dashboard */
+.dash{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:12px;padding-bottom:14px}
+.card{min-width:0;min-height:0;background:#fff;border:1px solid #dfe4ea;border-radius:10px;overflow:hidden}
+.hero{flex:none;padding:14px 16px 12px;border-color:#cfd8e6}
+.hero-top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+.hero-left{min-width:0}
+.hero-kicker{display:flex;align-items:baseline;gap:8px;margin:0;font-size:11px;line-height:14px;font-weight:600;color:#2f5fcc;white-space:nowrap}
+.hero-kicker span{font-size:10.5px;font-weight:400;color:#5a6673}
+.hero-count{display:flex;align-items:baseline;gap:6px;margin-top:2px}
+.big{font-size:32px;line-height:34px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.bigunit{font-size:11px;line-height:14px;color:#5a6673;white-space:nowrap}
+.hero-kpis{flex:none;display:flex;align-items:flex-end;gap:14px}
+.kpi{display:flex;flex-direction:column;align-items:flex-start;gap:1px}
+.kpi-n{font-size:19px;line-height:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.kpi-l{font-size:10px;line-height:13px;color:#5f6772;white-space:nowrap}
+.kpi-sep{flex:none;width:1px;height:30px;background:#e4e8ed;margin-bottom:3px}
+.hero-mid{display:flex;align-items:flex-start;gap:18px;margin-top:10px}
+.hm{flex:none;width:257px}
+.hm-months{display:grid;grid-template-columns:repeat(12,17px);column-gap:3px;height:14px;margin-left:20px;font-size:9.5px;line-height:14px;color:#5f6772;white-space:nowrap}
+.hm-months .m1{grid-column:1 / span 2}
+.hm-months .m2{grid-column:5 / span 2}
+.hm-months .m3{grid-column:10 / span 3}
+.hm-body{display:flex;gap:6px;margin-top:4px}
+.hm-days{flex:none;width:14px;display:grid;grid-template-rows:repeat(7,17px);row-gap:3px;font-size:9px;line-height:17px;color:#6b7480;text-align:right}
+.hm-grid{flex:none;display:grid;grid-template-columns:repeat(12,17px);grid-template-rows:repeat(7,17px);grid-auto-flow:column;gap:3px}
+.hm-cell{width:17px;height:17px;border-radius:3px;background:#edf1f6}
+.hm-l1{background:#d7e3fb}
+.hm-l2{background:#abc3f2}
+.hm-l3{background:#7396e4}
+.hm-l4{background:#2f5fcc}
+.hm-future{background:transparent}
+.hm-legend{display:flex;align-items:center;gap:3px;height:14px;margin-top:7px;font-size:9.5px;line-height:14px;color:#5f6772}
+.hm-legend .lg{display:inline-flex;gap:2px;margin:0 1px}
+.hm-sq{width:9px;height:9px;border-radius:2px;background:#edf1f6}
+.hm-sq.s1{background:#d7e3fb}
+.hm-sq.s2{background:#abc3f2}
+.hm-sq.s3{background:#7396e4}
+.hm-sq.s4{background:#2f5fcc}
+.hm-note{margin-left:auto;color:#5f6772}
+.months{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+.mm-h{font-size:10.5px;line-height:14px;font-weight:600;color:#3c4652}
+.mm-cols{display:flex;gap:12px;margin-top:8px}
+.mm-col{flex:1 1 0;min-width:0;height:130px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+.mm-v{font-size:9.5px;line-height:12px;color:#3c4652;font-variant-numeric:tabular-nums}
+.mm-bar{display:block;width:26px;margin:2px 0 4px;border-radius:3px 3px 0 0;background:#2f5fcc}
+.mm-x{font-size:9.5px;line-height:12px;color:#5f6772;white-space:nowrap}
+.lower{flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,1.28fr) minmax(0,1fr);gap:12px}
+.recent{padding:11px 14px 10px;display:flex;flex-direction:column}
+.types{padding:12px 14px 10px;display:flex;flex-direction:column}
+.card-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0;font-size:12px;line-height:16px;font-weight:600;letter-spacing:-.005em;color:#1b2128;white-space:nowrap}
+.card-h span{flex:none;font-size:9.5px;line-height:14px;font-weight:400;color:#5f6772}
+.recent-list{flex:1 1 auto;min-height:0;margin-top:8px}
+.nitem{padding:8px 0 7px;border-bottom:1px solid #edf0f3}
+.nitem:last-child{border-bottom:0}
+.ri-title{font-size:11.5px;line-height:16px;font-weight:600;letter-spacing:-.005em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ri-meta{display:flex;align-items:center;gap:5px;margin-top:2px;font-size:10px;line-height:14px;color:#5f6772;white-space:nowrap;overflow:hidden}
+.ri-type{font-family:'SF Mono',Menlo,Consolas,monospace;font-size:9.5px;color:#244a9e}
+.ri-sep{color:#9aa3ae}
+.ri-date{font-variant-numeric:tabular-nums}
+.tlist{flex:1 1 auto;min-height:0;margin-top:8px}
+.trow{display:flex;align-items:center;gap:8px;height:29px}
+.tlabel{flex:none;width:62px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:'SF Mono',Menlo,Consolas,monospace;font-size:9.5px;line-height:14px;color:#3c4652}
+.tbar{flex:1 1 auto;height:5px;border-radius:3px;background:#edf1f6;overflow:hidden}
+.tfill{display:block;height:100%;min-width:2px;border-radius:3px;background:#2f5fcc}
+.tval{flex:none;width:24px;text-align:right;font-size:10px;line-height:14px;color:#5a6673;font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div class="sheet">
+  <section class="pcol pcol--340" aria-label="3:4 看板态">
+    <div class="cap"><b>3:4 · 540×720</b>首页看板 · 空搜索 · 看板可见</div>
+    <div class="pane">
+      <div class="tabs">
+        <span class="tab"><span class="tico">KB</span>知识库<button class="tabx" type="button" aria-label="关闭知识库标签页">×</button></span>
+        <span class="sp"></span>
+        <button class="ib" type="button" aria-label="新建标签页">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+        </button>
+      </div>
+
+      <div class="body">
+        <div class="searchpanel" role="search" aria-label="知识库搜索">
+          <div class="srow1">
+            <button class="scope" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="搜索范围：wiki">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 5.5A1 1 0 0 1 3.5 4.5h3l1.3 1.5H12.5a1 1 0 0 1 1 1V11a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/></svg>
+              <span>wiki</span>
+              <svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>
+            </button>
+            <span class="vsep" aria-hidden="true"></span>
+            <svg class="sicon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="7" cy="7" r="4.2"/><path d="m10.2 10.2 3.1 3.1"/></svg>
+            <input class="sinput" type="search" placeholder="搜索标题、别名、描述" aria-label="搜索知识库">
+            <button class="aa" type="button" aria-label="区分大小写" aria-pressed="false" title="区分大小写">Aa</button>
+          </div>
+          <div class="hdivider" aria-hidden="true"></div>
+          <div class="srow2">
+            <button class="tchip" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="按类型筛选">类型
+              <svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>
+            </button>
+            <button class="tchip" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="按领域筛选">领域
+              <svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>
+            </button>
+            <div class="modes" role="group" aria-label="搜索模式">
+              <button class="mbtn mbtn--on" type="button" aria-pressed="true" aria-label="摘要模式">摘要</button>
+              <button class="mbtn" type="button" aria-pressed="false" aria-label="全文模式">全文</button>
+              <button class="mbtn" type="button" aria-pressed="false" aria-label="智能模式">
+                <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M8 1.8l1.4 3.7L13 7l-3.6 1.5L8 12.2 6.6 8.5 3 7l3.6-1.5z"/><path d="M12.5 11.5v2M11.5 12.5h2"/></svg>智能
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="dash">
+          <section class="card hero" aria-label="活跃度">
+            <div class="hero-top">
+              <div class="hero-left">
+                <h2 class="hero-kicker">活跃度<span>2026-10 至 2026-12 · 按创建时间</span></h2>
+                <div class="hero-count"><span class="big">494</span><span class="bigunit">篇 wiki</span></div>
+              </div>
+              <div class="hero-kpis" aria-label="近期新增">
+                <div class="kpi"><span class="kpi-n">11</span><span class="kpi-l">近 7 天</span></div>
+                <span class="kpi-sep" aria-hidden="true"></span>
+                <div class="kpi"><span class="kpi-n">75</span><span class="kpi-l">近 30 天</span></div>
+              </div>
+            </div>
+
+            <div class="hero-mid">
+              <div class="hm">
+                <div class="hm-months" aria-hidden="true"><span class="m1">10 月</span><span class="m2">11 月</span><span class="m3">12 月</span></div>
+                <div class="hm-body">
+                  <div class="hm-days" aria-hidden="true"><span>一</span><span></span><span>三</span><span></span><span>五</span><span></span><span></span></div>
+                  <div class="hm-grid" role="img" aria-label="活动热力图：2026-09-28 至 2026-12-16 共 494 篇，10 月最活跃，近 7 天新增 11 篇">
+                    <span class="hm-cell"></span><span class="hm-cell"></span><span class="hm-cell"></span><span class="hm-cell hm-l3"></span><span class="hm-cell hm-l4"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-l1"></span>
+                    <span class="hm-cell hm-l3"></span><span class="hm-cell hm-l3"></span><span class="hm-cell hm-l3"></span><span class="hm-cell hm-l4"></span><span class="hm-cell hm-l4"></span><span class="hm-cell hm-l1"></span><span class="hm-cell"></span>
+                    <span class="hm-cell hm-l4"></span><span class="hm-cell hm-l4"></span><span class="hm-cell hm-l3"></span><span class="hm-cell hm-l4"></span><span class="hm-cell hm-l4"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-l1"></span>
+                    <span class="hm-cell hm-l4"></span><span class="hm-cell hm-l3"></span><span class="hm-cell hm-l4"></span><span class="hm-cell hm-l4"></span><span class="hm-cell hm-l4"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-l2"></span>
+                    <span class="hm-cell hm-l3"></span><span class="hm-cell hm-l4"></span><span class="hm-cell hm-l4"></span><span class="hm-cell hm-l4"></span><span class="hm-cell hm-l4"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-l1"></span>
+                    <span class="hm-cell hm-l1"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-l2"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-l1"></span><span class="hm-cell"></span><span class="hm-cell hm-l1"></span>
+                    <span class="hm-cell hm-l2"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-l2"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-l1"></span>
+                    <span class="hm-cell hm-l1"></span><span class="hm-cell hm-l2"></span><span class="hm-cell hm-l2"></span><span class="hm-cell hm-l2"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-l1"></span>
+                    <span class="hm-cell hm-l2"></span><span class="hm-cell hm-l2"></span><span class="hm-cell hm-l2"></span><span class="hm-cell hm-l2"></span><span class="hm-cell hm-l2"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-l1"></span>
+                    <span class="hm-cell hm-l2"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-l1"></span>
+                    <span class="hm-cell hm-l1"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-l1"></span>
+                    <span class="hm-cell hm-l1"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-future"></span><span class="hm-cell hm-future"></span><span class="hm-cell hm-future"></span><span class="hm-cell hm-future"></span>
+                  </div>
+                </div>
+              </div>
+              <div class="months" aria-label="按月新增">
+                <div class="mm-h">按月新增</div>
+                <div class="mm-cols">
+                  <div class="mm-col"><span class="mm-v">383</span><span class="mm-bar" style="height:100px"></span><span class="mm-x">10 月</span></div>
+                  <div class="mm-col"><span class="mm-v">86</span><span class="mm-bar" style="height:22px"></span><span class="mm-x">11 月</span></div>
+                  <div class="mm-col"><span class="mm-v">25</span><span class="mm-bar" style="height:6px"></span><span class="mm-x">12 月</span></div>
+                </div>
+              </div>
+            </div>
+            <div class="hm-legend" aria-hidden="true">
+              <span>少</span>
+              <span class="lg"><span class="hm-sq"></span><span class="hm-sq s1"></span><span class="hm-sq s2"></span><span class="hm-sq s3"></span><span class="hm-sq s4"></span></span>
+              <span>多</span>
+              <span class="hm-note">每格 1 天 · 近 12 周</span>
+            </div>
+          </section>
+
+          <div class="lower">
+            <section class="card recent" aria-label="最近新增">
+              <h2 class="card-h">最近新增<span>按创建时间</span></h2>
+              <ul class="recent-list">
+                <li class="nitem"><div class="ri-title">a7s-builder 许愿式编程建站底座</div><div class="ri-meta"><span class="ri-type">opensource</span><span class="ri-sep" aria-hidden="true">·</span><span class="ri-date">2026-12-16</span></div></li>
+                <li class="nitem"><div class="ri-title">微信贴图号生态观察</div><div class="ri-meta"><span class="ri-type">practice</span><span class="ri-sep" aria-hidden="true">·</span><span class="ri-date">2026-12-16</span></div></li>
+                <li class="nitem"><div class="ri-title">微信贴图号</div><div class="ri-meta"><span class="ri-type">tool</span><span class="ri-sep" aria-hidden="true">·</span><span class="ri-date">2026-12-16</span></div></li>
+                <li class="nitem"><div class="ri-title">抖音小站</div><div class="ri-meta"><span class="ri-type">tool</span><span class="ri-sep" aria-hidden="true">·</span><span class="ri-date">2026-12-16</span></div></li>
+                <li class="nitem"><div class="ri-title">AI 网页视觉设计资源清单</div><div class="ri-meta"><span class="ri-type">resource</span><span class="ri-sep" aria-hidden="true">·</span><span class="ri-date">2026-12-16</span></div></li>
+              </ul>
+            </section>
+
+            <section class="card types" aria-label="类型分布">
+              <h2 class="card-h">类型分布<span>共 8 类</span></h2>
+              <ul class="tlist">
+                <li class="trow"><span class="tlabel">opensource</span><span class="tbar"><span class="tfill" style="width:100%"></span></span><span class="tval">186</span></li>
+                <li class="trow"><span class="tlabel">practice</span><span class="tbar"><span class="tfill" style="width:52.2%"></span></span><span class="tval">97</span></li>
+                <li class="trow"><span class="tlabel">method</span><span class="tbar"><span class="tfill" style="width:29.6%"></span></span><span class="tval">55</span></li>
+                <li class="trow"><span class="tlabel">viewpoint</span><span class="tbar"><span class="tfill" style="width:27.4%"></span></span><span class="tval">51</span></li>
+                <li class="trow"><span class="tlabel">concept</span><span class="tbar"><span class="tfill" style="width:26.9%"></span></span><span class="tval">50</span></li>
+                <li class="trow"><span class="tlabel">resource</span><span class="tbar"><span class="tfill" style="width:17.2%"></span></span><span class="tval">32</span></li>
+                <li class="trow"><span class="tlabel">tool</span><span class="tbar"><span class="tfill" style="width:10.8%"></span></span><span class="tval">20</span></li>
+                <li class="trow"><span class="tlabel">topic</span><span class="tbar"><span class="tfill" style="width:1.6%"></span></span><span class="tval">3</span></li>
+              </ul>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="pcol pcol--sq" aria-label="1:1 搜索态">
+    <div class="cap"><b>1:1 · 720×720</b>搜索「知识库」· 看板隐藏 · 结果列 600px</div>
+    <div class="pane">
+      <div class="tabs">
+        <span class="tab"><span class="tico">KB</span>知识库<button class="tabx" type="button" aria-label="关闭知识库标签页">×</button></span>
+        <span class="sp"></span>
+        <button class="ib" type="button" aria-label="新建标签页">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+        </button>
+      </div>
+
+      <div class="body">
+        <div class="search-col">
+          <div class="searchpanel searchpanel--focus" role="search" aria-label="知识库搜索">
+            <div class="srow1">
+              <button class="scope" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="搜索范围：wiki">
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 5.5A1 1 0 0 1 3.5 4.5h3l1.3 1.5H12.5a1 1 0 0 1 1 1V11a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/></svg>
+                <span>wiki</span>
+                <svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>
+              </button>
+              <span class="vsep" aria-hidden="true"></span>
+              <svg class="sicon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="7" cy="7" r="4.2"/><path d="m10.2 10.2 3.1 3.1"/></svg>
+              <input class="sinput" type="search" value="知识库" aria-label="搜索知识库">
+              <button class="clear" type="button" aria-label="清除搜索">
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="m2.5 2.5 7 7m0-7-7 7"/></svg>
+              </button>
+              <button class="aa" type="button" aria-label="区分大小写" aria-pressed="false" title="区分大小写">Aa</button>
+            </div>
+            <div class="hdivider" aria-hidden="true"></div>
+            <div class="srow2">
+              <button class="tchip" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="按类型筛选">类型
+                <svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>
+              </button>
+              <button class="tchip" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="按领域筛选">领域
+                <svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>
+              </button>
+              <div class="modes" role="group" aria-label="搜索模式">
+                <button class="mbtn mbtn--on" type="button" aria-pressed="true" aria-label="摘要模式">摘要</button>
+                <button class="mbtn" type="button" aria-pressed="false" aria-label="全文模式">全文</button>
+                <button class="mbtn" type="button" aria-pressed="false" aria-label="智能模式">
+                  <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M8 1.8l1.4 3.7L13 7l-3.6 1.5L8 12.2 6.6 8.5 3 7l3.6-1.5z"/><path d="M12.5 11.5v2M11.5 12.5h2"/></svg>智能
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="results" role="region" aria-label="搜索结果">
+            <ul class="reslist">
+              <li class="ritem">
+                <div class="rtitle">高德后端 AI <mark>知识库</mark>体系四层模型</div>
+                <div class="rmeta"><span class="rtype">practice</span><span class="rsep" aria-hidden="true">/</span><span class="rdom">AI-Coding · 软件开发</span><span class="rsep" aria-hidden="true">/</span><span class="rdate">2026-11-19</span></div>
+                <p class="rdesc">高德出行后端团队的后端系统 AI <mark>知识库</mark>体系建设实践（阿里技术公众号 2026-07 刊载）：把系统知识按业务/架构/系统/基建四层显式化，让 Agent 在复杂微服务系统中正确行动。</p>
+              </li>
+              <li class="ritem">
+                <div class="rtitle">AI 审查<mark>知识库</mark>组织方法（Sashiko 式）</div>
+                <div class="rmeta"><span class="rtype">method</span><span class="rsep" aria-hidden="true">/</span><span class="rdom">AI-Coding · 软件开发</span><span class="rsep" aria-hidden="true">/</span><span class="rdate">2026-11-05</span></div>
+                <p class="rdesc">把 AI 代码审查的知识组织成“审查协议 + bug 模式库 + 按需加载的子系统领域知识 + 误报治理”四层 md 文件的方法（提炼自 Sashiko/review-prompts 的内核实践）。</p>
+              </li>
+              <li class="ritem">
+                <div class="rtitle">llm_wiki 自动生长<mark>知识库</mark></div>
+                <div class="rmeta"><span class="rtype">opensource</span><span class="rsep" aria-hidden="true">/</span><span class="rdom">AI-Agent · AI-Coding</span><span class="rsep" aria-hidden="true">/</span><span class="rdate">2026-10-22</span></div>
+                <p class="rdesc">nashsu/llm_wiki：“A personal knowledge base that builds itself”——Karpathy LLM Wiki 模式的跨平台桌面应用实现（Tauri v2 + React 19，GPL-3.0）。</p>
+              </li>
+              <li class="ritem">
+                <div class="rtitle">service-knowledge-generate 微服务<mark>知识库</mark></div>
+                <div class="rmeta"><span class="rtype">opensource</span><span class="rsep" aria-hidden="true">/</span><span class="rdom">AI-Coding · 软件开发</span><span class="rsep" aria-hidden="true">/</span><span class="rdate">2026-10-19</span></div>
+                <p class="rdesc">seenbefore/service-knowledge-generate，为单个后端微服务仓库生成 AI Coding <mark>知识库</mark>的单文件 skill（v0.4.0）：产出 AGENTS.md 工作入口（Bootloader）与 .knowl…</p>
+              </li>
+              <li class="ritem">
+                <div class="rtitle">飞书群 Super-agent 接入实践</div>
+                <div class="rmeta"><span class="rtype">practice</span><span class="rsep" aria-hidden="true">/</span><span class="rdom">AI-Agent</span><span class="rsep" aria-hidden="true">/</span><span class="rdate">2026-12-08</span></div>
+                <p class="rdesc">王大鹏（Datawhale 成员，2026-12）把 DeepSeek 官方 Super-agent 原型接进飞书测试群、挂一套课程<mark>知识库</mark>的完整实践：四步配置（事件订阅改全量、GitHub 备用账号与基准仓库、独立实例、知识库进仓库＋技能按需加载）。</p>
+              </li>
+              <li class="ritem">
+                <div class="rtitle">obsidian-skills Obsidian Agent Skills</div>
+                <div class="rmeta"><span class="rtype">opensource</span><span class="rsep" aria-hidden="true">/</span><span class="rdom">AI-Agent</span><span class="rsep" aria-hidden="true">/</span><span class="rdate">2026-11-25</span></div>
+                <p class="rdesc">kepano/obsidian-skills，Obsidian 官方团队成员 kepano 维护的 Agent Skills（约 49.8k stars）：obsidian-markdown / obsidian-bases / json-canvas / obsidian-cli 四个 skill，教 agent 使用 Obsidian CLI 与 Markdown、Bases、JSON Canvas 开放格式；本<mark>知识库</mark>已在用其中的同名 skills。</p>
+              </li>
+            </ul>
+            <div class="foot" aria-label="18 条结果，共 494 篇">18 / 494</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1304,"height":763}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

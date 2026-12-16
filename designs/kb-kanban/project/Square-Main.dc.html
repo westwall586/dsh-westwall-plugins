@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>04 默认 · 1:1</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;-webkit-font-smoothing:antialiased;background:#eef1f5}
+.sheet{width:752px;height:775px;box-sizing:border-box;padding:16px;display:flex;flex-direction:column;gap:8px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;color:#1b2128}
+.cap{flex:none;font-size:11px;line-height:15px;color:#4f5964}
+.cap b{font-weight:600;color:#1b2128;margin-right:6px}
+.pane{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;background:#fff;border:1px solid #d4d9df;border-radius:10px;overflow:hidden}
+.tabs{flex:none;display:flex;align-items:center;gap:4px;height:34px;padding:0 8px;background:#f7f8fa;border-bottom:1px solid #e4e8ed}
+.tab{display:inline-flex;align-items:center;gap:6px;height:25px;padding:0 8px;border:1px solid #d9dee5;border-radius:7px;background:#fff;font-size:11.5px;white-space:nowrap;color:#1b2128}
+.tab i{font-style:normal;color:#7d8794;font-size:11px;line-height:1}
+.tico{flex:none;width:14px;height:14px;border-radius:4px;background:#2f5fcc;color:#fff;font-size:7px;line-height:14px;text-align:center;font-weight:600;letter-spacing:.2px}
+.sp{flex:1 1 auto}
+.ib{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:8px;background:transparent;color:#4b5562;padding:0}
+.body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;padding:14px 16px 0;gap:12px}
+.searchpanel{position:relative;z-index:2;flex:none;box-sizing:border-box;border:1px solid #cfd6de;border-radius:12px;background:#fff}
+.srow1{display:flex;align-items:center;gap:8px;height:46px;padding:0 8px;box-sizing:border-box}
+.scopewrap{position:relative;flex:none}
+.scope{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 8px;border:0;border-radius:8px;background:#f2f5f9;color:#2d3641;font:inherit;font-size:11px;font-weight:500;white-space:nowrap}
+.scope svg{color:#5f6772}
+.vsep{flex:none;width:1px;height:18px;background:#e4e8ed}
+.sicon{flex:none;color:#5f6772}
+.sinput{flex:1 1 auto;min-width:0;border:0;outline:0;font:inherit;font-size:12px;color:#1b2128;background:transparent;padding:0}
+.sinput::placeholder{color:#687381}
+.aa{flex:none;display:inline-flex;align-items:center;justify-content:center;height:28px;min-width:30px;padding:0 6px;border:1px solid transparent;border-radius:7px;background:transparent;color:#5f6772;font:inherit;font-size:11px;font-weight:600;letter-spacing:.2px}
+.hdivider{height:1px;background:#edf0f3}
+.srow2{display:flex;align-items:center;gap:6px;height:40px;padding:0 10px;box-sizing:border-box}
+.tokens{position:relative;display:flex;align-items:center;gap:6px}
+.tchip{display:inline-flex;align-items:center;gap:5px;height:28px;box-sizing:border-box;padding:0 7px 0 9px;border:1px solid #d9dee5;border-radius:999px;background:#fff;color:#3c4652;font:inherit;font-size:11px;white-space:nowrap}
+.tchip svg{color:#7a8490}
+.tchip--on{border-color:#9fb6ea;background:#f1f5ff;color:#244a9e}
+.tchip--on svg{color:#244a9e}
+.fnum{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#2f5fcc;color:#fff;font-size:9.5px;line-height:16px}
+.modes{display:inline-flex;align-items:center;gap:2px;height:28px;margin-left:auto;padding:2px;box-sizing:border-box;border-radius:9px;background:#f1f4f8}
+.mbtn{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:#5f6772;font:inherit;font-size:10.5px;white-space:nowrap}
+.mbtn--on{background:#fff;color:#1b2128;font-weight:600;box-shadow:0 1px 2px rgba(17,24,39,.08)}
+.mbtn svg{color:#5f6772}
+.fcount{flex:none;font-size:10.5px;color:#5f6772;white-space:nowrap;font-variant-numeric:tabular-nums}
+.list{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;margin:0 -2px}
+.rows{flex:1 1 auto;min-height:0;overflow:hidden;margin:0;padding:0;list-style:none}
+.row{display:flex;align-items:flex-start;gap:16px;padding:8px 2px;border-bottom:1px solid #edf0f3}
+.row:last-child{border-bottom:0}
+.rmain{flex:1 1 auto;min-width:0}
+.rtitle{font-size:13px;line-height:1.4;font-weight:600;letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.desc{margin-top:4px;font-size:11.5px;line-height:1.5;color:#5a6673;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.side{flex:none;width:148px;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.type{display:inline-block;padding:1px 5px;border:1px solid #d9dee5;border-radius:4px;background:#f7f8fa;color:#3e4752;font-family:'SF Mono',Menlo,Consolas,monospace;font-size:9.5px;line-height:1.35}
+.dom{font-size:10.5px;line-height:1.4;color:#5f6772;overflow-wrap:anywhere}
+.date{font-size:10.5px;line-height:1.4;color:#5f6b78;font-variant-numeric:tabular-nums}
+.foot{flex:none;display:flex;align-items:center;justify-content:center;height:30px;border-top:1px solid #edf0f3;font-size:10.5px;color:#5c6672;background:#fafbfc;font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div class="sheet">
+  <div class="cap"><b>1:1 宽栏</b>空搜索 · 全部 wiki · 创建时间倒序</div>
+  <div class="pane">
+    <div class="tabs">
+      <span class="tab"><span class="tico">KB</span>知识库<i>×</i></span>
+      <span class="sp"></span>
+      <button class="ib" type="button" aria-label="新建标签页">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+      </button>
+    </div>
+
+    <div class="body">
+      <div class="searchpanel">
+        <div class="srow1">
+          <div class="scopewrap">
+            <button class="scope" type="button" aria-haspopup="dialog" aria-expanded="false">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 5.5A1 1 0 0 1 3.5 4.5h3l1.3 1.5H12.5a1 1 0 0 1 1 1V11a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/></svg>
+              <span>wiki</span>
+              <svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>
+            </button>
+          </div>
+          <span class="vsep" aria-hidden="true"></span>
+          <svg class="sicon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="7" cy="7" r="4.2"/><path d="m10.2 10.2 3.1 3.1"/></svg>
+          <input class="sinput" type="search" placeholder="搜索标题、别名、描述" aria-label="搜索知识库">
+          <button class="aa" type="button" aria-label="区分大小写" aria-pressed="false" title="区分大小写">Aa</button>
+        </div>
+        <div class="hdivider" aria-hidden="true"></div>
+        <div class="srow2">
+          <div class="tokens">
+            <button class="tchip" type="button" aria-haspopup="dialog" aria-expanded="false">类型
+              <svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>
+            </button>
+            <button class="tchip" type="button" aria-haspopup="dialog" aria-expanded="false">领域
+              <svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>
+            </button>
+          </div>
+          <div class="modes" role="group" aria-label="搜索模式">
+            <button class="mbtn mbtn--on" type="button" aria-pressed="true">摘要</button>
+            <button class="mbtn" type="button" aria-pressed="false">全文</button>
+            <button class="mbtn" type="button" aria-pressed="false" aria-label="智能搜索">
+              <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M8 1.8l1.4 3.7L13 7l-3.6 1.5L8 12.2 6.6 8.5 3 7l3.6-1.5z"/><path d="M12.5 11.5v2M11.5 12.5h2"/></svg>智能
+            </button>
+          </div>
+          <span class="fcount">494 篇</span>
+        </div>
+      </div>
+
+      <div class="list">
+        <ul class="rows">
+          <li class="row">
+            <div class="rmain">
+              <div class="rtitle">a7s-builder 许愿式编程建站底座</div>
+              <div class="desc">刘小排开源的 Agent 原生全栈建站底座（MIT，Cloudflare Workers + D1 + R2）：一份 162KB 的 start.md 约束 Coding Agent 按生产规范从想法做到上线；含 10 个模块、三家支付与赞…</div>
+            </div>
+            <div class="side">
+              <span class="type">opensource</span>
+              <span class="dom">AI-Coding</span>
+              <span class="date">2026-12-16</span>
+            </div>
+          </li>
+          <li class="row">
+            <div class="rmain">
+              <div class="rtitle">微信贴图号生态观察</div>
+              <div class="desc">基于公开复盘样本对微信贴图号 10 个内容赛道的初步观察：内容形态、热度信号、适配性与验证方法。</div>
+            </div>
+            <div class="side">
+              <span class="type">practice</span>
+              <span class="dom">AI副业</span>
+              <span class="date">2026-12-16</span>
+            </div>
+          </li>
+          <li class="row">
+            <div class="rmain">
+              <div class="rtitle">微信贴图号</div>
+              <div class="desc">微信 2026 年独立的「只能发贴图的公众号」账号类型：两种贴图体系、入口、分发、广告收入规则与使用限制。</div>
+            </div>
+            <div class="side">
+              <span class="type">tool</span>
+              <span class="dom">AI副业</span>
+              <span class="date">2026-12-16</span>
+            </div>
+          </li>
+          <li class="row">
+            <div class="rmain">
+              <div class="rtitle">抖音小站</div>
+              <div class="desc">抖音 2026 年 12 月上线的互动内容发布门户：用 Agent 和官方 CLI 制作或转换 H5 互动内容，经审核进入推荐流；含内容形态、发布流程、限制与首期流量激励。</div>
+            </div>
+            <div class="side">
+              <span class="type">tool</span>
+              <span class="dom">AI副业</span>
+              <span class="date">2026-12-16</span>
+            </div>
+          </li>
+          <li class="row">
+            <div class="rmain">
+              <div class="rtitle">AI 网页视觉设计资源清单</div>
+              <div class="desc">AI 生成网页“去 AI 味”的视觉设计资源一页索引：来自公众号《逛逛GitHub》2026-07 文章的 8 项资源（设计约束类 Skill、设计语言库、动效 Skill、网页转 Figma、网站复刻模板）。</div>
+            </div>
+            <div class="side">
+              <span class="type">resource</span>
+              <span class="dom">AI-Coding · AI-AIGC</span>
+              <span class="date">2026-12-16</span>
+            </div>
+          </li>
+          <li class="row">
+            <div class="rmain">
+              <div class="rtitle">Find Design Skills 实测设计 Skill 目录</div>
+              <div class="desc">komako-workshop/awesome-tested-design-skills（MIT，2026-12 上线）：把 855 个开源设计 Skill 按同一 brief「装 vs 不装」逐条实测的目录——216 个值得装、609 个略过。</div>
+            </div>
+            <div class="side">
+              <span class="type">resource</span>
+              <span class="dom">AI-Coding · AI-AIGC</span>
+              <span class="date">2026-12-16</span>
+            </div>
+          </li>
+          <li class="row">
+            <div class="rmain">
+              <div class="rtitle">AI 页面设计提示词</div>
+              <div class="desc">OpenFabrica 的 AI 界面提示词词典：99 组可复制的英文修饰词，覆盖 20 种视觉风格与页面布局、材质、色彩、排版、组件、动效、技术栈和防「AI 味」约束。</div>
+            </div>
+            <div class="side">
+              <span class="type">resource</span>
+              <span class="dom">AI-Coding · AI-AIGC</span>
+              <span class="date">2026-12-15</span>
+            </div>
+          </li>
+        </ul>
+        <div class="foot">20 / 494</div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":752,"height":775}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

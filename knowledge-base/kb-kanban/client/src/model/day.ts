@@ -49,17 +49,6 @@ function startOfLocalDay(year: number, month: number, day: number): Date {
   return date
 }
 
-export function startOfDay(day: Day): number {
-  const [year, month, date] = day.split('-').map(Number)
-  return startOfLocalDay(year, month, date).getTime()
-}
-
-export function startOfNextDay(day: Day): number {
-  const next = new Date(startOfDay(day))
-  next.setDate(next.getDate() + 1)
-  return next.getTime()
-}
-
 /** 该日期所在周的周一（本地时间）。 */
 export function startOfWeekMonday(date: Date): Date {
   const day = startOfLocalDay(date.getFullYear(), date.getMonth() + 1, date.getDate())

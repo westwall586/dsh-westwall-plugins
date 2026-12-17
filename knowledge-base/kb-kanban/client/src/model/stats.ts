@@ -16,8 +16,6 @@ import {
   type TypeOption,
 } from './query.ts'
 
-export { formatDate, localDateKey, startOfWeekMonday } from './day.ts'
-
 const DAY_MS = 24 * 60 * 60 * 1000
 
 export const RECENT_LIMIT = 10

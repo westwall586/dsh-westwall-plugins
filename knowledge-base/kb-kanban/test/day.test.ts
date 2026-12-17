@@ -10,8 +10,6 @@ import {
   monthBounds,
   monthOf,
   parseDay,
-  startOfDay,
-  startOfNextDay,
   startOfWeekMonday,
 } from '../client/src/model/day.ts'
 import type { MonthId } from '../client/src/model/day.ts'
@@ -74,13 +72,6 @@ test('日期区间可只填一端，也可跨月跨年', () => {
   assert.equal(matchesDateRange(at(2026, 0, 2, 0), crossing), false)
 })
 
-test('startOfDay / startOfNextDay 落在本地午夜并跨月跨年', () => {
-  assert.equal(startOfDay(parseDay('2026-12-16')!), new Date(2026, 11, 16).getTime())
-  assert.equal(startOfNextDay(parseDay('2026-12-31')!), new Date(2027, 0, 1).getTime())
-  assert.equal(startOfNextDay(parseDay('2024-02-28')!), new Date(2024, 1, 29).getTime())
-  assert.equal(startOfNextDay(parseDay('2025-02-28')!), new Date(2025, 2, 1).getTime())
-})
-
 test('monthBounds 给出含首尾的整月，跨年与闰月正确', () => {
   assert.deepEqual(monthBounds('2025-12' as MonthId), { from: '2025-12-01', to: '2025-12-31' })
   assert.deepEqual(monthBounds('2026-01' as MonthId), { from: '2026-01-01', to: '2026-01-31' })
@@ -102,14 +93,11 @@ test('夏令时切换当天仍按本地日历日匹配', () => {
   const moduleUrl = new URL('../client/src/model/day.ts', import.meta.url).href
   const script = [
     "import assert from 'node:assert/strict'",
-    `import { dayOf, matchesDateRange, parseDay, startOfDay, startOfNextDay } from ${JSON.stringify(moduleUrl)}`,
+    `import { dayOf, matchesDateRange, parseDay } from ${JSON.stringify(moduleUrl)}`,
     "const day = parseDay('2026-03-08')",
-    "const next = parseDay('2026-03-09')",
-    'assert.ok(day && next)',
+    'assert.ok(day)',
     "assert.equal(dayOf(new Date(2026, 2, 8, 0, 30)), '2026-03-08')",
     "assert.equal(dayOf(new Date(2026, 2, 8, 23, 30)), '2026-03-08')",
-    "assert.equal(startOfNextDay(day), startOfDay(next))",
-    'assert.equal(startOfNextDay(day) - startOfDay(day), 23 * 60 * 60 * 1000)',
     "assert.equal(matchesDateRange(new Date(2026, 2, 8, 23, 30).getTime(), { from: day, to: day }), true)",
     "assert.equal(matchesDateRange(new Date(2026, 2, 9, 0, 0).getTime(), { from: day, to: day }), false)",
   ].join('\n')

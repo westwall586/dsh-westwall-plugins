@@ -119,6 +119,7 @@ export const COMPONENT_REGISTRY: Record<ComponentKind, ComponentDefinition>
 
 - 键必须覆盖 `ComponentKind` 全部 6 种：类型强制。
 - 能力位、`measure`、`degraded` 必须显式写全，不做默认值合并。“忘了声明能力”应当是类型错误，而不是静默少一个按钮。
+- 换行能力只写 `capabilities.wrap: 'none' | 'default-off' | 'default-on'`。头部是否出现换行按钮与 body 的初始换行状态都由 `wrapBehaviour` 从这一个值派生；没有单独的面板换行位，页面内与全屏共用同一个开关。
 - 组件表只回答“这个组件是什么”：能力位、宽度、懒加载种类、降级形态。它不持有视图函数。
 - **视图分派留在 `render.tsx`**：视图需要渲染器的 inline/块回调，把视图放进表会把注册表变成回调集线器。
   守卫 10 保证每个 `ComponentKind` 都有分派分支。
@@ -238,7 +239,7 @@ export const COMPONENT_REGISTRY: Record<ComponentKind, ComponentDefinition>
    `mindmap` 说明覆盖纯文本的节点、引用 ID、样式、连接线、概要与转义规则，示例能被 `plaintextToMindElixir` 解析。
 8. 生成物无 diff：`assets/cli/**`、`versions.json`、技能正文的扩展清单块。
 9. `COMPONENT_REGISTRY[].chunk` 与 `chunks.ts` 的键双向一致；能力位、`measure`、`degraded` 全部显式；
-   带 `chunk` 的组件必须有降级形态。
+   `capabilities.wrap` 是三态值之一且没有 `panelWrap`，带 `chunk` 的组件必须有降级形态。
 10. `blockText`、`componentOf` 对组件型 `Block` 的每个类型都有分支（查表穷尽或 `never` 兜底）；
     `render.tsx` 的组件分派覆盖 `ComponentKind` 全部 6 种。
 11. `src/format/` 无 DOM 与 React：tsconfig 的 lib 不含 DOM，源码禁词检查（`document`、`window`、`react`）；

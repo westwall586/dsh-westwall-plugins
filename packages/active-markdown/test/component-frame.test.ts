@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
 import { parseDocument } from '../src/format/blocks.ts'
-import { COMPONENT_BLOCKS, COMPONENT_REGISTRY, componentLabel, componentOf, frameButtons } from '../client/src/components/registry.ts'
+import { COMPONENT_BLOCKS, COMPONENT_REGISTRY, componentLabel, componentOf, frameButtons, wrapBehaviour } from '../client/src/components/registry.ts'
 import { annotateBlock, blockAnnotationOf, blockAnchor } from '../client/src/annotate/model.ts'
 import { locateBlockAnchor } from '../client/src/annotate/selection.ts'
 
@@ -36,7 +36,7 @@ test('文本块没有组件外壳，表格与代码块有类型、能力与签�
   assert.equal(table.kind, 'table')
   assert.deepEqual(table.label, { kind: 'table', columns: 2, rows: 1 })
   assert.deepEqual(table.capabilities, {
-    fullscreen: true, clickToExpand: false, zoom: false, pan: false, wrap: false, panelWrap: true, copy: false, annotate: true,
+    fullscreen: true, clickToExpand: false, zoom: false, pan: false, wrap: 'default-on', copy: false, annotate: true,
   })
   assert.match(table.signature, /^table:2x1:/)
   assert.equal(table.lineStart, TABLE.sourceStartLine)
@@ -46,7 +46,7 @@ test('文本块没有组件外壳，表格与代码块有类型、能力与签�
   assert.equal(code.kind, 'code')
   assert.deepEqual(code.label, { kind: 'code', lang: 'ts' })
   assert.deepEqual(code.capabilities, {
-    fullscreen: true, clickToExpand: false, zoom: false, pan: false, wrap: true, panelWrap: false, copy: true, annotate: true,
+    fullscreen: true, clickToExpand: false, zoom: false, pan: false, wrap: 'default-off', copy: true, annotate: true,
   })
   assert.equal(code.copyText, 'const a = 1')
   assert.match(code.signature, /^code:ts:/)
@@ -66,10 +66,10 @@ test('能力表按组件给按钮，图才有点击放大与缩放平移', () =>
   const components = parseDocument(source).blocks.map(componentOf)
   assert.deepEqual(components.map(component => component?.kind), ['mermaid', 'mindmap'])
   assert.deepEqual(components[0]!.capabilities, {
-    fullscreen: true, clickToExpand: true, zoom: true, pan: true, wrap: false, panelWrap: false, copy: true, annotate: true,
+    fullscreen: true, clickToExpand: true, zoom: true, pan: true, wrap: 'none', copy: true, annotate: true,
   })
   assert.deepEqual(components[1]!.capabilities, {
-    fullscreen: true, clickToExpand: false, zoom: true, pan: true, wrap: false, panelWrap: false, copy: true, annotate: true,
+    fullscreen: true, clickToExpand: false, zoom: true, pan: true, wrap: 'none', copy: true, annotate: true,
   })
   for (const component of components) {
     assert.deepEqual(frameButtons(component!.capabilities), ['copy', 'annotate', 'fullscreen'])
@@ -77,7 +77,7 @@ test('能力表按组件给按钮，图才有点击放大与缩放平移', () =>
 })
 
 test('按钮顺序固定为换行、复制、批注、全屏，callout 只有批注', () => {
-  assert.deepEqual(frameButtons(COMPONENT_REGISTRY.table.capabilities), ['annotate', 'fullscreen'])
+  assert.deepEqual(frameButtons(COMPONENT_REGISTRY.table.capabilities), ['wrap', 'annotate', 'fullscreen'])
   assert.deepEqual(frameButtons(COMPONENT_REGISTRY.code.capabilities), ['wrap', 'copy', 'annotate', 'fullscreen'])
   assert.deepEqual(frameButtons(COMPONENT_REGISTRY.mermaid.capabilities), ['copy', 'annotate', 'fullscreen'])
   assert.deepEqual(frameButtons(COMPONENT_REGISTRY.mindmap.capabilities), ['copy', 'annotate', 'fullscreen'])
@@ -87,14 +87,15 @@ test('按钮顺序固定为换行、复制、批注、全屏，callout 只有批
   }
 })
 
-test('表格只在全屏面板里多一个换行开关，内联按钮不变', () => {
-  const table = COMPONENT_REGISTRY.table.capabilities
-  assert.equal(table.wrap, false)
-  assert.equal(table.panelWrap, true)
-  assert.deepEqual(frameButtons(table), ['annotate', 'fullscreen'])
+test('换行能力是三态值，按钮与初始状态都由它派生', () => {
+  assert.deepEqual(wrapBehaviour('none'), { toggle: false, initial: false })
+  assert.deepEqual(wrapBehaviour('default-off'), { toggle: true, initial: false })
+  assert.deepEqual(wrapBehaviour('default-on'), { toggle: true, initial: true })
+  assert.equal(COMPONENT_REGISTRY.table.capabilities.wrap, 'default-on')
+  assert.equal(COMPONENT_REGISTRY.code.capabilities.wrap, 'default-off')
   for (const definition of Object.values(COMPONENT_REGISTRY)) {
-    if (definition.kind === 'table') continue
-    assert.equal(definition.capabilities.panelWrap, false, `${definition.kind} 没有面板换行`)
+    if (definition.kind === 'table' || definition.kind === 'code') continue
+    assert.equal(definition.capabilities.wrap, 'none', `${definition.kind} 没有换行开关`)
   }
 })
 

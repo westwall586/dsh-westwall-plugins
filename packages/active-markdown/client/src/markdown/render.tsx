@@ -233,7 +233,7 @@ function renderBlockInner(
       if (component === null) return null
       return (
         <ComponentFrame
-          key={key}
+          key={`${key}:${component.kind}`}
           block={block}
           component={component}
           annotation={components.annotationOf(block)}
@@ -350,7 +350,6 @@ function renderTable(
   actions: RenderActions,
   wrap: boolean,
 ): ReactNode {
-  // Only the panel copy honors `wrap`; the inline copy is styled to scroll.
   return (
     <div className="am-table-wrap" data-wrap={wrap ? 'true' : undefined}>
       <table className="am-table">

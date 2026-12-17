@@ -929,15 +929,11 @@
   font-weight: 600;
 }
 
-/* The panel is wide enough to read across, so its head offers a wrap toggle for
-   tables that would otherwise drag sideways. Off by default: the panel keeps
-   the inline scroll. On, cells wrap at the panel width whatever the column
-   count; the inline copy is out of scope and still scrolls. */
-.am-component-panel-body .am-table-wrap[data-wrap='true'] .am-table {
+.am-table-wrap[data-wrap='true'] .am-table {
   min-width: 100%;
 }
 
-.am-component-panel-body .am-table-wrap[data-wrap='true'] :is(th, td) {
+.am-table-wrap[data-wrap='true'] :is(th, td) {
   overflow-wrap: anywhere;
 }
 

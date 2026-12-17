@@ -4,6 +4,18 @@ import { resolveCallout, type CalloutType } from '../../../src/format/callout.ts
 import { calloutLabel } from '../markdown/callout-ui.ts'
 import type { ChunkKind } from './chunks.ts'
 
+export type WrapCapability = 'none' | 'default-off' | 'default-on'
+
+const WRAP_BEHAVIOUR: Record<WrapCapability, { toggle: boolean, initial: boolean }> = {
+  none: { toggle: false, initial: false },
+  'default-off': { toggle: true, initial: false },
+  'default-on': { toggle: true, initial: true },
+}
+
+export function wrapBehaviour(capability: WrapCapability): { toggle: boolean, initial: boolean } {
+  return WRAP_BEHAVIOUR[capability]
+}
+
 /**
  * What the shared shell offers one component. The header buttons come from
  * `fullscreen`, `wrap`, `annotate`, and `copy`; the rest describe what the
@@ -18,13 +30,7 @@ export interface ComponentCapabilities {
   zoom: boolean
   /** Dragging the panel body pans it. */
   pan: boolean
-  /** The header's wrap toggle. */
-  wrap: boolean
-  /**
-   * The panel copy's wrap toggle, for a body that reads better across the panel
-   * than the narrow pane. The inline copy keeps its own layout either way.
-   */
-  panelWrap: boolean
+  wrap: WrapCapability
   /** The header's copy button, when the component has text to copy. */
   copy: boolean
   /** The header's annotation button, when the view is not read-only. */
@@ -67,25 +73,25 @@ export const COMPONENT_REGISTRY: Record<ComponentKind, ComponentDefinition> = {
   table: {
     kind: 'table',
     measure: 'wide',
-    capabilities: { fullscreen: true, clickToExpand: false, zoom: false, pan: false, wrap: false, panelWrap: true, copy: false, annotate: true },
+    capabilities: { fullscreen: true, clickToExpand: false, zoom: false, pan: false, wrap: 'default-on', copy: false, annotate: true },
     degraded: 'plain',
   },
   code: {
     kind: 'code',
     measure: 'wide',
-    capabilities: { fullscreen: true, clickToExpand: false, zoom: false, pan: false, wrap: true, panelWrap: false, copy: true, annotate: true },
+    capabilities: { fullscreen: true, clickToExpand: false, zoom: false, pan: false, wrap: 'default-off', copy: true, annotate: true },
     degraded: 'plain',
   },
   callout: {
     kind: 'callout',
     measure: 'prose',
-    capabilities: { fullscreen: false, clickToExpand: false, zoom: false, pan: false, wrap: false, panelWrap: false, copy: false, annotate: true },
+    capabilities: { fullscreen: false, clickToExpand: false, zoom: false, pan: false, wrap: 'none', copy: false, annotate: true },
     degraded: 'plain',
   },
   mermaid: {
     kind: 'mermaid',
     measure: 'graphic',
-    capabilities: { fullscreen: true, clickToExpand: true, zoom: true, pan: true, wrap: false, panelWrap: false, copy: true, annotate: true },
+    capabilities: { fullscreen: true, clickToExpand: true, zoom: true, pan: true, wrap: 'none', copy: true, annotate: true },
     chunk: 'mermaid',
     degraded: 'source-with-error',
   },
@@ -93,14 +99,14 @@ export const COMPONENT_REGISTRY: Record<ComponentKind, ComponentDefinition> = {
     kind: 'mindmap',
     measure: 'graphic',
     // Folding is the map's own click; keep it from also opening the expanded panel.
-    capabilities: { fullscreen: true, clickToExpand: false, zoom: true, pan: true, wrap: false, panelWrap: false, copy: true, annotate: true },
+    capabilities: { fullscreen: true, clickToExpand: false, zoom: true, pan: true, wrap: 'none', copy: true, annotate: true },
     chunk: 'mindmap',
     degraded: 'source-with-error',
   },
   math: {
     kind: 'math',
     measure: 'wide',
-    capabilities: { fullscreen: false, clickToExpand: false, zoom: false, pan: false, wrap: false, panelWrap: false, copy: true, annotate: true },
+    capabilities: { fullscreen: false, clickToExpand: false, zoom: false, pan: false, wrap: 'none', copy: true, annotate: true },
     chunk: 'math',
     degraded: 'source-with-error',
   },
@@ -124,7 +130,7 @@ export function frameButtons(capabilities: ComponentCapabilities): readonly Fram
   // Right-to-left reading: the most-used action sits closest to the content,
   // the panel toggle at the far edge.
   const buttons: FrameButton[] = []
-  if (capabilities.wrap) buttons.push('wrap')
+  if (wrapBehaviour(capabilities.wrap).toggle) buttons.push('wrap')
   if (capabilities.copy) buttons.push('copy')
   if (capabilities.annotate) buttons.push('annotate')
   if (capabilities.fullscreen) buttons.push('fullscreen')

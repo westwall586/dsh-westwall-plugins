@@ -3,7 +3,7 @@ import * as React from 'react'
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import type { Block } from '../../../src/format/model.ts'
-import { frameButtons, type ComponentView, type FrameButton } from '../components/registry.ts'
+import { frameButtons, wrapBehaviour, type ComponentView, type FrameButton } from '../components/registry.ts'
 import type { DiffStatus } from './diff.ts'
 import type { AnnotationLabels } from '../annotate/form.tsx'
 import { PanelAnnotation } from '../annotate/panel.tsx'
@@ -94,7 +94,7 @@ export function ComponentFrame({
   children,
 }: ComponentFrameProps): ReactNode {
   const [copied, setCopied] = useState(false)
-  const [wrap, setWrap] = useState(false)
+  const [wrapOn, setWrapOn] = useState(wrapBehaviour(component.capabilities.wrap).initial)
   const [expanded, setExpanded] = useState(false)
   const [panelAnnotating, setPanelAnnotating] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -132,11 +132,6 @@ export function ComponentFrame({
     if (button === 'annotate') return annotate !== undefined
     return true
   })
-  // The panel has room the pane does not, so its head offers a wrap toggle even
-  // where the inline copy has none; the inline copy keeps its own layout.
-  const panelButtons = capabilities.panelWrap && !buttons.includes('wrap')
-    ? ['wrap' as const, ...buttons]
-    : buttons
   const annotateLabel = annotation === undefined ? labels.annotate : labels.edit
 
   /** One header row; the panel copy swaps the expand button for a close button. */
@@ -148,7 +143,7 @@ export function ComponentFrame({
       {annotation === undefined ? null : <span className="am-component-seq">#{annotation.seq}</span>}
       {copied ? <span className="am-component-feedback" role="status">{labels.copied}</span> : null}
       <div className="am-component-actions">
-        {(variant === 'panel' ? panelButtons : buttons).map((button) => renderButton(button, variant))}
+        {buttons.map((button) => renderButton(button, variant))}
       </div>
     </div>
   )
@@ -169,7 +164,7 @@ export function ComponentFrame({
           )
       case 'wrap':
         return (
-          <button key="wrap" type="button" className="am-component-action" aria-label={wrap ? labels.nowrap : labels.wrap} title={wrap ? labels.nowrap : labels.wrap} aria-pressed={wrap} onClick={() => setWrap(value => !value)}>
+          <button key="wrap" type="button" className="am-component-action" aria-label={wrapOn ? labels.nowrap : labels.wrap} title={wrapOn ? labels.nowrap : labels.wrap} aria-pressed={wrapOn} onClick={() => setWrapOn(value => !value)}>
             <WrapIcon />
           </button>
         )
@@ -259,7 +254,7 @@ export function ComponentFrame({
             }
             : {})}
         >
-          {children({ wrap, expanded: false })}
+          {children({ wrap: wrapOn, expanded: false })}
         </div>
         {expanded
           ? (
@@ -275,7 +270,7 @@ export function ComponentFrame({
               closeGuard={closeGuard}
               onClose={() => setExpanded(false)}
             >
-              {children({ wrap, expanded: true })}
+              {children({ wrap: wrapOn, expanded: true })}
             </ComponentPanel>
           )
           : null}

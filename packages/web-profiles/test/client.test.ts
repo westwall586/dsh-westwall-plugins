@@ -80,7 +80,7 @@ test('remote descriptors mirror the Host contract', () => {
     localAddresses: [],
     create: ['input'],
     update: ['input'],
-    removeProfile: ['name'],
+    removeProfile: ['name', 'options'],
     start: ['name'],
     stop: ['name'],
     open: ['name'],
@@ -140,6 +140,7 @@ test('createApi sends the wire arguments the descriptors name', async () => {
   assert.deepEqual(await api.create(created), { method: 'create', args: [created] })
   assert.deepEqual(await api.update(updated), { method: 'update', args: [updated] })
   await api.remove('notes')
+  await api.remove('scratch', { deleteDshHome: true })
   await api.start('notes')
   await api.stop('notes')
   await api.open('notes')
@@ -153,7 +154,8 @@ test('createApi sends the wire arguments the descriptors name', async () => {
     ['localAddresses', []],
     ['create', [created]],
     ['update', [updated]],
-    ['removeProfile', ['notes']],
+    ['removeProfile', ['notes', {}]],
+    ['removeProfile', ['scratch', { deleteDshHome: true }]],
     ['start', ['notes']],
     ['stop', ['notes']],
     ['open', ['notes']],

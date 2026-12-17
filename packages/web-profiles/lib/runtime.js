@@ -29,6 +29,7 @@ export function runnerFlags(params) {
         '--profile', params.profile,
         '--port', String(params.port),
         '--host', params.host,
+        '--dsh-home', params.dshHome,
         '--source', params.source,
         '--install-anchor', params.installAnchor,
     ];

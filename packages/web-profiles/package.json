@@ -1,7 +1,7 @@
 {
   "name": "@westwall/dsh-web-profiles",
   "version": "0.0.1",
-  "description": "管理多个隔离的 DSH Web profile：在侧栏新建、启动、停止、打开与删除，可选局域网地址供其他设备访问；关闭 Desktop 后已启动的实例继续运行。",
+  "description": "管理多个隔离的 DSH Web profile：在侧栏新建、启动、停止、打开与删除，可选局域网地址，也可为每个 Profile 指定独立的 DSH_HOME；关闭 Desktop 后已启动的实例继续运行。",
   "type": "module",
   "engines": {
     "node": ">=22.19.0",

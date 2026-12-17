@@ -11,3 +11,5 @@ export declare function normalizeDescription(raw: unknown): string;
  * fallback (the current host when editing, loopback when creating).
  */
 export declare function normalizeListenHost(raw: unknown, fallback?: string): string;
+/** Expand `~` and require an absolute DSH_HOME path. */
+export declare function normalizeDshHome(raw: unknown, userHome?: string): string;

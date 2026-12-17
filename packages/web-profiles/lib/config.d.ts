@@ -3,6 +3,10 @@ export interface ProfileConfig {
     description: string;
     /** Optional IPv4 listen address; omitted means `127.0.0.1`. */
     host?: string;
+    /** Absolute DSH_HOME used only by this profile; omitted means the console's shared home. */
+    dshHome?: string;
+    /** Shared Web profile copied into a new dshHome; omitted means the official Web template. */
+    definitionFrom?: string;
 }
 export interface ConsoleConfig {
     version: 1;

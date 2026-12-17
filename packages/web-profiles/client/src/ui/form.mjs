@@ -10,7 +10,7 @@ const DESCRIPTION_MAX = 80
 const LOCAL_HOST = '127.0.0.1'
 
 /** Create and edit share one form; edit only locks the name field. */
-export function ProfileFormDialog({ mode, profile, api, text, onClose, onSaved, returnTo }) {
+export function ProfileFormDialog({ mode, profile, api, sources, text, onClose, onSaved, returnTo }) {
   const editing = mode === 'edit'
   const ids = useId()
   const titleId = `${ids}-title`
@@ -20,7 +20,11 @@ export function ProfileFormDialog({ mode, profile, api, text, onClose, onSaved, 
   const accessHintId = `${ids}-access-hint`
   const accessWarningId = `${ids}-access-warning`
   const addressId = `${ids}-address`
+  const isolationHintId = `${ids}-isolation-hint`
+  const dshHomeId = `${ids}-dsh-home`
+  const definitionFromId = `${ids}-definition-from`
   const initialHost = editing && typeof profile.host === 'string' && profile.host !== '' ? profile.host : LOCAL_HOST
+  const initialIsolated = editing && profile.dshHome !== null && profile.dshHome !== undefined
 
   const [name, setName] = useState(editing ? profile.name : '')
   const [port, setPort] = useState(editing ? String(profile.port) : '')
@@ -30,6 +34,11 @@ export function ProfileFormDialog({ mode, profile, api, text, onClose, onSaved, 
   const [addresses, setAddresses] = useState(null)
   const [addressesError, setAddressesError] = useState(null)
   const [addressesAttempt, setAddressesAttempt] = useState(0)
+  const [isolated, setIsolated] = useState(initialIsolated)
+  const [dshHome, setDshHome] = useState(editing && profile.dshHome ? profile.dshHome.displayPath : '')
+  const [definitionFrom, setDefinitionFrom] = useState(
+    editing ? (profile.dshHome ? (profile.dshHome.definitionFrom ?? '') : profile.name) : '',
+  )
   const [error, setError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const [suggesting, setSuggesting] = useState(false)
@@ -40,6 +49,7 @@ export function ProfileFormDialog({ mode, profile, api, text, onClose, onSaved, 
   const portRef = useRef(null)
   const descriptionRef = useRef(null)
   const addressRef = useRef(null)
+  const dshHomeRef = useRef(null)
 
   function requestClose() {
     if (!submitting) onClose()
@@ -102,6 +112,16 @@ export function ProfileFormDialog({ mode, profile, api, text, onClose, onSaved, 
     }
   }
 
+  function changeIsolation(next) {
+    if (next === isolated) return
+    setIsolated(next)
+    setError(null)
+    if (next && dshHome.trim() === '') {
+      const profileName = editing ? profile.name : name.trim()
+      if (profileName !== '') setDshHome(`~/.dsh-web-profiles/${profileName}`)
+    }
+  }
+
   async function handleSubmit(event) {
     event.preventDefault()
     if (submitting) return
@@ -144,7 +164,19 @@ export function ProfileFormDialog({ mode, profile, api, text, onClose, onSaved, 
 
     setError(null)
     setSubmitting(true)
-    const input = { name: finalName, port: portNumber, description: finalDescription, host: finalHost }
+    const input = {
+      name: finalName,
+      port: portNumber,
+      description: finalDescription,
+      host: finalHost,
+      dshHome: isolated
+        ? {
+          mode: 'isolated',
+          path: dshHome.trim(),
+          ...(definitionFrom === '' ? {} : { definitionFrom }),
+        }
+        : { mode: 'shared' },
+    }
     try {
       if (editing) await api.update(input)
       else await api.create(input)
@@ -172,6 +204,9 @@ export function ProfileFormDialog({ mode, profile, api, text, onClose, onSaved, 
   }
 
   const autoPortDisabled = submitting || suggesting
+  const sourceNames = (Array.isArray(sources) ? sources : [])
+    .map(item => item?.name)
+    .filter(item => typeof item === 'string' && item !== '')
 
   return h(ModalFrame, {
     containerRef: dialogRef,
@@ -308,6 +343,77 @@ export function ProfileFormDialog({ mode, profile, api, text, onClose, onSaved, 
     id: accessWarningId,
     className: 'wp-access-warning',
   }, text('form.access.warning')) : null),
+  h('fieldset', {
+    className: 'wp-field wp-access-fieldset',
+    'aria-describedby': isolationHintId,
+  },
+  h('legend', null, text('form.field.isolation')),
+  h('div', { className: 'wp-access-options' },
+    h('label', { className: 'wp-radio' },
+      h('input', {
+        type: 'radio',
+        name: `${ids}-isolation`,
+        value: 'shared',
+        'aria-label': text('form.isolation.shared'),
+        checked: !isolated,
+        disabled: submitting,
+        onChange: () => changeIsolation(false),
+      }),
+      h('span', null, text('form.isolation.shared'))),
+    h('label', { className: 'wp-radio' },
+      h('input', {
+        type: 'radio',
+        name: `${ids}-isolation`,
+        value: 'isolated',
+        'aria-label': text('form.isolation.isolated'),
+        checked: isolated,
+        disabled: submitting,
+        onChange: () => changeIsolation(true),
+      }),
+      h('span', null, text('form.isolation.isolated')))),
+  h('p', { id: isolationHintId, className: 'wp-field-hint' },
+    text(isolated ? 'form.isolation.isolatedHint' : 'form.isolation.sharedHint')),
+  isolated ? h('div', { className: 'wp-isolation-body' },
+    h('div', { className: 'wp-field wp-field--nested' },
+      h('label', { htmlFor: dshHomeId }, text('form.field.dshHome')),
+      h('input', {
+        ref: dshHomeRef,
+        id: dshHomeId,
+        className: 'wp-input wp-control wp-input--mono',
+        type: 'text',
+        value: dshHome,
+        placeholder: text('form.isolation.dshHomePlaceholder'),
+        readOnly: submitting,
+        autoComplete: 'off',
+        spellCheck: false,
+        onChange: (event) => {
+          setDshHome(event.target.value)
+          setError(null)
+        },
+      }),
+      h('p', { className: 'wp-field-hint' }, text('form.isolation.dshHomeHint'))),
+    h('div', { className: 'wp-field wp-field--nested' },
+      h('label', { htmlFor: definitionFromId }, text('form.field.definitionFrom')),
+      h('select', {
+        id: definitionFromId,
+        className: 'wp-input wp-control',
+        value: definitionFrom,
+        disabled: submitting,
+        onChange: (event) => {
+          setDefinitionFrom(event.target.value)
+          setError(null)
+        },
+      },
+      h('option', { value: '' }, text('form.isolation.definitionTemplate')),
+      definitionFrom !== '' && !sourceNames.includes(definitionFrom)
+        ? h('option', { value: definitionFrom },
+          `${definitionFrom} · ${text('form.isolation.definitionMissing')}`)
+        : null,
+      sourceNames.map(item => h('option', { key: item, value: item }, item))),
+      h('p', { className: 'wp-field-hint' }, text('form.isolation.definitionHint')),
+      h('p', { className: 'wp-field-hint' }, text('form.isolation.existingHint'))),
+    editing ? h('p', { className: 'wp-field-hint wp-field-hint--warn' }, text('form.isolation.switchHint')) : null,
+  ) : null),
   h('div', { className: 'wp-field' },
     h('label', { htmlFor: descriptionId }, text('form.field.description')),
     h('input', {

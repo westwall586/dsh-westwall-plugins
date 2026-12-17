@@ -54,6 +54,7 @@ function ListHeader({ text }) {
     h('span', null, text('column.name')),
     h('span', null, text('column.port')),
     h('span', null, text('column.status')),
+    h('span', null, text('column.dshHome')),
     h('span', null, text('column.description')),
     h('span', { 'aria-hidden': 'true' }))
 }
@@ -74,6 +75,7 @@ function LoadingTable({ text }) {
     h('span', { className: 'wp-skeleton wp-skeleton--name' }),
     h('span', { className: 'wp-skeleton wp-skeleton--port' }),
     h('span', { className: 'wp-skeleton wp-skeleton--status' }),
+    h('span', { className: 'wp-skeleton wp-skeleton--home' }),
     h('span', { className: 'wp-skeleton wp-skeleton--desc' }),
     h('span', { className: 'wp-skeleton wp-skeleton--actions' })))))
 }
@@ -132,6 +134,7 @@ function ProfileRow({ profile, pending, now, text, store, onCopy, onCopyAddress,
   const statusLines = secondaryLines(profile, now)
   const host = typeof profile.host === 'string' && profile.host !== '' ? profile.host : '127.0.0.1'
   const hostAvailable = profile.hostAvailable !== false
+  const dshHome = profile.dshHome ?? null
 
   const nameNode = nameClickable
     ? h('button', {
@@ -161,6 +164,10 @@ function ProfileRow({ profile, pending, now, text, store, onCopy, onCopyAddress,
         line,
         text,
       }))),
+    h('span', {
+      className: `wp-row-home${dshHome === null ? ' wp-row-home--shared' : ''}`,
+      title: dshHome === null ? text('dshHome.sharedTitle') : dshHome.path,
+    }, dshHome === null ? text('dshHome.shared') : dshHome.displayPath),
     h('span', {
       className: `wp-row-desc${description ? '' : ' wp-row-desc--empty'}`,
       title: description || undefined,
@@ -320,6 +327,7 @@ export function WebProfilesPanel({ store, api, text }) {
       mode: 'create',
       profile: null,
       api,
+      sources: profiles,
       text,
       returnTo: dialog.returnTo,
       onClose: closeDialog,
@@ -331,6 +339,7 @@ export function WebProfilesPanel({ store, api, text }) {
       mode: 'edit',
       profile: dialog.profile,
       api,
+      sources: profiles,
       text,
       returnTo: dialog.returnTo,
       onClose: closeDialog,

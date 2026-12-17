@@ -15,6 +15,8 @@ export function DeleteProfileDialog({ profile, api, text, onClose, onDeleted, re
   const cancelRef = useRef(null)
   const [error, setError] = useState(null)
   const [deleting, setDeleting] = useState(false)
+  const [deleteDshHome, setDeleteDshHome] = useState(false)
+  const dshHome = profile.dshHome ?? null
 
   function requestClose() {
     if (!deleting) onClose()
@@ -33,7 +35,7 @@ export function DeleteProfileDialog({ profile, api, text, onClose, onDeleted, re
     setError(null)
     setDeleting(true)
     try {
-      await api.remove(profile.name)
+      await api.remove(profile.name, dshHome === null ? {} : { deleteDshHome })
       onDeleted()
     } catch (reason) {
       setError(errorMessage(reason) || text('error.unknown'))
@@ -68,6 +70,21 @@ export function DeleteProfileDialog({ profile, api, text, onClose, onDeleted, re
     text('delete.consequencePrefix'),
     h('code', null, profile.profilePath),
     text('delete.consequenceSuffix')),
+  dshHome !== null ? h('div', { className: 'wp-delete-home' },
+    h('p', { className: 'wp-delete-desc' },
+      text('delete.dshHomePrefix'),
+      h('code', null, dshHome.displayPath),
+      text('delete.dshHomeSuffix')),
+    h('label', { className: 'wp-check' },
+      h('input', {
+        type: 'checkbox',
+        checked: deleteDshHome,
+        disabled: deleting,
+        onChange: (event) => setDeleteDshHome(event.target.checked),
+      }),
+      h('span', null, text('delete.dshHomeDelete'))),
+    h('p', { className: 'wp-field-hint' },
+      text(deleteDshHome ? 'delete.dshHomeDeleteHint' : 'delete.dshHomeKeepHint'))) : null,
   error ? h('p', { className: 'wp-form-error', role: 'alert' }, error) : null,
   h('form', { className: 'wp-dialog-foot', onSubmit: handleDelete },
     h('div', { className: 'wp-dialog-actions' },

@@ -19,6 +19,8 @@ export interface RunRecord {
   port: number
   /** Listen address used by this run. Absent in records written before addresses were configurable. */
   host?: string
+  /** DSH_HOME used by this run. Absent in records written before homes were configurable. */
+  dshHome?: string
   phase: RunPhase
   source: RunSource
   runnerPid: number
@@ -68,6 +70,7 @@ export function parseRunRecord(raw: unknown): RunRecord | null {
   if (typeof raw.profile !== 'string' || raw.profile === '') return null
   if (typeof raw.port !== 'number' || !Number.isInteger(raw.port)) return null
   if (raw.host !== undefined && !isListenHostLiteral(raw.host)) return null
+  if (raw.dshHome !== undefined && (typeof raw.dshHome !== 'string' || raw.dshHome === '')) return null
   if (raw.phase !== 'starting' && raw.phase !== 'running' && raw.phase !== 'stopping'
     && raw.phase !== 'stopped' && raw.phase !== 'failed') return null
   if (!isSource(raw.source)) return null

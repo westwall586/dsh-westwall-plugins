@@ -1,7 +1,8 @@
 import { chmod, mkdir, open, readFile, rename, unlink } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import { dirname } from 'node:path';
+import { dirname, isAbsolute } from 'node:path';
 import { isListenHostLiteral, LOOPBACK_HOST } from "./network.js";
+import { isSafeExistingName } from "./validate.js";
 export function emptyConfig() {
     return { version: 1, profiles: {} };
 }
@@ -40,7 +41,20 @@ export async function readConfig(path) {
         const host = typeof entry.host === 'string' && isListenHostLiteral(entry.host) && entry.host !== LOOPBACK_HOST
             ? entry.host
             : undefined;
-        profiles[name] = { port, description, ...(host === undefined ? {} : { host }) };
+        const dshHome = typeof entry.dshHome === 'string' && isAbsolute(entry.dshHome) && entry.dshHome !== ''
+            ? entry.dshHome
+            : undefined;
+        const definitionFrom = dshHome !== undefined
+            && typeof entry.definitionFrom === 'string' && isSafeExistingName(entry.definitionFrom)
+            ? entry.definitionFrom
+            : undefined;
+        profiles[name] = {
+            port,
+            description,
+            ...(host === undefined ? {} : { host }),
+            ...(dshHome === undefined ? {} : { dshHome }),
+            ...(definitionFrom === undefined ? {} : { definitionFrom }),
+        };
     }
     return { version: 1, profiles };
 }

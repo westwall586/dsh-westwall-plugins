@@ -1,4 +1,6 @@
 /** Boundary parsing for names, ports and descriptions coming from Remote input. */
+import { homedir } from 'node:os';
+import { isAbsolute, join, resolve } from 'node:path';
 import { isListenHostLiteral, LOOPBACK_HOST } from "./network.js";
 export const PROFILE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$/;
 const RESERVED_STRUCTURAL = new Set(['.', '..', 'node_modules']);
@@ -63,5 +65,20 @@ export function normalizeListenHost(raw, fallback = LOOPBACK_HOST) {
     if (!isListenHostLiteral(host))
         throw new Error('监听地址必须是本机的 IPv4 地址');
     return host;
+}
+/** Expand `~` and require an absolute DSH_HOME path. */
+export function normalizeDshHome(raw, userHome = homedir()) {
+    if (typeof raw !== 'string')
+        throw new Error('DSH_HOME 必须是目录路径');
+    let text = raw.trim();
+    if (text === '')
+        throw new Error('请输入 DSH_HOME 目录');
+    if (text === '~')
+        text = userHome;
+    else if (text.startsWith('~/') || text.startsWith('~\\'))
+        text = join(userHome, text.slice(2));
+    if (!isAbsolute(text))
+        throw new Error('DSH_HOME 必须是绝对路径或以 ~/ 开头');
+    return resolve(text);
 }
 //# sourceMappingURL=validate.js.map

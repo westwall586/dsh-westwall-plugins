@@ -44,8 +44,8 @@ export default class WebProfilesService extends TypertRemoteService {
     update(input) {
         return this.controller.update(input);
     }
-    removeProfile(name) {
-        return this.controller.remove(name);
+    removeProfile(name, options) {
+        return this.controller.remove(name, options);
     }
     start(name) {
         return this.controller.start(name);

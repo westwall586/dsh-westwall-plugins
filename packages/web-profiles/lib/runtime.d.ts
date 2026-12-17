@@ -21,6 +21,8 @@ export interface RunnerParams {
     port: number;
     /** IPv4 listen address passed to the Web host's `--host` flag. */
     host: string;
+    /** DSH_HOME for the DSH child process; the shared home when isolation is off. */
+    dshHome: string;
     source: RunSource;
     installAnchor: string;
     runId?: string;

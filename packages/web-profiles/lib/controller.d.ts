@@ -1,4 +1,4 @@
-import type { CommandView, CreateProfileInput, LocalAddress, LocalAddressesView, LogsView, OpenProfileResult, ProfilesView, UpdateProfileInput } from './contract.ts';
+import type { CommandView, CreateProfileInput, LocalAddress, LocalAddressesView, LogsView, OpenProfileResult, ProfilesView, RemoveProfileOptions, UpdateProfileInput } from './contract.ts';
 import { type ProfileTemplates } from './discovery.ts';
 import { type StorePaths } from './paths.ts';
 import { type LaunchRuntime } from './runtime.ts';
@@ -13,6 +13,8 @@ export interface ControllerOptions {
     isPortListening?: (port: number, host: string) => Promise<boolean>;
     isPortBindable?: (port: number, host: string) => Promise<boolean>;
     listAddresses?: () => LocalAddress[];
+    /** Parent directory for the default isolated DSH_HOME (homedir/.dsh-web-profiles). */
+    dataHomeRoot?: string;
 }
 export declare class WebProfilesController {
     readonly paths: StorePaths;
@@ -25,6 +27,7 @@ export declare class WebProfilesController {
     private readonly listen;
     private readonly bindable;
     private readonly listAddresses;
+    private readonly dataHomeRoot;
     private queue;
     private readonly freshRuns;
     private readonly suspectSince;
@@ -45,10 +48,19 @@ export declare class WebProfilesController {
     list(): Promise<ProfilesView>;
     suggestPort(): Promise<number>;
     localAddresses(): Promise<LocalAddressesView>;
+    private resolveDshHomeInput;
+    private assertDshHomeNoOverlap;
+    private assertDshHomeUsable;
+    /**
+     * Give an isolated DSH_HOME its first definition of this profile. Copying is
+     * skipped when the profile already exists there, so repeated starts and
+     * concurrently prepared copies converge on the same directory.
+     */
+    private ensureIsolatedProfile;
     private assertNotRunning;
     create(input: CreateProfileInput): Promise<void>;
     update(input: UpdateProfileInput): Promise<void>;
-    remove(name: string): Promise<void>;
+    remove(name: string, options?: RemoveProfileOptions): Promise<void>;
     private lockRecord;
     private createLock;
     private lastLogLine;

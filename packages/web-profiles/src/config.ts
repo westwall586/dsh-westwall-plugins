@@ -1,13 +1,18 @@
 import { chmod, mkdir, open, readFile, rename, unlink } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
-import { dirname } from 'node:path'
+import { dirname, isAbsolute } from 'node:path'
 import { isListenHostLiteral, LOOPBACK_HOST } from './network.ts'
+import { isSafeExistingName } from './validate.ts'
 
 export interface ProfileConfig {
   port: number
   description: string
   /** Optional IPv4 listen address; omitted means `127.0.0.1`. */
   host?: string
+  /** Absolute DSH_HOME used only by this profile; omitted means the console's shared home. */
+  dshHome?: string
+  /** Shared Web profile copied into a new dshHome; omitted means the official Web template. */
+  definitionFrom?: string
 }
 
 export interface ConsoleConfig {
@@ -50,7 +55,20 @@ export async function readConfig(path: string): Promise<ConsoleConfig> {
     const host = typeof entry.host === 'string' && isListenHostLiteral(entry.host) && entry.host !== LOOPBACK_HOST
       ? entry.host
       : undefined
-    profiles[name] = { port, description, ...(host === undefined ? {} : { host }) }
+    const dshHome = typeof entry.dshHome === 'string' && isAbsolute(entry.dshHome) && entry.dshHome !== ''
+      ? entry.dshHome
+      : undefined
+    const definitionFrom = dshHome !== undefined
+      && typeof entry.definitionFrom === 'string' && isSafeExistingName(entry.definitionFrom)
+      ? entry.definitionFrom
+      : undefined
+    profiles[name] = {
+      port,
+      description,
+      ...(host === undefined ? {} : { host }),
+      ...(dshHome === undefined ? {} : { dshHome }),
+      ...(definitionFrom === undefined ? {} : { definitionFrom }),
+    }
   }
   return { version: 1, profiles }
 }

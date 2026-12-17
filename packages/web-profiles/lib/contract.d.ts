@@ -8,6 +8,21 @@ export interface LocalAddress {
 export interface LocalAddressesView {
     addresses: LocalAddress[];
 }
+/** Data-isolation settings sent from the browser when a profile is created or edited. */
+export type DshHomeInput = {
+    mode: 'shared';
+} | {
+    mode: 'isolated';
+    path?: string;
+    definitionFrom?: string;
+};
+/** Present on a profile that uses its own DSH_HOME instead of the shared one. */
+export interface ProfileDshHome {
+    path: string;
+    displayPath: string;
+    /** Shared Web profile name whose definition seeds the isolated home; null means the official Web template. */
+    definitionFrom: string | null;
+}
 export interface StoppedState {
     kind: 'stopped';
     /** When the last run ended normally. */
@@ -58,6 +73,8 @@ export interface ProfileView {
     host: string;
     /** Whether the configured host is currently assigned to this computer. */
     hostAvailable: boolean;
+    /** Null when this profile shares the console's DSH_HOME. */
+    dshHome: ProfileDshHome | null;
     /** Empty string when the user has not written one. */
     description: string;
     builtin: boolean;
@@ -75,6 +92,8 @@ export interface CreateProfileInput {
     description?: string;
     /** Optional IPv4 listen address; omitted means `127.0.0.1`. */
     host?: string;
+    /** Omitted means the shared DSH_HOME. */
+    dshHome?: DshHomeInput;
 }
 export interface UpdateProfileInput {
     name: string;
@@ -82,6 +101,12 @@ export interface UpdateProfileInput {
     description?: string;
     /** Optional IPv4 listen address; omitted keeps the current one. */
     host?: string;
+    /** Omitted keeps the current data-isolation settings. */
+    dshHome?: DshHomeInput;
+}
+export interface RemoveProfileOptions {
+    /** Also delete the dedicated DSH_HOME; never true for the shared home. Default false. */
+    deleteDshHome?: boolean;
 }
 export interface OpenProfileResult {
     /** The absolute launch URL, including its process token. Never cached. */

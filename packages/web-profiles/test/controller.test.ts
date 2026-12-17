@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { access, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readConfig } from '../src/config.ts'
 import { isPortListening } from '../src/ports.ts'
@@ -17,6 +18,10 @@ async function exists(path: string): Promise<boolean> {
 }
 
 const FAKE_LAN_HOST = '192.0.2.23'
+
+async function makeDataHomeRoot(): Promise<string> {
+  return mkdtemp(join(tmpdir(), 'wp-data-homes-'))
+}
 
 test('create uses the official Web template, keeps config in sync, edits and deletes', async () => {
   const home = await makeHome()
@@ -463,5 +468,225 @@ test('a listen address must be local now, is saved without a loopback override, 
     assert.equal('host' in (await readConfig(storePaths(home).configPath)).profiles.demo!, false)
   } finally {
     await cleanupHome(home)
+  }
+})
+
+test('an isolated DSH_HOME is seeded from the chosen Web profile and used by the child', async () => {
+  const home = await makeHome()
+  const dataRoot = await makeDataHomeRoot()
+  let controller: ReturnType<typeof makeController> | undefined
+  try {
+    const install = await makeFakeInstall(home)
+    await addProfile(home, 'web')
+    await addProfile(home, 'demo')
+    const sourceDir = join(home, 'profiles', 'web')
+    await writeFile(join(sourceDir, 'seed-marker.txt'), 'from-web')
+    const report = join(home, 'child-report.json')
+    const dataHome = join(dataRoot, 'demo')
+    controller = makeController(home, install, {
+      dataHomeRoot: dataRoot,
+      env: { ...process.env, FAKE_DSH_REPORT: report },
+    })
+    const before = (await controller.list()).profiles.find(item => item.name === 'demo')!
+    assert.equal(before.dshHome, null)
+
+    await controller.update({
+      name: 'demo', port: before.port, description: before.description,
+      dshHome: { mode: 'isolated', definitionFrom: 'web' },
+    })
+    const isolated = (await controller.list()).profiles.find(item => item.name === 'demo')!
+    assert.deepEqual(isolated.dshHome, { path: dataHome, displayPath: dataHome, definitionFrom: 'web' })
+    assert.equal(await exists(join(dataHome, 'profiles', 'demo')), false)
+    assert.equal(await exists(join(dataHome, 'sessions')), false)
+
+    await controller.start('demo')
+    await waitFor(async () => (await controller!.list()).profiles
+      .find(item => item.name === 'demo')!.state.kind === 'running', 6000)
+    assert.equal(await readFile(join(dataHome, 'profiles', 'demo', 'seed-marker.txt'), 'utf8'), 'from-web')
+    assert.equal(await exists(join(dataHome, 'profiles', 'demo', 'cordis.patch.yml')), true)
+    const firstReport = JSON.parse(await readFile(report, 'utf8')) as { dshHome: string; cwd: string }
+    assert.equal(firstReport.dshHome, dataHome)
+    assert.equal(await realpath(firstReport.cwd), await realpath(dataHome))
+    assert.equal((await readState(home, 'demo')).dshHome, dataHome)
+    assert.equal(await exists(join(dataHome, 'sessions')), false)
+
+    await controller.stop('demo')
+    await waitFor(async () => (await controller!.list()).profiles
+      .find(item => item.name === 'demo')!.state.kind === 'stopped', 6000)
+    await writeFile(join(dataHome, 'profiles', 'demo', 'keep.txt'), 'kept')
+    await writeFile(join(sourceDir, 'late.txt'), 'late')
+    await controller.start('demo')
+    await waitFor(async () => (await controller!.list()).profiles
+      .find(item => item.name === 'demo')!.state.kind === 'running', 6000)
+    assert.equal(await readFile(join(dataHome, 'profiles', 'demo', 'keep.txt'), 'utf8'), 'kept')
+    assert.equal(await exists(join(dataHome, 'profiles', 'demo', 'late.txt')), false)
+
+    await controller.stop('demo')
+    await waitFor(async () => (await controller!.list()).profiles
+      .find(item => item.name === 'demo')!.state.kind === 'stopped', 6000)
+    await controller.update({ name: 'demo', port: before.port, description: before.description, dshHome: { mode: 'shared' } })
+    const shared = (await controller.list()).profiles.find(item => item.name === 'demo')!
+    assert.equal(shared.dshHome, null)
+    assert.equal(await exists(dataHome), true)
+    await controller.start('demo')
+    await waitFor(async () => (await controller!.list()).profiles
+      .find(item => item.name === 'demo')!.state.kind === 'running', 6000)
+    assert.equal(JSON.parse(await readFile(report, 'utf8')).dshHome, home)
+    await controller.stop('demo')
+  } finally {
+    if (controller !== undefined) { try { await controller.stop('demo') } catch {} }
+    await cleanupHome(home)
+    await rm(dataRoot, { recursive: true, force: true })
+  }
+})
+
+test('creating an isolated profile without a source seeds the official Web template', async () => {
+  const home = await makeHome()
+  const dataRoot = await makeDataHomeRoot()
+  let controller: ReturnType<typeof makeController> | undefined
+  try {
+    const install = await makeFakeInstall(home)
+    controller = makeController(home, install, { dataHomeRoot: dataRoot })
+    await controller.list()
+    const port = await controller.suggestPort()
+    const dataHome = join(dataRoot, 'fresh')
+    await controller.create({ name: 'fresh', port, description: '', dshHome: { mode: 'isolated' } })
+    const created = (await controller.list()).profiles.find(item => item.name === 'fresh')!
+    assert.deepEqual(created.dshHome, { path: dataHome, displayPath: dataHome, definitionFrom: null })
+
+    await controller.start('fresh')
+    await waitFor(async () => (await controller!.list()).profiles
+      .find(item => item.name === 'fresh')!.state.kind === 'running', 6000)
+    const manifest = JSON.parse(await readFile(join(dataHome, 'profiles', 'fresh', 'package.json'), 'utf8')) as {
+      dsh: { profile: { bundles: string[] } }
+    }
+    assert.ok(manifest.dsh.profile.bundles.includes('@deepseek-ai/dsh-web-app'))
+    assert.equal(await exists(join(dataHome, 'profiles', 'fresh', 'cordis.patch.yml')), true)
+    assert.equal(await exists(join(home, 'profiles', 'fresh', 'package.json')), true)
+  } finally {
+    if (controller !== undefined) { try { await controller.stop('fresh') } catch {} }
+    await cleanupHome(home)
+    await rm(dataRoot, { recursive: true, force: true })
+  }
+})
+
+test('isolated DSH_HOME paths must not overlap the shared home or another profile home', async () => {
+  const home = await makeHome()
+  const dataRoot = await makeDataHomeRoot()
+  try {
+    const install = await makeFakeInstall(home)
+    await addProfile(home, 'demo')
+    await addProfile(home, 'other')
+    const controller = makeController(home, install, {
+      dataHomeRoot: dataRoot,
+      listAddresses: () => [], isPortListening: async () => false, isPortBindable: async () => true,
+    })
+    const listed = (await controller.list()).profiles
+    const demo = listed.find(item => item.name === 'demo')!
+    const other = listed.find(item => item.name === 'other')!
+    const base = { name: 'demo', port: demo.port, description: '' }
+
+    await assert.rejects(controller.update({ ...base, dshHome: { mode: 'isolated', path: home } }), /重叠/)
+    await assert.rejects(controller.update({ ...base, dshHome: { mode: 'isolated', path: join(home, 'nested') } }), /重叠/)
+    await assert.rejects(controller.update({ ...base, dshHome: { mode: 'isolated', path: 'relative-home' } }), /绝对路径/)
+    await assert.rejects(controller.update({
+      ...base, dshHome: { mode: 'isolated', path: join(dataRoot, 'demo'), definitionFrom: 'missing' },
+    }), /定义来源/)
+    await assert.rejects(controller.update({
+      ...base, dshHome: { mode: 'isolated', path: join(dataRoot, 'demo'), definitionFrom: 'desktop' },
+    }), /定义来源/)
+    assert.equal((await controller.list()).profiles.find(item => item.name === 'demo')!.dshHome, null)
+
+    await controller.update({
+      name: 'other', port: other.port, description: '',
+      dshHome: { mode: 'isolated', path: join(dataRoot, 'other') },
+    })
+    await assert.rejects(controller.update({
+      ...base, dshHome: { mode: 'isolated', path: join(dataRoot, 'other') },
+    }), /独立目录重叠/)
+    await assert.rejects(controller.update({
+      ...base, dshHome: { mode: 'isolated', path: join(dataRoot, 'other', 'inner') },
+    }), /独立目录重叠/)
+    await assert.rejects(controller.create({
+      name: 'fresh', port: 45999, description: '',
+      dshHome: { mode: 'isolated', path: join(dataRoot, 'other') },
+    }), /独立目录重叠/)
+  } finally {
+    await cleanupHome(home)
+    await rm(dataRoot, { recursive: true, force: true })
+  }
+})
+
+test('deleting a profile keeps its isolated DSH_HOME unless deleteDshHome is asked', async () => {
+  const home = await makeHome()
+  const dataRoot = await makeDataHomeRoot()
+  let controller: ReturnType<typeof makeController> | undefined
+  try {
+    const install = await makeFakeInstall(home)
+    await addProfile(home, 'demo')
+    controller = makeController(home, install, { dataHomeRoot: dataRoot })
+    const port = (await controller.list()).profiles[0]!.port
+    const dataHome = join(dataRoot, 'demo')
+    await controller.update({ name: 'demo', port, description: '', dshHome: { mode: 'isolated' } })
+    await controller.start('demo')
+    await waitFor(async () => (await controller!.list()).profiles[0]!.state.kind === 'running', 6000)
+    await controller.stop('demo')
+    await waitFor(async () => (await controller!.list()).profiles[0]!.state.kind === 'stopped', 6000)
+
+    await controller.remove('demo')
+    assert.equal(await exists(dataHome), true)
+    assert.equal(await exists(join(home, 'profiles', 'demo')), false)
+    assert.deepEqual((await controller.list()).profiles, [])
+
+    const nextPort = await controller.suggestPort()
+    await controller.create({ name: 'demo', port: nextPort, description: '', dshHome: { mode: 'isolated' } })
+    await controller.start('demo')
+    await waitFor(async () => (await controller!.list()).profiles[0]!.state.kind === 'running', 6000)
+    await controller.stop('demo')
+    await waitFor(async () => (await controller!.list()).profiles[0]!.state.kind === 'stopped', 6000)
+    await controller.remove('demo', { deleteDshHome: true })
+    assert.equal(await exists(dataHome), false)
+    assert.equal(await exists(home), true)
+  } finally {
+    if (controller !== undefined) { try { await controller.stop('demo') } catch {} }
+    await cleanupHome(home)
+    await rm(dataRoot, { recursive: true, force: true })
+  }
+})
+
+test('the copied command carries the isolated DSH_HOME and provisions the definition', async () => {
+  const home = await makeHome()
+  const dataRoot = await makeDataHomeRoot()
+  let shell: ReturnType<typeof spawn> | undefined
+  try {
+    const install = await makeFakeInstall(home)
+    await addProfile(home, 'demo')
+    const report = join(home, 'child-report.json')
+    const dataHome = join(dataRoot, 'demo')
+    const controller = makeController(home, install, {
+      dataHomeRoot: dataRoot,
+      env: { ...process.env, FAKE_DSH_REPORT: report },
+    })
+    const port = (await controller.list()).profiles[0]!.port
+    await controller.update({ name: 'demo', port, description: '', dshHome: { mode: 'isolated' } })
+    const view = await controller.command('demo')
+    assert.ok(view.command.includes('--dsh-home'))
+    assert.ok(view.command.includes(dataHome))
+    assert.equal(view.command.includes('token='), false)
+    assert.equal(await exists(join(dataHome, 'profiles', 'demo', 'package.json')), true)
+
+    shell = spawn('sh', ['-c', view.command], {
+      cwd: home, env: { ...process.env, FAKE_DSH_REPORT: report }, stdio: 'ignore', detached: true,
+    })
+    await waitFor(async () => (await controller.list()).profiles[0]!.state.kind === 'running', 6000)
+    assert.equal(JSON.parse(await readFile(report, 'utf8')).dshHome, dataHome)
+    process.kill(-(shell.pid as number), 'SIGINT')
+    await waitFor(async () => (await controller.list()).profiles[0]!.state.kind === 'stopped', 6000)
+  } finally {
+    if (shell?.pid !== undefined) {
+      try { process.kill(-shell.pid, 'SIGKILL') } catch {}
+    }
+    await cleanupHome(home)
+    await rm(dataRoot, { recursive: true, force: true })
   }
 })

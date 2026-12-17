@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { normalizeDescription, normalizeListenHost, normalizeProfileName, parsePort } from '../src/validate.ts'
+import {
+  normalizeDescription, normalizeDshHome, normalizeListenHost, normalizeProfileName, parsePort,
+} from '../src/validate.ts'
 
 test('profile names are trimmed and follow the documented ASCII shape', () => {
   assert.equal(normalizeProfileName('  research  '), 'research')
@@ -39,4 +41,14 @@ test('listen hosts are concrete IPv4 literals and default to the fallback', () =
     assert.throws(() => normalizeListenHost(bad), /监听地址|通配地址/, bad)
   }
   assert.throws(() => normalizeListenHost(123), /监听地址无效/)
+})
+
+test('DSH_HOME paths expand ~ and must be absolute', () => {
+  assert.equal(normalizeDshHome('~/dsh-homes/notes', '/Users/me'), '/Users/me/dsh-homes/notes')
+  assert.equal(normalizeDshHome('  /srv/dsh-homes/notes  ', '/Users/me'), '/srv/dsh-homes/notes')
+  assert.equal(normalizeDshHome('~', '/Users/me'), '/Users/me')
+  for (const bad of ['', '   ', 'relative/home', './home']) {
+    assert.throws(() => normalizeDshHome(bad, '/Users/me'), /DSH_HOME/, JSON.stringify(bad))
+  }
+  assert.throws(() => normalizeDshHome(123, '/Users/me'), /DSH_HOME/)
 })

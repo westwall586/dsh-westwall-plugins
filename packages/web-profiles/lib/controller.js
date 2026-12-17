@@ -9,13 +9,14 @@ import { readConfig, writeConfig } from "./config.js";
 import { discoverWebProfiles, isWebProfileDirectory, listExistingProfileNames, reservedProfileNames, } from "./discovery.js";
 import { checkLaunchUrl } from "./launch-url.js";
 import { readTailLines } from "./log-tail.js";
+import { canonicalizePath, copyProfileDefinition, pathsOverlap } from "./dsh-home.js";
 import { listLocalAddresses, LOOPBACK_HOST } from "./network.js";
 import { storePaths } from "./paths.js";
 import { findFreePort, isPortBindable, isPortListening } from "./ports.js";
 import { redactText } from "./redact.js";
 import { actionsFor, heartbeatFresh, HEARTBEAT_GRACE_MS, isActivePhase, LOCK_STATE_GRACE_MS, parseLockRecord, parseRunRecord, projectRecord, readJsonRecord, } from "./state.js";
 import { buildRunnerCommand, childEnvironment, resolveLaunchRuntime, runnerFlags, } from "./runtime.js";
-import { isSafeExistingName, normalizeDescription, normalizeListenHost, normalizeProfileName, parsePort, } from "./validate.js";
+import { isSafeExistingName, normalizeDescription, normalizeDshHome, normalizeListenHost, normalizeProfileName, parsePort, } from "./validate.js";
 const STAGING_PREFIX = '.web-profiles-staging-';
 const URL_UNAVAILABLE = '登录地址不可用，请重新启动该 Profile';
 const BUSY = { starting: '正在启动', running: '正在运行', stopping: '正在停止' };
@@ -56,6 +57,7 @@ export class WebProfilesController {
     listen;
     bindable;
     listAddresses;
+    dataHomeRoot;
     queue = Promise.resolve();
     freshRuns = new Set();
     suspectSince = new Map();
@@ -70,6 +72,7 @@ export class WebProfilesController {
         this.listen = options.isPortListening ?? ((port, host) => isPortListening(port, host));
         this.bindable = options.isPortBindable ?? ((port, host) => isPortBindable(port, host));
         this.listAddresses = options.listAddresses ?? (() => listLocalAddresses());
+        this.dataHomeRoot = options.dataHomeRoot ?? join(homedir(), '.dsh-web-profiles');
     }
     hostAvailable(host) {
         return host === LOOPBACK_HOST || this.listAddresses().some(entry => entry.address === host);
@@ -116,6 +119,8 @@ export class WebProfilesController {
                 port,
                 description: entry?.description ?? '',
                 ...(entry?.host === undefined ? {} : { host: entry.host }),
+                ...(entry?.dshHome === undefined ? {} : { dshHome: entry.dshHome }),
+                ...(entry?.definitionFrom === undefined ? {} : { definitionFrom: entry.definitionFrom }),
             };
             reserved.add(port);
             livePorts.add(port);
@@ -143,6 +148,7 @@ export class WebProfilesController {
     async viewFor(profile, entry, now) {
         const port = entry.port;
         const host = entry.host ?? LOOPBACK_HOST;
+        const configuredHome = entry.dshHome ?? this.paths.home;
         const hostAvailable = this.hostAvailable(host);
         const recordRead = await readJsonRecord(this.paths.statePath(profile.name), parseRunRecord);
         const lockRead = await readJsonRecord(this.paths.lockPath(profile.name), parseLockRecord);
@@ -175,6 +181,9 @@ export class WebProfilesController {
             }
             else if (isActivePhase(record.phase) && (record.host ?? LOOPBACK_HOST) !== host) {
                 state = { kind: 'error', reason: '配置的监听地址与运行记录不一致，请重新启动该 Profile', portOccupied: portListening };
+            }
+            else if (isActivePhase(record.phase) && (record.dshHome ?? this.paths.home) !== configuredHome) {
+                state = { kind: 'error', reason: '配置的 DSH_HOME 与运行记录不一致，请重新启动该 Profile', portOccupied: portListening };
             }
             else if (isActivePhase(record.phase)) {
                 if (lockRead.kind !== 'ok' || lockRead.value.runId !== record.runId) {
@@ -224,6 +233,13 @@ export class WebProfilesController {
             port,
             host,
             hostAvailable,
+            dshHome: entry.dshHome === undefined
+                ? null
+                : {
+                    path: entry.dshHome,
+                    displayPath: displayPath(entry.dshHome),
+                    definitionFrom: entry.definitionFrom ?? null,
+                },
             description: entry.description,
             builtin: profile.builtin,
             profilePath: displayPath(join(this.paths.profilesDir, profile.name)),
@@ -247,6 +263,117 @@ export class WebProfilesController {
     async localAddresses() {
         return { addresses: this.listAddresses() };
     }
+    async resolveDshHomeInput(name, raw) {
+        if (raw === undefined)
+            return undefined;
+        if (!isObject(raw))
+            throw new Error('DSH_HOME 设置格式无效');
+        if (raw.mode === 'shared')
+            return {};
+        if (raw.mode !== 'isolated')
+            throw new Error('DSH_HOME 设置格式无效');
+        const pathRaw = raw.path;
+        const dshHome = pathRaw === undefined || pathRaw === null
+            || (typeof pathRaw === 'string' && pathRaw.trim() === '')
+            ? join(this.dataHomeRoot, name)
+            : normalizeDshHome(pathRaw);
+        const fromRaw = raw.definitionFrom;
+        if (fromRaw !== undefined && fromRaw !== null && typeof fromRaw !== 'string') {
+            throw new Error('Profile 定义来源无效');
+        }
+        const value = typeof fromRaw === 'string' ? fromRaw.trim() : '';
+        if (value !== '' && !isSafeExistingName(value))
+            throw new Error('Profile 定义来源无效');
+        return { dshHome, ...(value === '' ? {} : { definitionFrom: value }) };
+    }
+    async assertDshHomeNoOverlap(name, dshHome, config) {
+        const candidate = await canonicalizePath(dshHome);
+        if (pathsOverlap(await canonicalizePath(this.paths.home), candidate)) {
+            throw new Error('独立 DSH_HOME 不能与共享 DSH_HOME 重叠');
+        }
+        for (const [otherName, other] of Object.entries(config.profiles)) {
+            if (otherName === name || other.dshHome === undefined)
+                continue;
+            if (pathsOverlap(candidate, await canonicalizePath(other.dshHome))) {
+                throw new Error(`独立 DSH_HOME 不能与 Profile「${otherName}」的独立目录重叠`);
+            }
+        }
+    }
+    async assertDshHomeUsable(name, dshHome, config, definitionFrom, profiles) {
+        await this.assertDshHomeNoOverlap(name, dshHome, config);
+        if (definitionFrom !== undefined && !profiles.some(item => item.name === definitionFrom)
+            && !await isWebProfileDirectory(join(dshHome, 'profiles', name))) {
+            throw new Error(`Profile 定义来源「${definitionFrom}」不存在或不是 Web Profile`);
+        }
+    }
+    /**
+     * Give an isolated DSH_HOME its first definition of this profile. Copying is
+     * skipped when the profile already exists there, so repeated starts and
+     * concurrently prepared copies converge on the same directory.
+     */
+    async ensureIsolatedProfile(name, entry) {
+        if (entry.dshHome === undefined)
+            return;
+        const profilesDir = join(entry.dshHome, 'profiles');
+        const targetDir = join(profilesDir, name);
+        try {
+            await mkdir(entry.dshHome, { recursive: true, mode: 0o700 });
+            let present = true;
+            try {
+                await lstat(targetDir);
+            }
+            catch (error) {
+                if (error.code === 'ENOENT')
+                    present = false;
+                else
+                    throw error;
+            }
+            if (present) {
+                if (!await isWebProfileDirectory(targetDir)) {
+                    throw new Error(`独立 DSH_HOME 中已有同名目录，但它不是 Web Profile：${targetDir}`);
+                }
+                return;
+            }
+            await mkdir(profilesDir, { recursive: true, mode: 0o700 });
+            const stagingRoot = join(profilesDir, `${STAGING_PREFIX}seed-${randomUUID()}`);
+            const stagingProfile = join(stagingRoot, name);
+            try {
+                await mkdir(stagingRoot, { mode: 0o700 });
+                if (entry.definitionFrom === undefined) {
+                    const template = this.templates.web;
+                    if (template === undefined)
+                        throw new Error('当前 DSH 安装缺少 Web profile 模板');
+                    initProfile(stagingProfile, template.bundles);
+                }
+                else {
+                    const source = (await discoverWebProfiles(this.paths.profilesDir, { templates: this.templates }))
+                        .find(item => item.name === entry.definitionFrom);
+                    if (source === undefined) {
+                        throw new Error(`Profile 定义来源「${entry.definitionFrom}」不存在或不是 Web Profile`);
+                    }
+                    await copyProfileDefinition(source.dir, stagingProfile);
+                }
+                if (!await isWebProfileDirectory(stagingProfile))
+                    throw new Error('来源不是有效的 Web Profile');
+                try {
+                    await rename(stagingProfile, targetDir);
+                }
+                catch (error) {
+                    if (await isWebProfileDirectory(targetDir))
+                        return;
+                    throw error;
+                }
+            }
+            finally {
+                await rm(stagingRoot, { recursive: true, force: true }).catch(() => { });
+            }
+        }
+        catch (error) {
+            if (error instanceof Error && error.message.startsWith('无法初始化独立 DSH_HOME'))
+                throw error;
+            throw new Error(`无法初始化独立 DSH_HOME：${errorMessage(error)}`);
+        }
+    }
     async assertNotRunning(profile, entry, verb) {
         const view = await this.viewFor(profile, entry, this.now());
         if (view.state.kind === 'starting' || view.state.kind === 'running' || view.state.kind === 'stopping') {
@@ -259,8 +386,9 @@ export class WebProfilesController {
         const port = parsePort(raw.port);
         const description = normalizeDescription(raw.description);
         const host = normalizeListenHost(raw.host, LOOPBACK_HOST);
+        const dshInput = await this.resolveDshHomeInput(name, raw.dshHome);
         await this.withMutation(async () => {
-            const { config } = await this.loadAndSyncConfig();
+            const { config, profiles } = await this.loadAndSyncConfig();
             if (reservedProfileNames(this.templates).has(name.toLowerCase())) {
                 throw new Error(`「${name}」是保留名称，不能用作 Profile 名称`);
             }
@@ -274,6 +402,9 @@ export class WebProfilesController {
                 }
             }
             this.assertHostAvailable(host);
+            if (dshInput?.dshHome !== undefined) {
+                await this.assertDshHomeUsable(name, dshInput.dshHome, config, dshInput.definitionFrom, profiles);
+            }
             if (!await this.bindable(port, host))
                 throw new Error(`端口 ${port} 已被占用，请换一个端口`);
             const template = this.templates.web;
@@ -300,7 +431,13 @@ export class WebProfilesController {
                 await rename(stagingProfile, finalDir);
                 moved = true;
                 await rm(stagingRoot, { recursive: true, force: true }).catch(() => { });
-                config.profiles[name] = { port, description, ...(host === LOOPBACK_HOST ? {} : { host }) };
+                config.profiles[name] = {
+                    port,
+                    description,
+                    ...(host === LOOPBACK_HOST ? {} : { host }),
+                    ...(dshInput?.dshHome === undefined ? {} : { dshHome: dshInput.dshHome }),
+                    ...(dshInput?.definitionFrom === undefined ? {} : { definitionFrom: dshInput.definitionFrom }),
+                };
                 try {
                     await writeConfig(this.paths.configPath, config);
                 }
@@ -327,6 +464,7 @@ export class WebProfilesController {
             throw new Error('Profile 名称无效');
         const port = parsePort(raw.port);
         const description = normalizeDescription(raw.description);
+        const dshInput = await this.resolveDshHomeInput(name, raw.dshHome);
         await this.withMutation(async () => {
             const { config, profiles } = await this.loadAndSyncConfig();
             const profile = profiles.find(item => item.name === name);
@@ -337,6 +475,11 @@ export class WebProfilesController {
             const currentHost = entry.host ?? LOOPBACK_HOST;
             const host = normalizeListenHost(raw.host, currentHost);
             this.assertHostAvailable(host);
+            const dshHome = dshInput === undefined ? entry.dshHome : dshInput.dshHome;
+            const definitionFrom = dshInput === undefined ? entry.definitionFrom : dshInput.definitionFrom;
+            if (dshHome !== undefined) {
+                await this.assertDshHomeUsable(name, dshHome, config, definitionFrom, profiles);
+            }
             for (const [otherName, other] of Object.entries(config.profiles)) {
                 if (otherName !== name && other.port === port) {
                     throw new Error(`端口 ${port} 已被 Profile「${otherName}」使用`);
@@ -345,13 +488,20 @@ export class WebProfilesController {
             if ((port !== entry.port || host !== currentHost) && !await this.bindable(port, host)) {
                 throw new Error(`端口 ${port} 已被占用，请换一个端口`);
             }
-            config.profiles[name] = { port, description, ...(host === LOOPBACK_HOST ? {} : { host }) };
+            config.profiles[name] = {
+                port,
+                description,
+                ...(host === LOOPBACK_HOST ? {} : { host }),
+                ...(dshHome === undefined ? {} : { dshHome }),
+                ...(dshHome === undefined || definitionFrom === undefined ? {} : { definitionFrom }),
+            };
             await writeConfig(this.paths.configPath, config);
         });
     }
-    async remove(name) {
+    async remove(name, options) {
         if (!isSafeExistingName(name))
             throw new Error('Profile 名称无效');
+        const deleteData = isObject(options) && options.deleteDshHome === true;
         await this.withMutation(async () => {
             const { config, profiles } = await this.loadAndSyncConfig();
             const profile = profiles.find(item => item.name === name);
@@ -363,6 +513,9 @@ export class WebProfilesController {
             const view = await this.viewFor(profile, entry, this.now());
             if (!view.actions.remove)
                 throw new Error(`Profile「${name}」正在使用中，请先停止再删除`);
+            if (deleteData && entry.dshHome !== undefined) {
+                await this.assertDshHomeNoOverlap(name, entry.dshHome, config);
+            }
             const profileDir = profile.dir;
             if (profileDir !== join(this.paths.profilesDir, name))
                 throw new Error('拒绝删除不在 profiles 目录内的路径');
@@ -386,6 +539,14 @@ export class WebProfilesController {
             await unlinkQuiet(this.paths.lockPath(name)).catch(() => { });
             delete config.profiles[name];
             await writeConfig(this.paths.configPath, config);
+            if (deleteData && entry.dshHome !== undefined) {
+                try {
+                    await rm(entry.dshHome, { recursive: true, force: true });
+                }
+                catch (error) {
+                    throw new Error(`Profile 已删除，但独立 DSH_HOME 未能删除：${errorMessage(error)}`);
+                }
+            }
         });
     }
     lockRecord(runId, profile) {
@@ -458,6 +619,7 @@ export class WebProfilesController {
                 throw new Error('Profile 名称无效');
             const host = entry.host ?? LOOPBACK_HOST;
             this.assertHostAvailable(host);
+            await this.ensureIsolatedProfile(name, entry);
             await this.ensureStateDirs(name);
             const lockPath = this.paths.lockPath(name);
             const launchPath = this.paths.launchUrlPath(name);
@@ -530,7 +692,7 @@ export class WebProfilesController {
                 try {
                     const flags = runnerFlags({
                         home: this.paths.home, profile: name, port: entry.port, host, source: 'panel',
-                        installAnchor: this.installAnchor, runId,
+                        dshHome: entry.dshHome ?? this.paths.home, installAnchor: this.installAnchor, runId,
                     });
                     const child = spawn(this.runtime.node, [this.runnerPath, ...flags], {
                         cwd: this.paths.home,
@@ -633,15 +795,28 @@ export class WebProfilesController {
         return { lines: lines.map(line => redactText(line)) };
     }
     async command(name) {
+        if (!isSafeExistingName(name))
+            throw new Error('Profile 名称无效');
         const view = (await this.list()).profiles.find(item => item.name === name);
         if (view === undefined)
             throw new Error(`Profile「${name}」不存在或不是 Web Profile`);
         if (!view.actions.copy)
             throw new Error(`Profile「${name}」当前状态不能复制启动命令`);
         this.assertHostAvailable(view.host);
+        let dshHome = view.dshHome?.path ?? this.paths.home;
+        if (view.dshHome !== null) {
+            await this.withMutation(async () => {
+                const { config } = await this.loadAndSyncConfig();
+                const entry = config.profiles[name];
+                if (entry === undefined)
+                    throw new Error(`Profile「${name}」不存在或不是 Web Profile`);
+                dshHome = entry.dshHome ?? this.paths.home;
+                await this.ensureIsolatedProfile(name, entry);
+            });
+        }
         const command = buildRunnerCommand(this.runtime, this.runnerPath, {
             home: this.paths.home, profile: name, port: view.port, host: view.host, source: 'command',
-            installAnchor: this.installAnchor,
+            dshHome, installAnchor: this.installAnchor,
         });
         return { profile: name, port: view.port, command };
     }

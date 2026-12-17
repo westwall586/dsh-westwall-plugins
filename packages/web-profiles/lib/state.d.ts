@@ -14,6 +14,8 @@ export interface RunRecord {
     port: number;
     /** Listen address used by this run. Absent in records written before addresses were configurable. */
     host?: string;
+    /** DSH_HOME used by this run. Absent in records written before homes were configurable. */
+    dshHome?: string;
     phase: RunPhase;
     source: RunSource;
     runnerPid: number;

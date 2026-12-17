@@ -7,9 +7,9 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import {
-  chmodSync, closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync, writeSync,
+  chmodSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync, writeSync,
 } from 'node:fs'
-import { resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 import { pathToFileURL } from 'node:url'
 import type { RunSource } from './contract.ts'
@@ -30,6 +30,7 @@ interface RunnerInvocation {
   profile: string
   port: number
   host: string
+  dshHome: string
   source: RunSource
   installAnchor: string
   runId?: string
@@ -45,7 +46,7 @@ function parseRunnerArgs(argv: string[]): RunnerInvocation {
     values.set(flag.slice(2), value)
     index += 1
   }
-  const allowed = new Set(['home', 'profile', 'port', 'host', 'source', 'install-anchor', 'run-id'])
+  const allowed = new Set(['home', 'profile', 'port', 'host', 'dsh-home', 'source', 'install-anchor', 'run-id'])
   for (const key of values.keys()) if (!allowed.has(key)) throw new Error(`未知参数：--${key}`)
   const home = values.get('home')
   const profile = values.get('profile')
@@ -56,11 +57,14 @@ function parseRunnerArgs(argv: string[]): RunnerInvocation {
   if (profile === undefined || !isSafeExistingName(profile)) throw new Error('缺少合法的 --profile')
   if (port === undefined) throw new Error('缺少 --port')
   const host = normalizeListenHost(values.get('host'), LOOPBACK_HOST)
+  const dshHome = values.get('dsh-home')
   if (source !== 'panel' && source !== 'command') throw new Error('--source 只能是 panel 或 command')
   if (installAnchor === undefined || installAnchor === '') throw new Error('缺少 --install-anchor')
   const runId = values.get('run-id')
   return {
-    home: resolve(home), profile, port: parsePort(port), host, source, installAnchor,
+    home: resolve(home), profile, port: parsePort(port), host,
+    dshHome: dshHome === undefined || dshHome === '' ? resolve(home) : resolve(dshHome),
+    source, installAnchor,
     ...(runId === undefined || runId === '' ? {} : { runId }),
   }
 }
@@ -94,7 +98,7 @@ function writePrivateAtomic(path: string, text: string, temp: string): void {
 
 export async function runRunner(argv: string[]): Promise<number> {
   const invocation = parseRunnerArgs(argv)
-  const { home, profile, port, host, source, installAnchor } = invocation
+  const { home, profile, port, host, dshHome, source, installAnchor } = invocation
   const paths = storePaths(home)
   const statePath = paths.statePath(profile)
   const launchUrlPath = paths.launchUrlPath(profile)
@@ -298,7 +302,7 @@ export async function runRunner(argv: string[]): Promise<number> {
 
     const startedAt = new Date().toISOString()
     record = {
-      version: 1, runId, profile, port, host, phase: 'starting', source,
+      version: 1, runId, profile, port, host, dshHome, phase: 'starting', source,
       runnerPid: process.pid, childPid: null, startedAt, heartbeatAt: startedAt,
       logPath, lastError: null, exitCode: null, exitSignal: null,
     }
@@ -323,9 +327,19 @@ export async function runRunner(argv: string[]): Promise<number> {
       '--expose-internals', runtime.cli,
       '--profile', profile, '--port', String(port), '--host', host, '--no-open',
     ]
+    try {
+      mkdirSync(dshHome, { recursive: true, mode: 0o700 })
+    } catch (error) {
+      finish('failed', `无法创建 DSH_HOME：${errorMessage(error)}`, 1)
+      return 1
+    }
+    if (!existsSync(join(dshHome, 'profiles', profile, 'package.json'))) {
+      finish('failed', `DSH_HOME 中没有 Profile「${profile}」的定义，请停止后在面板重新启动一次`, 1)
+      return 1
+    }
     child = spawn(runtime.node, args, {
-      cwd: home,
-      env: childEnvironment(process.env, home, runtime),
+      cwd: dshHome,
+      env: childEnvironment(process.env, dshHome, runtime),
       detached: true,
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,

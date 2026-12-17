@@ -18,6 +18,9 @@ function record(patch: Partial<RunRecord> = {}): RunRecord {
 test('run records parse only complete v1 shapes', () => {
   assert.deepEqual(parseRunRecord(record()), record())
   assert.deepEqual(parseRunRecord(record({ host: '192.168.1.23' })), record({ host: '192.168.1.23' }))
+  assert.deepEqual(parseRunRecord(record({ dshHome: '/srv/dsh-homes/notes' })), record({ dshHome: '/srv/dsh-homes/notes' }))
+  assert.equal(parseRunRecord({ ...record(), dshHome: '' }), null)
+  assert.equal(parseRunRecord({ ...record(), dshHome: 42 }), null)
   assert.equal(parseRunRecord({ ...record(), host: 'localhost' }), null)
   assert.equal(parseRunRecord({ ...record(), host: '0.0.0.0' }), null)
   assert.equal(parseRunRecord({ ...record(), version: 2 }), null)

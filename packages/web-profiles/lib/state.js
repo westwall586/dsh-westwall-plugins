@@ -32,6 +32,8 @@ export function parseRunRecord(raw) {
         return null;
     if (raw.host !== undefined && !isListenHostLiteral(raw.host))
         return null;
+    if (raw.dshHome !== undefined && (typeof raw.dshHome !== 'string' || raw.dshHome === ''))
+        return null;
     if (raw.phase !== 'starting' && raw.phase !== 'running' && raw.phase !== 'stopping'
         && raw.phase !== 'stopped' && raw.phase !== 'failed')
         return null;

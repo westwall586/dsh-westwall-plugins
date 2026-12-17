@@ -16,7 +16,8 @@ test('the copied command quotes every argument and survives spaces and apostroph
     const command = buildRunnerCommand(
       { node: process.execPath, electron: false }, script,
       {
-        home, profile: 'notes', port: 3085, host: '192.168.1.23', source: 'command',
+        home, profile: 'notes', port: 3085, host: '192.168.1.23', dshHome: '/tmp/notes-home',
+        source: 'command',
         installAnchor: join(dir, 'install package.json'),
       },
     )
@@ -24,7 +25,8 @@ test('the copied command quotes every argument and survives spaces and apostroph
     const output = execFileSync('sh', ['-c', command], { encoding: 'utf8' })
     const argv = JSON.parse(output) as string[]
     assert.deepEqual(argv, [
-      '--home', home, '--profile', 'notes', '--port', '3085', '--host', '192.168.1.23', '--source', 'command',
+      '--home', home, '--profile', 'notes', '--port', '3085', '--host', '192.168.1.23',
+      '--dsh-home', '/tmp/notes-home', '--source', 'command',
       '--install-anchor', join(dir, 'install package.json'),
     ])
   } finally {

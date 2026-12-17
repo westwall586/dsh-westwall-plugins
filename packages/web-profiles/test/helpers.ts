@@ -21,12 +21,18 @@ export async function addProfile(home: string, name: string, bundles: readonly s
 }
 
 const FAKE_CLI = String.raw`import { createServer } from 'node:http'
+import { writeFileSync } from 'node:fs'
 
 const args = process.argv.slice(2)
 const at = (flag) => { const index = args.indexOf(flag); return index < 0 ? undefined : args[index + 1] }
 const port = Number(at('--port'))
 const host = at('--host') ?? '127.0.0.1'
 const mode = process.env.FAKE_DSH_MODE ?? 'ok'
+if (process.env.FAKE_DSH_REPORT) {
+  writeFileSync(process.env.FAKE_DSH_REPORT, JSON.stringify({
+    dshHome: process.env.DSH_HOME, cwd: process.cwd(),
+  }))
+}
 
 if (mode === 'crash') {
   console.error('fake dsh could not start')

@@ -17,7 +17,7 @@ import {
   type DraftIssue,
   type SearchDraft,
 } from './model/query.ts'
-import type { PageEvent, PanelView } from './model/state.ts'
+import type { PageEvent, PanelView, PopoverKind } from './model/state.ts'
 
 interface SearchPanelProps {
   panel: PanelView
@@ -185,6 +185,12 @@ function dateSummary(created: SearchDraft['created'], t: Translate): string | nu
 
 export function SearchPanel({ panel, dispatch, t }: SearchPanelProps): React.ReactElement {
   const popoverRef = React.useRef<HTMLDivElement | null>(null)
+  const scopeRef = React.useRef<HTMLButtonElement | null>(null)
+  const typesRef = React.useRef<HTMLButtonElement | null>(null)
+  const domainsRef = React.useRef<HTMLButtonElement | null>(null)
+  const datesRef = React.useRef<HTMLButtonElement | null>(null)
+  const previousPopover = React.useRef<PopoverKind>('none')
+  const closedByOutsidePointer = React.useRef(false)
   const { draft } = panel
 
   React.useEffect(() => {
@@ -195,10 +201,13 @@ export function SearchPanel({ panel, dispatch, t }: SearchPanelProps): React.Rea
         if (target.closest('[data-kb-popover-toggle]') !== null) return
         if (popoverRef.current?.contains(target)) return
       }
+      closedByOutsidePointer.current = true
       dispatch({ type: 'close-popover' })
     }
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') dispatch({ type: 'close-popover' })
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      dispatch({ type: 'close-popover' })
     }
     document.addEventListener('pointerdown', onPointerDown)
     document.addEventListener('keydown', onKeyDown)
@@ -207,6 +216,25 @@ export function SearchPanel({ panel, dispatch, t }: SearchPanelProps): React.Rea
       document.removeEventListener('keydown', onKeyDown)
     }
   }, [panel.popover, dispatch])
+
+  React.useEffect(() => {
+    const previous = previousPopover.current
+    if (panel.popover !== 'none' && panel.popover !== previous) {
+      closedByOutsidePointer.current = false
+      popoverRef.current?.querySelector<HTMLElement>('button:not(:disabled), input:not(:disabled)')?.focus()
+    } else if (panel.popover === 'none' && previous !== 'none') {
+      const active = document.activeElement
+      if (!closedByOutsidePointer.current && (active === null || active === document.body)) {
+        const trigger = previous === 'scope' ? scopeRef
+          : previous === 'types' ? typesRef
+            : previous === 'domains' ? domainsRef
+              : datesRef
+        trigger.current?.focus()
+      }
+      closedByOutsidePointer.current = false
+    }
+    previousPopover.current = panel.popover
+  }, [panel.popover])
 
   const onKeywordKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
     if (!isSubmitEnter(event.key, event.nativeEvent.isComposing, event.nativeEvent.keyCode)) return
@@ -223,6 +251,7 @@ export function SearchPanel({ panel, dispatch, t }: SearchPanelProps): React.Rea
       <div className="kb-search-row kb-search-row--top">
         <button
           type="button"
+          ref={scopeRef}
           className="kb-scope"
           aria-label={t('search.scope')}
           aria-haspopup="dialog"
@@ -293,6 +322,7 @@ export function SearchPanel({ panel, dispatch, t }: SearchPanelProps): React.Rea
         <div className="kb-tokens">
           <button
             type="button"
+            ref={typesRef}
             className={typeCount > 0 ? 'kb-filter is-on' : 'kb-filter'}
             aria-label={typeCount > 0 ? t('filters.typeAriaSelected', { count: typeCount }) : t('filters.typeAria')}
             aria-haspopup="dialog"
@@ -306,6 +336,7 @@ export function SearchPanel({ panel, dispatch, t }: SearchPanelProps): React.Rea
           </button>
           <button
             type="button"
+            ref={domainsRef}
             className={domainCount > 0 ? 'kb-filter is-on' : 'kb-filter'}
             aria-label={domainCount > 0 ? t('filters.domainAriaSelected', { count: domainCount }) : t('filters.domainAria')}
             aria-haspopup="dialog"
@@ -319,6 +350,7 @@ export function SearchPanel({ panel, dispatch, t }: SearchPanelProps): React.Rea
           </button>
           <button
             type="button"
+            ref={datesRef}
             className={summary !== null ? 'kb-filter kb-filter--date is-on' : 'kb-filter kb-filter--date'}
             aria-label={summary !== null ? t('filters.dateAriaSelected', { summary }) : t('filters.dateAria')}
             aria-haspopup="dialog"

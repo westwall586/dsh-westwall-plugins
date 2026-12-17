@@ -27,12 +27,16 @@ function DetailRow({ label, value }: { label: string; value: string }): React.Re
 }
 
 function NoteDetails({
-  note, anchor, t, tooltipId,
+  note, anchor, t, tooltipId, onPointerEnter, onPointerLeave, onFocus, onBlur,
 }: {
   note: KbNote
   anchor: DOMRect
   t: Translate
   tooltipId: string
+  onPointerEnter: () => void
+  onPointerLeave: () => void
+  onFocus: () => void
+  onBlur: () => void
 }): React.ReactElement {
   const ref = React.useRef<HTMLDivElement | null>(null)
   const [position, setPosition] = React.useState<{ left: number; top: number } | null>(null)
@@ -63,7 +67,18 @@ function NoteDetails({
     : { left: position.left, top: position.top }
 
   return (
-    <div ref={ref} id={tooltipId} role="tooltip" className="kb-portal kb-details" style={style}>
+    <div
+      ref={ref}
+      id={tooltipId}
+      role="tooltip"
+      tabIndex={-1}
+      className="kb-portal kb-details"
+      style={style}
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
+      onFocus={onFocus}
+      onBlur={onBlur}
+    >
       <DetailRow label={t('details.type')} value={note.type.trim() === '' ? t('common.uncategorized') : note.type.trim()} />
       <DetailRow label={t('details.domains')} value={domains.length === 0 ? t('details.unlabeled') : domains.join(' · ')} />
       <DetailRow label={t('details.createdAt')} value={formatDate(note.createdAt)} />
@@ -79,24 +94,54 @@ export function NoteTitleList({
   const id = React.useId()
   const tooltipId = `${id}-details`
   const [active, setActive] = React.useState<ActiveNote | null>(null)
+  const closeTimer = React.useRef<number | null>(null)
+  const pointerSuppressed = React.useRef(false)
+
+  const cancelClose = React.useCallback((): void => {
+    if (closeTimer.current === null) return
+    window.clearTimeout(closeTimer.current)
+    closeTimer.current = null
+  }, [])
+
+  const closeSoon = React.useCallback((): void => {
+    cancelClose()
+    closeTimer.current = window.setTimeout(() => {
+      closeTimer.current = null
+      setActive(null)
+    }, 150)
+  }, [cancelClose])
+
+  React.useEffect(() => () => { cancelClose() }, [cancelClose])
 
   React.useEffect(() => {
     if (active === null) return
-    const close = (): void => setActive(null)
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') close()
+    const close = (): void => {
+      cancelClose()
+      setActive(null)
     }
-    window.addEventListener('scroll', close, true)
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      pointerSuppressed.current = true
+      close()
+    }
+    const onScroll = (event: Event): void => {
+      const target = event.target
+      if (target instanceof Node && document.getElementById(tooltipId)?.contains(target)) return
+      close()
+    }
+    window.addEventListener('scroll', onScroll, true)
     window.addEventListener('resize', close)
     document.addEventListener('keydown', onKeyDown)
     return () => {
-      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('scroll', onScroll, true)
       window.removeEventListener('resize', close)
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [active !== null])
+  }, [active !== null, cancelClose, tooltipId])
 
   const show = (note: KbNote, target: HTMLElement): void => {
+    cancelClose()
     setActive({ note, anchor: target.getBoundingClientRect() })
   }
 
@@ -113,11 +158,20 @@ export function NoteTitleList({
               type="button"
               className="kb-note-row"
               aria-describedby={active?.note === note ? tooltipId : undefined}
-              onPointerEnter={event => show(note, event.currentTarget)}
-              onPointerLeave={() => setActive(null)}
-              onFocus={event => show(note, event.currentTarget)}
-              onBlur={() => setActive(null)}
+              onPointerEnter={event => {
+                if (!pointerSuppressed.current) show(note, event.currentTarget)
+              }}
+              onPointerLeave={() => {
+                pointerSuppressed.current = false
+                closeSoon()
+              }}
+              onFocus={event => {
+                pointerSuppressed.current = false
+                show(note, event.currentTarget)
+              }}
+              onBlur={closeSoon}
               onClick={() => {
+                cancelClose()
                 setActive(null)
                 onOpenNote(note)
               }}
@@ -129,7 +183,16 @@ export function NoteTitleList({
       </ul>
       {active !== null && (
         <Portal>
-          <NoteDetails note={active.note} anchor={active.anchor} t={t} tooltipId={tooltipId} />
+          <NoteDetails
+            note={active.note}
+            anchor={active.anchor}
+            t={t}
+            tooltipId={tooltipId}
+            onPointerEnter={cancelClose}
+            onPointerLeave={closeSoon}
+            onFocus={cancelClose}
+            onBlur={closeSoon}
+          />
         </Portal>
       )}
     </>

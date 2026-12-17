@@ -172,6 +172,22 @@ test('× 立即清空关键词、类型、领域与日期并回看板，保留 A
   if (panel.kind === 'dashboard') assert.equal(panel.panel.clearVisible, false)
 })
 
+test('清空全部时同步未提交的 Aa 开关，不留 dirty 状态', () => {
+  let state = readyState()
+  state = reduce(state, { type: 'edit-keyword', value: 'Alpha' }).state
+  state = reduce(state, { type: 'submit' }).state
+  state = reduce(state, { type: 'toggle-case' }).state
+  assert.equal(state.draft.caseSensitive, true)
+  assert.equal(state.applied.caseSensitive, false)
+
+  const cleared = reduce(state, { type: 'clear-all' }).state
+  assert.equal(cleared.draft.caseSensitive, true)
+  assert.equal(cleared.applied.caseSensitive, true)
+  const view = selectPageView(cleared, NOW)
+  assert.equal(view.kind, 'dashboard')
+  if (view.kind === 'dashboard') assert.equal(view.panel.dirty, false)
+})
+
 test('× 可见性看草稿或已提交条件，日期也算条件', () => {
   const ready = readyState()
   const clearVisible = (state: PageState): boolean => {

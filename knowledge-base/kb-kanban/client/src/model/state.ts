@@ -184,7 +184,7 @@ export function reduce(state: PageState, event: PageEvent, random: () => number 
         state: {
           ...state,
           draft: clearDraft(state.draft),
-          applied: clearQuery(state.applied),
+          applied: clearQuery({ ...state.applied, caseSensitive: state.draft.caseSensitive }),
           popover: 'none',
         },
         effects: [],

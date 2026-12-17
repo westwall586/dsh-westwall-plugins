@@ -1230,14 +1230,16 @@
   width: max-content;
   max-width: min(340px, calc(100vw - 16px));
   max-height: calc(100dvh - 16px);
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   padding: 9px 12px;
   border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 8px;
   background: var(--dsw-alias-bg-overlay);
   box-shadow: 0 8px 24px color-mix(in srgb, var(--dsw-alias-label-primary) 18%, transparent);
   color: var(--dsw-alias-label-primary);
-  pointer-events: none;
 }
 
 .kb-details-row {

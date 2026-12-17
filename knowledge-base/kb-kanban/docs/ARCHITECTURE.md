@@ -29,7 +29,7 @@
 
 ## 入口与生命周期
 
-`main.tsx` 向 `conversation.view` 注册 id `kb-kanban`、order 15、label「知识库」的会话视图。`conversation.view` 只挂载当前选中的视图；Page 没有 `useTabInfo`、`tab.visible` 或 `keepMounted`，挂载时 dispatch `activate`，切走时卸载，切回时是新实例。聚焦打开文件用 `ctx.sidebarRight.openResource(sessionFileAddress(sessionId, note.path))`。
+`main.tsx` 向 `conversation.view` 注册 id `kb-kanban`、order 15、label「知识库」的会话视图。DSH 只在已开始的会话里显示视图切换，空会话发送第一条消息后才出现该视图。`conversation.view` 只挂载当前选中的视图；Page 没有 `useTabInfo`、`tab.visible` 或 `keepMounted`，挂载时 dispatch `activate`，切走时卸载，切回时是新实例。聚焦打开文件用 `ctx.sidebarRight.openResource(sessionFileAddress(sessionId, note.path))`。
 
 右侧栏 guide 不再有知识库入口。为旧持久化标签保留一个无 guide 的 `sidebarRightTabs` 兼容类型，主体是 `MigratedNotice`，只显示迁移说明与关闭按钮。插件不改写 DSH 的右侧栏持久化布局。
 

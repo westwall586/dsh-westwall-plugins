@@ -7,4 +7,4 @@ export type LaunchUrlCheck = {
     reason: string;
 };
 /** Validate the URL printed by `dsh web:` before it is written or returned. */
-export declare function checkLaunchUrl(raw: string, expectedPort: number): LaunchUrlCheck;
+export declare function checkLaunchUrl(raw: string, expectedHost: string, expectedPort: number): LaunchUrlCheck;

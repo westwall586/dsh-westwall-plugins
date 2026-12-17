@@ -5,7 +5,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import { REMOTE_METHODS, REMOTE_SERVICE } from './contract.ts'
 import type {
-  CommandView, CreateProfileInput, LogsView, OpenProfileResult, ProfilesView, UpdateProfileInput,
+  CommandView, CreateProfileInput, LocalAddressesView, LogsView, OpenProfileResult, ProfilesView, UpdateProfileInput,
 } from './contract.ts'
 import { WebProfilesController } from './controller.ts'
 
@@ -47,6 +47,10 @@ export default class WebProfilesService extends TypertRemoteService {
     return this.controller.suggestPort()
   }
 
+  localAddresses(): Promise<LocalAddressesView> {
+    return this.controller.localAddresses()
+  }
+
   create(input: CreateProfileInput): Promise<void> {
     return this.controller.create(input)
   }
@@ -69,6 +73,10 @@ export default class WebProfilesService extends TypertRemoteService {
 
   open(name: string): Promise<OpenProfileResult> {
     return this.controller.open(name)
+  }
+
+  accessUrl(name: string): Promise<OpenProfileResult> {
+    return this.controller.accessUrl(name)
   }
 
   logs(name: string): Promise<LogsView> {

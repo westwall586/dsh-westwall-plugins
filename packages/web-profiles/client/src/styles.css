@@ -205,10 +205,10 @@
 
 .wp-grid {
   display: grid;
-  grid-template-columns: 170px 56px 170px minmax(0, 1fr) 126px;
+  grid-template-columns: 170px 112px 170px minmax(0, 1fr) 126px;
   column-gap: 20px;
   align-items: center;
-  min-width: 800px;
+  min-width: 840px;
 }
 
 .wp-list-head {
@@ -283,10 +283,25 @@
 }
 
 .wp-row-port {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
   color: var(--dsw-alias-label-secondary, #61666b);
   font-family: var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
+}
+
+.wp-row-host {
+  color: var(--dsw-alias-label-tertiary, #9ca3af);
+  font-size: 10.5px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.wp-row-host--warn {
+  color: var(--dsw-alias-state-warn-primary, #8a5a00);
 }
 
 .wp-row-desc {
@@ -572,6 +587,79 @@
 .wp-input:read-only {
   background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, #f7f8fa)));
   color: var(--dsw-alias-label-secondary, #61666b);
+}
+
+.wp-field legend {
+  padding: 0;
+  color: var(--dsw-alias-label-primary, CanvasText);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.wp-access-fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.wp-access-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.wp-field .wp-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dsw-alias-label-secondary, #3b424b);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.wp-field .wp-radio input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--dsw-alias-link, #2563eb);
+}
+
+.wp-access-options .wp-radio--disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.wp-field-hint {
+  margin: 0;
+  color: var(--dsw-alias-label-tertiary, #6b7280);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.wp-field-hint--warn {
+  color: var(--dsw-alias-state-warn-primary, #8a5a00);
+}
+
+.wp-access-warning {
+  margin: 0;
+  padding: 9px 11px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary, #8a5a00) 30%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #8a5a00) 8%, transparent);
+  color: var(--dsw-alias-label-secondary, #3b424b);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.wp-link-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--dsw-alias-link, #2563eb);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .wp-port-row {

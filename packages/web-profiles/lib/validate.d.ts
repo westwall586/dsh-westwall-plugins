@@ -6,3 +6,8 @@ export declare function normalizeProfileName(raw: unknown): string;
 /** Parse an integer port from JSON input; numeric strings are accepted for form fallbacks. */
 export declare function parsePort(raw: unknown): number;
 export declare function normalizeDescription(raw: unknown): string;
+/**
+ * Parse the configured listen address. Missing or empty input means the
+ * fallback (the current host when editing, loopback when creating).
+ */
+export declare function normalizeListenHost(raw: unknown, fallback?: string): string;

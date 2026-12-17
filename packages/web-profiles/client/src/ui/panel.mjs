@@ -1,4 +1,5 @@
 import { Fragment, createElement as h, useState, useSyncExternalStore } from 'react'
+import { copyText } from '../clipboard.mjs'
 import { primarySlotOf, secondaryLines, stopFirstReasonKey } from '../format.mjs'
 import { CopyIcon, MoreIcon, OpenIcon, PlayIcon, PlusIcon, StopIcon } from '../icons.mjs'
 import { CopyCommandDialog, DeleteProfileDialog, LogsDrawer } from './dialogs.mjs'
@@ -41,6 +42,8 @@ function SecondaryLine({ line, text }) {
         line.text || text('status.urlUnavailable'))
     case 'reason':
       return h('span', { className: 'wp-status-sub wp-status-sub--err' }, line.text)
+    case 'hostUnavailable':
+      return h('span', { className: 'wp-status-sub wp-status-sub--warn' }, text('status.hostUnavailable'))
     default:
       return null
   }
@@ -75,7 +78,7 @@ function LoadingTable({ text }) {
     h('span', { className: 'wp-skeleton wp-skeleton--actions' })))))
 }
 
-function ProfileRow({ profile, pending, now, text, store, onCopy, onEdit, onLogs, onDelete }) {
+function ProfileRow({ profile, pending, now, text, store, onCopy, onCopyAddress, onEdit, onLogs, onDelete }) {
   const { name, builtin, actions } = profile
   const kind = profile.state.kind
   const busy = Boolean(pending && Object.keys(pending).length > 0)
@@ -127,6 +130,8 @@ function ProfileRow({ profile, pending, now, text, store, onCopy, onEdit, onLogs
 
   const description = typeof profile.description === 'string' ? profile.description : ''
   const statusLines = secondaryLines(profile, now)
+  const host = typeof profile.host === 'string' && profile.host !== '' ? profile.host : '127.0.0.1'
+  const hostAvailable = profile.hostAvailable !== false
 
   const nameNode = nameClickable
     ? h('button', {
@@ -143,7 +148,12 @@ function ProfileRow({ profile, pending, now, text, store, onCopy, onEdit, onLogs
     h('div', { className: 'wp-name' },
       nameNode,
       builtin ? h('span', { className: 'wp-badge' }, text('builtin')) : null),
-    h('span', { className: 'wp-row-port' }, String(profile.port)),
+    h('span', { className: 'wp-row-port' },
+      h('span', { className: 'wp-row-port-number' }, String(profile.port)),
+      h('span', {
+        className: `wp-row-host${hostAvailable ? '' : ' wp-row-host--warn'}`,
+        title: hostAvailable ? host : text('status.hostUnavailable'),
+      }, host)),
     h('div', { className: 'wp-status-cell' },
       h(StatusLabel, { kind, text }),
       statusLines.map((line, index) => h(SecondaryLine, {
@@ -186,6 +196,7 @@ function ProfileRow({ profile, pending, now, text, store, onCopy, onEdit, onLogs
         pending: busy,
         onEdit: trigger => onEdit(profile, trigger),
         onLogs: trigger => onLogs(profile, trigger),
+        onCopyAddress: () => onCopyAddress(profile),
         onDelete: trigger => onDelete(profile, trigger),
       })))
 }
@@ -240,6 +251,24 @@ export function WebProfilesPanel({ store, api, text }) {
     })
   }
 
+  async function copyAddress(profile) {
+    const result = await store.accessUrl(profile.name)
+    if (result === null) return
+    const url = result?.url
+    if (typeof url !== 'string' || url.length === 0) {
+      store.notify({ key: 'status.urlUnavailable', tone: 'error' })
+      return
+    }
+    let copied = false
+    try {
+      copied = await copyText(url)
+    } catch {
+      copied = false
+    }
+    if (copied) store.notify({ key: 'toast.accessUrlCopied' })
+    else store.notify({ key: 'toast.accessUrlCopyFailed', tone: 'error' })
+  }
+
   let body
   if (profiles.length === 0) {
     if (phase === 'loading') {
@@ -277,6 +306,7 @@ export function WebProfilesPanel({ store, api, text }) {
             text,
             store,
             onCopy: openCopy,
+            onCopyAddress: copyAddress,
             onEdit: openEdit,
             onLogs: openLogs,
             onDelete: openDelete,

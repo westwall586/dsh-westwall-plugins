@@ -35,6 +35,9 @@ export default class WebProfilesService extends TypertRemoteService {
     suggestPort() {
         return this.controller.suggestPort();
     }
+    localAddresses() {
+        return this.controller.localAddresses();
+    }
     create(input) {
         return this.controller.create(input);
     }
@@ -52,6 +55,9 @@ export default class WebProfilesService extends TypertRemoteService {
     }
     open(name) {
         return this.controller.open(name);
+    }
+    accessUrl(name) {
+        return this.controller.accessUrl(name);
     }
     logs(name) {
         return this.controller.logs(name);

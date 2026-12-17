@@ -14,6 +14,7 @@ import { StringDecoder } from 'node:string_decoder'
 import { pathToFileURL } from 'node:url'
 import type { RunSource } from './contract.ts'
 import { checkLaunchUrl } from './launch-url.ts'
+import { LOOPBACK_HOST } from './network.ts'
 import { storePaths, type StorePaths } from './paths.ts'
 import { isPortListening } from './ports.ts'
 import { redactText } from './redact.ts'
@@ -22,12 +23,13 @@ import {
   type LockRecord, type RunRecord,
 } from './state.ts'
 import { childEnvironment, resolveLaunchRuntime, type LaunchRuntime } from './runtime.ts'
-import { isSafeExistingName, parsePort } from './validate.ts'
+import { isSafeExistingName, normalizeListenHost, parsePort } from './validate.ts'
 
 interface RunnerInvocation {
   home: string
   profile: string
   port: number
+  host: string
   source: RunSource
   installAnchor: string
   runId?: string
@@ -43,7 +45,7 @@ function parseRunnerArgs(argv: string[]): RunnerInvocation {
     values.set(flag.slice(2), value)
     index += 1
   }
-  const allowed = new Set(['home', 'profile', 'port', 'source', 'install-anchor', 'run-id'])
+  const allowed = new Set(['home', 'profile', 'port', 'host', 'source', 'install-anchor', 'run-id'])
   for (const key of values.keys()) if (!allowed.has(key)) throw new Error(`未知参数：--${key}`)
   const home = values.get('home')
   const profile = values.get('profile')
@@ -53,11 +55,12 @@ function parseRunnerArgs(argv: string[]): RunnerInvocation {
   if (home === undefined || home === '') throw new Error('缺少 --home')
   if (profile === undefined || !isSafeExistingName(profile)) throw new Error('缺少合法的 --profile')
   if (port === undefined) throw new Error('缺少 --port')
+  const host = normalizeListenHost(values.get('host'), LOOPBACK_HOST)
   if (source !== 'panel' && source !== 'command') throw new Error('--source 只能是 panel 或 command')
   if (installAnchor === undefined || installAnchor === '') throw new Error('缺少 --install-anchor')
   const runId = values.get('run-id')
   return {
-    home: resolve(home), profile, port: parsePort(port), source, installAnchor,
+    home: resolve(home), profile, port: parsePort(port), host, source, installAnchor,
     ...(runId === undefined || runId === '' ? {} : { runId }),
   }
 }
@@ -91,7 +94,7 @@ function writePrivateAtomic(path: string, text: string, temp: string): void {
 
 export async function runRunner(argv: string[]): Promise<number> {
   const invocation = parseRunnerArgs(argv)
-  const { home, profile, port, source, installAnchor } = invocation
+  const { home, profile, port, host, source, installAnchor } = invocation
   const paths = storePaths(home)
   const statePath = paths.statePath(profile)
   const launchUrlPath = paths.launchUrlPath(profile)
@@ -202,7 +205,7 @@ export async function runRunner(argv: string[]): Promise<number> {
       return
     }
     if (stopping) {
-      if (await isPortListening(port).catch(() => false)) {
+      if (await isPortListening(port, host).catch(() => false)) {
         finish('failed', '停止后端口仍被占用', 1)
       } else {
         finish('stopped', null, exitWanted)
@@ -295,7 +298,7 @@ export async function runRunner(argv: string[]): Promise<number> {
 
     const startedAt = new Date().toISOString()
     record = {
-      version: 1, runId, profile, port, phase: 'starting', source,
+      version: 1, runId, profile, port, host, phase: 'starting', source,
       runnerPid: process.pid, childPid: null, startedAt, heartbeatAt: startedAt,
       logPath, lastError: null, exitCode: null, exitSignal: null,
     }
@@ -318,7 +321,7 @@ export async function runRunner(argv: string[]): Promise<number> {
 
     const args = [
       '--expose-internals', runtime.cli,
-      '--profile', profile, '--port', String(port), '--host', '127.0.0.1', '--no-open',
+      '--profile', profile, '--port', String(port), '--host', host, '--no-open',
     ]
     child = spawn(runtime.node, args, {
       cwd: home,
@@ -378,7 +381,7 @@ export async function runRunner(argv: string[]): Promise<number> {
       if (channel === 1 && record.phase === 'starting') {
         const match = /dsh web: (https?:\/\/[^\s]+)/u.exec(line.replace(/\u001B\[[0-9;]*[A-Za-z]/g, ''))
         if (match !== null) {
-          const checked = checkLaunchUrl(match[1] as string, port)
+          const checked = checkLaunchUrl(match[1] as string, host, port)
           if (!checked.ok) {
             requestStop(`启动失败：${checked.reason}`)
             terminalLine(channel, redactText(line, secrets))

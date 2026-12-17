@@ -2,12 +2,14 @@
 export const REMOTE_METHODS = [
     'list',
     'suggestPort',
+    'localAddresses',
     'create',
     'update',
     'removeProfile',
     'start',
     'stop',
     'open',
+    'accessUrl',
     'logs',
     'command',
 ];

@@ -3,7 +3,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { stopFirstReasonKey } from '../format.mjs'
-import { EditIcon, LogsIcon, MoreIcon, TrashIcon } from '../icons.mjs'
+import { CopyIcon, EditIcon, LogsIcon, MoreIcon, TrashIcon } from '../icons.mjs'
 
 const MENU_WIDTH = 188
 
@@ -25,7 +25,7 @@ function MenuItem({ icon, label, ariaLabel, disabled, reason, danger, onClick })
  * and the dialog layers cannot clip it, and it owns its Arrow/Home/End/Escape
  * keyboard loop.
  */
-export function MoreMenu({ profile, text, pending, onEdit, onLogs, onDelete }) {
+export function MoreMenu({ profile, text, pending, onCopyAddress, onEdit, onLogs, onDelete }) {
   const [open, setOpen] = useState(false)
   const [position, setPosition] = useState(null)
   const triggerRef = useRef(null)
@@ -132,13 +132,31 @@ export function MoreMenu({ profile, text, pending, onEdit, onLogs, onDelete }) {
 
   const editDisabled = pending || !profile.actions.edit
   const editReason = pending ? text('reason.busy') : text(stopFirstReasonKey(profile.state.kind))
+  const copyAddressDisabled = pending || !profile.actions.open
+  const copyAddressReason = pending
+    ? text('reason.busy')
+    : profile.state.kind === 'running'
+      ? (profile.state.urlProblem || text('status.urlUnavailable'))
+      : text('reason.copyAddressNotRunning')
   const removeDisabled = pending || !profile.actions.remove
   const removeReason = pending ? text('reason.busy') : text(stopFirstReasonKey(profile.state.kind))
   const name = profile.name
+  const copyAddressLabel = text('action.copyAddressAria', { name })
   const editLabel = text('action.withName', { action: text('action.edit'), name })
   const removeLabel = text('action.withName', { action: text('action.delete'), name })
 
   const items = [
+    h(MenuItem, {
+      key: 'copy-address',
+      icon: h(CopyIcon),
+      label: text('action.copyAddress'),
+      ariaLabel: copyAddressDisabled
+        ? text('action.disabledAria', { label: copyAddressLabel, reason: copyAddressReason })
+        : copyAddressLabel,
+      disabled: copyAddressDisabled,
+      reason: copyAddressReason,
+      onClick: () => activate(onCopyAddress),
+    }),
     h(MenuItem, {
       key: 'edit',
       icon: h(EditIcon),

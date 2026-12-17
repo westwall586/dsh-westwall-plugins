@@ -1,6 +1,7 @@
 import { chmod, mkdir, open, readFile, rename, unlink } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { dirname } from 'node:path';
+import { isListenHostLiteral, LOOPBACK_HOST } from "./network.js";
 export function emptyConfig() {
     return { version: 1, profiles: {} };
 }
@@ -35,7 +36,11 @@ export async function readConfig(path) {
         const port = entry.port;
         if (typeof port !== 'number' || !Number.isInteger(port) || port < 1024 || port > 65535)
             continue;
-        profiles[name] = { port, description: typeof entry.description === 'string' ? entry.description : '' };
+        const description = typeof entry.description === 'string' ? entry.description : '';
+        const host = typeof entry.host === 'string' && isListenHostLiteral(entry.host) && entry.host !== LOOPBACK_HOST
+            ? entry.host
+            : undefined;
+        profiles[name] = { port, description, ...(host === undefined ? {} : { host }) };
     }
     return { version: 1, profiles };
 }

@@ -1,6 +1,5 @@
-const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
 /** Validate the URL printed by `dsh web:` before it is written or returned. */
-export function checkLaunchUrl(raw, expectedPort) {
+export function checkLaunchUrl(raw, expectedHost, expectedPort) {
     const text = raw.trim();
     let url;
     try {
@@ -11,8 +10,8 @@ export function checkLaunchUrl(raw, expectedPort) {
     }
     if (url.protocol !== 'http:' && url.protocol !== 'https:')
         return { ok: false, reason: '登录地址不是 HTTP(S) 地址' };
-    if (!LOOPBACK_HOSTS.has(url.hostname))
-        return { ok: false, reason: '登录地址不是本机回环地址' };
+    if (url.hostname !== expectedHost)
+        return { ok: false, reason: '登录地址的主机与监听地址不一致' };
     if (url.port !== String(expectedPort))
         return { ok: false, reason: '登录地址端口与配置不一致' };
     if (url.username !== '' || url.password !== '')

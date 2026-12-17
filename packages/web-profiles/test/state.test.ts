@@ -17,6 +17,9 @@ function record(patch: Partial<RunRecord> = {}): RunRecord {
 
 test('run records parse only complete v1 shapes', () => {
   assert.deepEqual(parseRunRecord(record()), record())
+  assert.deepEqual(parseRunRecord(record({ host: '192.168.1.23' })), record({ host: '192.168.1.23' }))
+  assert.equal(parseRunRecord({ ...record(), host: 'localhost' }), null)
+  assert.equal(parseRunRecord({ ...record(), host: '0.0.0.0' }), null)
   assert.equal(parseRunRecord({ ...record(), version: 2 }), null)
   assert.equal(parseRunRecord({ ...record(), phase: 'bogus' }), null)
   assert.equal(parseRunRecord({ ...record(), runnerPid: 0 }), null)
@@ -43,6 +46,19 @@ test('a fresh running record is openable only with a listening port and a usable
   assert.equal(noUrl.urlProblem, '登录地址不可用，请重新启动该 Profile')
   const noPort = projectRecord({ record: base, fresh: true, portListening: false, url: { ok: true } })
   assert.equal(noPort.kind, 'error')
+})
+
+test('a live run whose listen address vanished stays visible and stoppable', () => {
+  const base = record()
+  const lost = projectRecord({
+    record: base, fresh: true, portListening: false, url: { ok: true }, hostAvailable: false,
+  })
+  assert.deepEqual(lost, {
+    kind: 'running', startedAt: base.startedAt, pid: 4821, source: 'panel',
+    openable: false, urlProblem: '监听地址已不在本机，请停止后重新选择',
+  })
+  assert.equal(actionsFor(lost, false).lifecycle, 'stop')
+  assert.equal(actionsFor(lost, false).open, false)
 })
 
 test('an expired heartbeat turns running into an actionable error without claiming the port is free', () => {

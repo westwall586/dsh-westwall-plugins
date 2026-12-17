@@ -33,6 +33,8 @@ function profileWith(state, actions = ACTIONS_NEVER) {
   return {
     name: 'notes',
     port: 3085,
+    host: '127.0.0.1',
+    hostAvailable: true,
     description: '',
     builtin: false,
     profilePath: '~/.dsh/profiles/notes',
@@ -75,12 +77,14 @@ test('remote descriptors mirror the Host contract', () => {
   const expectedParameters = {
     list: [],
     suggestPort: [],
+    localAddresses: [],
     create: ['input'],
     update: ['input'],
     removeProfile: ['name'],
     start: ['name'],
     stop: ['name'],
     open: ['name'],
+    accessUrl: ['name'],
     logs: ['name'],
     command: ['name'],
   }
@@ -132,24 +136,28 @@ test('createApi sends the wire arguments the descriptors name', async () => {
 
   await api.list()
   await api.suggestPort()
+  await api.localAddresses()
   assert.deepEqual(await api.create(created), { method: 'create', args: [created] })
   assert.deepEqual(await api.update(updated), { method: 'update', args: [updated] })
   await api.remove('notes')
   await api.start('notes')
   await api.stop('notes')
   await api.open('notes')
+  await api.accessUrl('notes')
   await api.logs('notes')
   await api.command('notes')
 
   assert.deepEqual(calls, [
     ['list', []],
     ['suggestPort', []],
+    ['localAddresses', []],
     ['create', [created]],
     ['update', [updated]],
     ['removeProfile', ['notes']],
     ['start', ['notes']],
     ['stop', ['notes']],
     ['open', ['notes']],
+    ['accessUrl', ['notes']],
     ['logs', ['notes']],
     ['command', ['notes']],
   ])
@@ -234,6 +242,21 @@ test('secondary lines follow the Host state', () => {
     startedAt: endedAt,
     pid: 1,
   }), now), [])
+  assert.deepEqual(secondaryLines({
+    ...profileWith({ kind: 'stopped', portOccupied: false }),
+    hostAvailable: false,
+  }, now), [{ kind: 'hostUnavailable', tone: 'warn' }])
+  assert.deepEqual(secondaryLines({
+    ...profileWith({
+      kind: 'running',
+      startedAt: endedAt,
+      pid: 4872,
+      source: 'panel',
+      openable: false,
+      urlProblem: '监听地址已不在本机，请停止后重新选择',
+    }),
+    hostAvailable: false,
+  }, now), [{ kind: 'urlProblem', text: '监听地址已不在本机，请停止后重新选择', tone: 'warn' }])
 })
 
 test('one row has one primary slot, derived from state and Host actions', () => {
@@ -418,5 +441,29 @@ test('opening hands the URL to window.open without putting it in the store', asy
     store.dispose()
     if (previousWindow === undefined) delete globalThis.window
     else globalThis.window = previousWindow
+  }
+})
+
+test('accessUrl returns the tokenized URL for copying without keeping it in the store', async () => {
+  const url = 'http://192.168.1.23:3085/?token=secret-token'
+  const api = {
+    list: async () => ({ profiles: [runningProfile()] }),
+    accessUrl: async (name) => {
+      assert.equal(name, 'notes')
+      return { url }
+    },
+    start: async () => {},
+    stop: async () => {},
+    open: async () => ({ url }),
+    command: async () => ({}),
+  }
+  const store = createStore(api, { toastMs: 5000 })
+  try {
+    assert.deepEqual(await store.accessUrl('notes'), { url })
+    const snapshot = store.getSnapshot()
+    assert.equal(JSON.stringify(snapshot).includes('secret-token'), false)
+    assert.deepEqual(snapshot.pending, {})
+  } finally {
+    store.dispose()
   }
 })

@@ -1,4 +1,5 @@
 /** Boundary parsing for names, ports and descriptions coming from Remote input. */
+import { isListenHostLiteral, LOOPBACK_HOST } from "./network.js";
 export const PROFILE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$/;
 const RESERVED_STRUCTURAL = new Set(['.', '..', 'node_modules']);
 /** A name of an existing profile directory, safe to join under the profiles root. */
@@ -43,5 +44,24 @@ export function normalizeDescription(raw) {
     if ([...description].length > 80)
         throw new Error('描述最长 80 个字符');
     return description;
+}
+/**
+ * Parse the configured listen address. Missing or empty input means the
+ * fallback (the current host when editing, loopback when creating).
+ */
+export function normalizeListenHost(raw, fallback = LOOPBACK_HOST) {
+    if (raw === undefined || raw === null)
+        return fallback;
+    if (typeof raw !== 'string')
+        throw new Error('监听地址无效');
+    const host = raw.trim();
+    if (host === '')
+        return fallback;
+    if (host === '0.0.0.0' || host === '::') {
+        throw new Error('不能用通配地址监听，请选择本机的一个 IPv4 地址');
+    }
+    if (!isListenHostLiteral(host))
+        throw new Error('监听地址必须是本机的 IPv4 地址');
+    return host;
 }
 //# sourceMappingURL=validate.js.map

@@ -248,6 +248,20 @@ export function createStore(api, options = {}) {
     }
   }
 
+  async function accessUrl(name) {
+    if (disposed || isBusy(name)) return null
+    setPending(name, 'copyAddress', true)
+    try {
+      return await api.accessUrl(name)
+    } catch (error) {
+      notifyError(error)
+      return null
+    } finally {
+      setPending(name, 'copyAddress', false)
+      void refresh()
+    }
+  }
+
   return {
     subscribe,
     getSnapshot,
@@ -259,6 +273,7 @@ export function createStore(api, options = {}) {
     stop,
     open,
     command,
+    accessUrl,
     notify,
   }
 }

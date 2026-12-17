@@ -9,12 +9,13 @@ import { readConfig, writeConfig } from "./config.js";
 import { discoverWebProfiles, isWebProfileDirectory, listExistingProfileNames, reservedProfileNames, } from "./discovery.js";
 import { checkLaunchUrl } from "./launch-url.js";
 import { readTailLines } from "./log-tail.js";
+import { listLocalAddresses, LOOPBACK_HOST } from "./network.js";
 import { storePaths } from "./paths.js";
 import { findFreePort, isPortBindable, isPortListening } from "./ports.js";
 import { redactText } from "./redact.js";
 import { actionsFor, heartbeatFresh, HEARTBEAT_GRACE_MS, isActivePhase, LOCK_STATE_GRACE_MS, parseLockRecord, parseRunRecord, projectRecord, readJsonRecord, } from "./state.js";
 import { buildRunnerCommand, childEnvironment, resolveLaunchRuntime, runnerFlags, } from "./runtime.js";
-import { isSafeExistingName, normalizeDescription, normalizeProfileName, parsePort } from "./validate.js";
+import { isSafeExistingName, normalizeDescription, normalizeListenHost, normalizeProfileName, parsePort, } from "./validate.js";
 const STAGING_PREFIX = '.web-profiles-staging-';
 const URL_UNAVAILABLE = '登录地址不可用，请重新启动该 Profile';
 const BUSY = { starting: '正在启动', running: '正在运行', stopping: '正在停止' };
@@ -54,6 +55,7 @@ export class WebProfilesController {
     now;
     listen;
     bindable;
+    listAddresses;
     queue = Promise.resolve();
     freshRuns = new Set();
     suspectSince = new Map();
@@ -65,8 +67,16 @@ export class WebProfilesController {
         this.runtime = options.runtime ?? resolveLaunchRuntime({ installAnchor: options.installAnchor });
         this.env = options.env ?? process.env;
         this.now = options.now ?? (() => Date.now());
-        this.listen = options.isPortListening ?? (port => isPortListening(port));
-        this.bindable = options.isPortBindable ?? (port => isPortBindable(port));
+        this.listen = options.isPortListening ?? ((port, host) => isPortListening(port, host));
+        this.bindable = options.isPortBindable ?? ((port, host) => isPortBindable(port, host));
+        this.listAddresses = options.listAddresses ?? (() => listLocalAddresses());
+    }
+    hostAvailable(host) {
+        return host === LOOPBACK_HOST || this.listAddresses().some(entry => entry.address === host);
+    }
+    assertHostAvailable(host) {
+        if (!this.hostAvailable(host))
+            throw new Error(`监听地址 ${host} 不在本机，请重新选择`);
     }
     withMutation(fn) {
         const run = this.queue.then(fn, fn);
@@ -101,8 +111,12 @@ export class WebProfilesController {
                 livePorts.add(entry.port);
                 continue;
             }
-            const port = await findFreePort({ reserved, bindable: this.bindable });
-            config.profiles[profile.name] = { port, description: entry?.description ?? '' };
+            const port = await findFreePort({ reserved, bindable: port => this.bindable(port, LOOPBACK_HOST) });
+            config.profiles[profile.name] = {
+                port,
+                description: entry?.description ?? '',
+                ...(entry?.host === undefined ? {} : { host: entry.host }),
+            };
             reserved.add(port);
             livePorts.add(port);
             changed = true;
@@ -111,10 +125,10 @@ export class WebProfilesController {
             await writeConfig(this.paths.configPath, config);
         return { config, profiles };
     }
-    async readLaunchCheck(name, port) {
+    async readLaunchCheck(name, host, port) {
         try {
             const text = await readFile(this.paths.launchUrlPath(name), 'utf8');
-            const checked = checkLaunchUrl(text, port);
+            const checked = checkLaunchUrl(text, host, port);
             if (!checked.ok)
                 return { ok: false, problem: URL_UNAVAILABLE };
             return { ok: true };
@@ -123,14 +137,16 @@ export class WebProfilesController {
             return { ok: false, problem: URL_UNAVAILABLE };
         }
     }
-    portListening(port) {
-        return this.listen(port);
+    portListening(port, host) {
+        return this.listen(port, host);
     }
     async viewFor(profile, entry, now) {
         const port = entry.port;
+        const host = entry.host ?? LOOPBACK_HOST;
+        const hostAvailable = this.hostAvailable(host);
         const recordRead = await readJsonRecord(this.paths.statePath(profile.name), parseRunRecord);
         const lockRead = await readJsonRecord(this.paths.lockPath(profile.name), parseLockRecord);
-        const portListening = await this.portListening(port);
+        const portListening = hostAvailable ? await this.portListening(port, host) : false;
         let state;
         if (recordRead.kind === 'corrupt') {
             state = { kind: 'error', reason: '运行状态文件损坏', portOccupied: portListening };
@@ -157,6 +173,9 @@ export class WebProfilesController {
             if (isActivePhase(record.phase) && record.port !== port) {
                 state = { kind: 'error', reason: '配置端口与运行记录不一致，请重新启动该 Profile', portOccupied: portListening };
             }
+            else if (isActivePhase(record.phase) && (record.host ?? LOOPBACK_HOST) !== host) {
+                state = { kind: 'error', reason: '配置的监听地址与运行记录不一致，请重新启动该 Profile', portOccupied: portListening };
+            }
             else if (isActivePhase(record.phase)) {
                 if (lockRead.kind !== 'ok' || lockRead.value.runId !== record.runId) {
                     this.freshRuns.delete(record.runId);
@@ -165,44 +184,46 @@ export class WebProfilesController {
                 }
                 else {
                     const url = record.phase === 'running'
-                        ? await this.readLaunchCheck(profile.name, record.port)
+                        ? await this.readLaunchCheck(profile.name, host, record.port)
                         : { ok: true };
                     const fresh = heartbeatFresh(record, now);
                     if (fresh) {
                         this.freshRuns.add(record.runId);
                         this.suspectSince.delete(record.runId);
-                        state = projectRecord({ record, fresh: true, portListening, url });
+                        state = projectRecord({ record, fresh: true, portListening, url, hostAvailable });
                     }
                     else if (this.freshRuns.has(record.runId)) {
                         const since = this.suspectSince.get(record.runId);
                         if (since === undefined) {
                             this.suspectSince.set(record.runId, now);
-                            state = projectRecord({ record, fresh: true, portListening, url });
+                            state = projectRecord({ record, fresh: true, portListening, url, hostAvailable });
                         }
                         else if (now - since < HEARTBEAT_GRACE_MS) {
-                            state = projectRecord({ record, fresh: true, portListening, url });
+                            state = projectRecord({ record, fresh: true, portListening, url, hostAvailable });
                         }
                         else {
                             this.freshRuns.delete(record.runId);
                             this.suspectSince.delete(record.runId);
-                            state = projectRecord({ record, fresh: false, portListening, url });
+                            state = projectRecord({ record, fresh: false, portListening, url, hostAvailable });
                         }
                     }
                     else {
-                        state = projectRecord({ record, fresh: false, portListening, url });
+                        state = projectRecord({ record, fresh: false, portListening, url, hostAvailable });
                     }
                 }
             }
             else {
                 this.freshRuns.delete(record.runId);
                 this.suspectSince.delete(record.runId);
-                state = projectRecord({ record, fresh: false, portListening, url: { ok: false } });
+                state = projectRecord({ record, fresh: false, portListening, url: { ok: false }, hostAvailable });
             }
         }
         const actions = actionsFor(state, profile.builtin);
         return {
             name: profile.name,
             port,
+            host,
+            hostAvailable,
             description: entry.description,
             builtin: profile.builtin,
             profilePath: displayPath(join(this.paths.profilesDir, profile.name)),
@@ -220,8 +241,11 @@ export class WebProfilesController {
         return this.withMutation(async () => {
             const { config } = await this.loadAndSyncConfig();
             const reserved = new Set(Object.values(config.profiles).map(entry => entry.port));
-            return findFreePort({ reserved, bindable: this.bindable });
+            return findFreePort({ reserved, bindable: port => this.bindable(port, LOOPBACK_HOST) });
         });
+    }
+    async localAddresses() {
+        return { addresses: this.listAddresses() };
     }
     async assertNotRunning(profile, entry, verb) {
         const view = await this.viewFor(profile, entry, this.now());
@@ -234,6 +258,7 @@ export class WebProfilesController {
         const name = normalizeProfileName(raw.name);
         const port = parsePort(raw.port);
         const description = normalizeDescription(raw.description);
+        const host = normalizeListenHost(raw.host, LOOPBACK_HOST);
         await this.withMutation(async () => {
             const { config } = await this.loadAndSyncConfig();
             if (reservedProfileNames(this.templates).has(name.toLowerCase())) {
@@ -248,7 +273,8 @@ export class WebProfilesController {
                     throw new Error(`端口 ${port} 已被 Profile「${otherName}」使用`);
                 }
             }
-            if (!await this.bindable(port))
+            this.assertHostAvailable(host);
+            if (!await this.bindable(port, host))
                 throw new Error(`端口 ${port} 已被占用，请换一个端口`);
             const template = this.templates.web;
             if (template === undefined)
@@ -274,7 +300,7 @@ export class WebProfilesController {
                 await rename(stagingProfile, finalDir);
                 moved = true;
                 await rm(stagingRoot, { recursive: true, force: true }).catch(() => { });
-                config.profiles[name] = { port, description };
+                config.profiles[name] = { port, description, ...(host === LOOPBACK_HOST ? {} : { host }) };
                 try {
                     await writeConfig(this.paths.configPath, config);
                 }
@@ -308,15 +334,18 @@ export class WebProfilesController {
                 throw new Error(`Profile「${name}」不存在或不是 Web Profile`);
             const entry = config.profiles[name];
             await this.assertNotRunning(profile, entry, '编辑');
+            const currentHost = entry.host ?? LOOPBACK_HOST;
+            const host = normalizeListenHost(raw.host, currentHost);
+            this.assertHostAvailable(host);
             for (const [otherName, other] of Object.entries(config.profiles)) {
                 if (otherName !== name && other.port === port) {
                     throw new Error(`端口 ${port} 已被 Profile「${otherName}」使用`);
                 }
             }
-            if (port !== entry.port && !await this.bindable(port)) {
+            if ((port !== entry.port || host !== currentHost) && !await this.bindable(port, host)) {
                 throw new Error(`端口 ${port} 已被占用，请换一个端口`);
             }
-            config.profiles[name] = { port, description };
+            config.profiles[name] = { port, description, ...(host === LOOPBACK_HOST ? {} : { host }) };
             await writeConfig(this.paths.configPath, config);
         });
     }
@@ -427,6 +456,8 @@ export class WebProfilesController {
             const entry = config.profiles[name];
             if (!isSafeExistingName(name))
                 throw new Error('Profile 名称无效');
+            const host = entry.host ?? LOOPBACK_HOST;
+            this.assertHostAvailable(host);
             await this.ensureStateDirs(name);
             const lockPath = this.paths.lockPath(name);
             const launchPath = this.paths.launchUrlPath(name);
@@ -449,7 +480,7 @@ export class WebProfilesController {
                             if (heartbeatFresh(again.record.value, this.now())) {
                                 throw new Error(`Profile「${name}」${BUSY[again.record.value.phase]}，无法再次启动`);
                             }
-                            if (await this.portListening(entry.port)) {
+                            if (await this.portListening(entry.port, host)) {
                                 throw new Error(`Profile「${name}」的端口 ${entry.port} 仍被占用，无法启动`);
                             }
                         }
@@ -486,19 +517,19 @@ export class WebProfilesController {
                     continue;
                 }
                 if (record.kind === 'ok' && isActivePhase(record.value.phase)) {
-                    if (await this.portListening(entry.port)) {
+                    if (await this.portListening(entry.port, host)) {
                         throw new Error(`Profile「${name}」的端口 ${entry.port} 仍被占用，无法启动`);
                     }
                     await unlinkQuiet(launchPath);
                 }
-                if (!await this.bindable(entry.port))
+                if (!await this.bindable(entry.port, host))
                     throw new Error(`端口 ${entry.port} 已被占用，无法启动`);
                 const runId = randomUUID();
                 if (!await this.createLock(lockPath, this.lockRecord(runId, name)))
                     continue;
                 try {
                     const flags = runnerFlags({
-                        home: this.paths.home, profile: name, port: entry.port, source: 'panel',
+                        home: this.paths.home, profile: name, port: entry.port, host, source: 'panel',
                         installAnchor: this.installAnchor, runId,
                     });
                     const child = spawn(this.runtime.node, [this.runnerPath, ...flags], {
@@ -566,7 +597,7 @@ export class WebProfilesController {
             }
         });
     }
-    async open(name) {
+    async readyLaunchUrl(name) {
         const view = (await this.list()).profiles.find(item => item.name === name);
         if (view === undefined)
             throw new Error(`Profile「${name}」不存在或不是 Web Profile`);
@@ -581,10 +612,16 @@ export class WebProfilesController {
         catch {
             throw new Error(URL_UNAVAILABLE);
         }
-        const checked = checkLaunchUrl(text, view.port);
+        const checked = checkLaunchUrl(text, view.host, view.port);
         if (!checked.ok)
             throw new Error(URL_UNAVAILABLE);
         return { url: checked.url };
+    }
+    async open(name) {
+        return this.readyLaunchUrl(name);
+    }
+    async accessUrl(name) {
+        return this.readyLaunchUrl(name);
     }
     async logs(name) {
         if (!isSafeExistingName(name))
@@ -601,8 +638,10 @@ export class WebProfilesController {
             throw new Error(`Profile「${name}」不存在或不是 Web Profile`);
         if (!view.actions.copy)
             throw new Error(`Profile「${name}」当前状态不能复制启动命令`);
+        this.assertHostAvailable(view.host);
         const command = buildRunnerCommand(this.runtime, this.runnerPath, {
-            home: this.paths.home, profile: name, port: view.port, source: 'command', installAnchor: this.installAnchor,
+            home: this.paths.home, profile: name, port: view.port, host: view.host, source: 'command',
+            installAnchor: this.installAnchor,
         });
         return { profile: name, port: view.port, command };
     }

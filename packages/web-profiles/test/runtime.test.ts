@@ -15,13 +15,16 @@ test('the copied command quotes every argument and survives spaces and apostroph
     await mkdir(home, { recursive: true })
     const command = buildRunnerCommand(
       { node: process.execPath, electron: false }, script,
-      { home, profile: 'notes', port: 3085, source: 'command', installAnchor: join(dir, 'install package.json') },
+      {
+        home, profile: 'notes', port: 3085, host: '192.168.1.23', source: 'command',
+        installAnchor: join(dir, 'install package.json'),
+      },
     )
     assert.equal(command.includes('token='), false)
     const output = execFileSync('sh', ['-c', command], { encoding: 'utf8' })
     const argv = JSON.parse(output) as string[]
     assert.deepEqual(argv, [
-      '--home', home, '--profile', 'notes', '--port', '3085', '--source', 'command',
+      '--home', home, '--profile', 'notes', '--port', '3085', '--host', '192.168.1.23', '--source', 'command',
       '--install-anchor', join(dir, 'install package.json'),
     ])
   } finally {

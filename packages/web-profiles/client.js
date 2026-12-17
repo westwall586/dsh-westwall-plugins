@@ -37,7 +37,7 @@ var DshWebProfilesClient = (() => {
   var en_default = {
     meta: {
       title: "Web Profiles",
-      description: "Running several isolated DSH Web profiles means remembering commands and ports. Open 「Web Profiles」 in the sidebar to create, start, stop and open them; launch URLs are returned only on open, and instances survive Desktop quitting."
+      description: "Running several isolated DSH Web profiles means remembering commands and ports. Open 「Web Profiles」 to create, start, stop and open them, optionally listen on the local network, or copy the current access URL; instances survive Desktop quitting."
     },
     entry: "Web Profiles",
     "entry.countAria": "{count} running",
@@ -45,7 +45,7 @@ var DshWebProfilesClient = (() => {
     new: "New Web Profile",
     "list.label": "Web Profile list",
     "column.name": "Name",
-    "column.port": "Port",
+    "column.port": "Port / Address",
     "column.status": "Status",
     "column.description": "Description",
     builtin: "Built-in",
@@ -62,6 +62,7 @@ var DshWebProfilesClient = (() => {
     "status.lastSeen": "Last {time}",
     "status.portOccupied": "Port used by an unmanaged process",
     "status.urlUnavailable": "Sign-in URL unavailable. Restart this Profile.",
+    "status.hostUnavailable": "Listen address is no longer on this computer",
     "action.start": "Start",
     "action.retry": "Retry start",
     "action.stop": "Stop",
@@ -70,6 +71,8 @@ var DshWebProfilesClient = (() => {
     "action.openAria": "Open {name} in browser",
     "action.copy": "Copy command",
     "action.copyAria": "Copy the start command for {name}",
+    "action.copyAddress": "Copy access URL",
+    "action.copyAddressAria": "Copy the access URL for {name}",
     "action.more": "More",
     "action.moreAria": "More actions for {name}",
     "action.edit": "Edit",
@@ -84,12 +87,15 @@ var DshWebProfilesClient = (() => {
     "reason.stopFirst": "Stop this Profile first",
     "reason.cancelFirst": "Cancel the start first",
     "reason.unavailable": "Unavailable right now",
+    "reason.copyAddressNotRunning": "Start it before copying the access URL",
     "error.unknown": "Something went wrong. Try again.",
     "toast.created": "Created",
     "toast.saved": "Saved",
     "toast.deleted": "Deleted",
     "toast.copied": "Copied",
     "toast.copyFailed": "Couldn't copy. Select the command and copy it manually.",
+    "toast.accessUrlCopied": "Access URL copied—it includes a sign-in credential",
+    "toast.accessUrlCopyFailed": "Couldn't copy the access URL. Try again.",
     "toast.openRequested": "Asked the browser to open it",
     "toast.stopped": "Stopped",
     "form.create.title": "New Web Profile",
@@ -97,6 +103,7 @@ var DshWebProfilesClient = (() => {
     "form.field.name": "Name",
     "form.field.port": "Port",
     "form.field.description": "Description",
+    "form.field.access": "Access",
     "form.autoPort": "Auto-select",
     "form.create.submit": "Create Profile",
     "form.edit.submit": "Save",
@@ -104,6 +111,20 @@ var DshWebProfilesClient = (() => {
     "validation.nameRequired": "Enter a name",
     "validation.port": "Port must be a whole number from 1024 to 65535",
     "validation.description": "Description must be 80 characters or fewer",
+    "validation.hostRequired": "Choose a listen address",
+    "validation.hostUnavailable": "That address is no longer on this computer. Choose another.",
+    "form.access.local": "This computer",
+    "form.access.lan": "Local network",
+    "form.access.localHint": "Listens only on 127.0.0.1; other devices can't connect.",
+    "form.access.lanHint": "Choose one of this computer's LAN IPv4 addresses; this computer will use it too.",
+    "form.access.address": "Listen address",
+    "form.access.placeholder": "Choose an address…",
+    "form.access.loading": "Looking up local addresses…",
+    "form.access.noAddresses": "No LAN IPv4 addresses were found.",
+    "form.access.unavailable": "unavailable now",
+    "form.access.unavailableHint": "The current address is no longer on this computer. Choose another one.",
+    "form.access.loadFailed": "Couldn't read local addresses:",
+    "form.access.warning": "After turning this on, click Open on this computer, then use Settings → Remote connection in that page to show a QR code or approve a pairing request from another device. Approved devices have full control. The connection uses plain HTTP; use it only on a trusted local network and don't expose it to the internet.",
     "common.close": "Close",
     "common.cancel": "Cancel",
     "delete.title": "Delete Web Profile “{name}”?",
@@ -125,7 +146,7 @@ var DshWebProfilesClient = (() => {
   var zh_default = {
     meta: {
       title: "Web Profiles",
-      description: "多个隔离的 DSH Web profile 要手敲命令、记端口。打开侧栏「Web Profiles」，新建、启动、停止并一键打开；登录地址只在点击打开时临时交给浏览器，关闭 Desktop 后实例仍可管理。"
+      description: "多个隔离的 DSH Web profile 要手敲命令、记端口。侧栏「Web Profiles」可新建、启动、停止并打开，可选仅本机或局域网监听，也可复制当前访问地址；关闭 Desktop 后实例仍可管理。"
     },
     entry: "Web Profiles",
     "entry.countAria": "{count} 个运行中",
@@ -133,7 +154,7 @@ var DshWebProfilesClient = (() => {
     new: "新建 Web Profile",
     "list.label": "Web Profile 列表",
     "column.name": "英文名",
-    "column.port": "端口",
+    "column.port": "端口 / 地址",
     "column.status": "状态",
     "column.description": "描述",
     builtin: "内置",
@@ -150,6 +171,7 @@ var DshWebProfilesClient = (() => {
     "status.lastSeen": "上次 {time}",
     "status.portOccupied": "被未托管进程占用",
     "status.urlUnavailable": "登录地址不可用，请重新启动该 Profile",
+    "status.hostUnavailable": "监听地址已不在本机",
     "action.start": "启动",
     "action.retry": "重试启动",
     "action.stop": "停止",
@@ -158,6 +180,8 @@ var DshWebProfilesClient = (() => {
     "action.openAria": "在浏览器打开 {name}",
     "action.copy": "复制命令",
     "action.copyAria": "复制 {name} 的启动命令",
+    "action.copyAddress": "复制访问地址",
+    "action.copyAddressAria": "复制 {name} 的访问地址",
     "action.more": "更多",
     "action.moreAria": "{name} 的更多操作",
     "action.edit": "编辑",
@@ -172,12 +196,15 @@ var DshWebProfilesClient = (() => {
     "reason.stopFirst": "请先停止该 Profile",
     "reason.cancelFirst": "请先取消启动",
     "reason.unavailable": "当前不可用",
+    "reason.copyAddressNotRunning": "启动后才能复制访问地址",
     "error.unknown": "操作失败，请重试",
     "toast.created": "已创建",
     "toast.saved": "已保存",
     "toast.deleted": "已删除",
     "toast.copied": "已复制",
     "toast.copyFailed": "复制失败，请手动复制命令",
+    "toast.accessUrlCopied": "访问地址已复制，含登录凭据",
+    "toast.accessUrlCopyFailed": "复制访问地址失败，请重试",
     "toast.openRequested": "已请求在浏览器打开",
     "toast.stopped": "已停止",
     "form.create.title": "新建 Web Profile",
@@ -185,6 +212,7 @@ var DshWebProfilesClient = (() => {
     "form.field.name": "英文名",
     "form.field.port": "端口",
     "form.field.description": "描述",
+    "form.field.access": "访问范围",
     "form.autoPort": "自动选择",
     "form.create.submit": "创建 Profile",
     "form.edit.submit": "保存",
@@ -192,6 +220,20 @@ var DshWebProfilesClient = (() => {
     "validation.nameRequired": "请填写英文名",
     "validation.port": "端口必须是 1024–65535 的整数",
     "validation.description": "描述最多 80 字",
+    "validation.hostRequired": "请选择监听地址",
+    "validation.hostUnavailable": "该地址已不在本机，请重新选择",
+    "form.access.local": "仅本机",
+    "form.access.lan": "局域网",
+    "form.access.localHint": "只监听 127.0.0.1，其他设备无法访问。",
+    "form.access.lanHint": "选择本机的一个局域网 IPv4 地址；本机也用这个地址打开。",
+    "form.access.address": "监听地址",
+    "form.access.placeholder": "选择地址…",
+    "form.access.loading": "正在查找本机地址…",
+    "form.access.noAddresses": "未检测到可用的局域网 IPv4 地址。",
+    "form.access.unavailable": "当前不可用",
+    "form.access.unavailableHint": "当前地址已不在本机，请重新选择。",
+    "form.access.loadFailed": "读取本机地址失败：",
+    "form.access.warning": "开启后先在本机点「打开」，再到页面的「设置 → 远程连接」扫码或批准配对。获批设备拥有完全控制权；连接为明文 HTTP，只建议在可信局域网使用，不要做公网端口映射。",
     "common.close": "关闭",
     "common.cancel": "取消",
     "delete.title": "删除 Web Profile「{name}」？",
@@ -219,12 +261,14 @@ var DshWebProfilesClient = (() => {
   var DESCRIPTOR_SOURCES = [
     ["list", []],
     ["suggestPort", []],
+    ["localAddresses", []],
     ["create", ["input"]],
     ["update", ["input"]],
     ["removeProfile", ["name"]],
     ["start", ["name"]],
     ["stop", ["name"]],
     ["open", ["name"]],
+    ["accessUrl", ["name"]],
     ["logs", ["name"]],
     ["command", ["name"]]
   ];
@@ -253,12 +297,14 @@ var DshWebProfilesClient = (() => {
     return {
       list: () => call("list"),
       suggestPort: () => call("suggestPort"),
+      localAddresses: () => call("localAddresses"),
       create: (input) => call("create", input),
       update: (input) => call("update", input),
       remove: (name) => call("removeProfile", name),
       start: (name) => call("start", name),
       stop: (name) => call("stop", name),
       open: (name) => call("open", name),
+      accessUrl: (name) => call("accessUrl", name),
       logs: (name) => call("logs", name),
       command: (name) => call("command", name)
     };
@@ -329,23 +375,28 @@ var DshWebProfilesClient = (() => {
   function secondaryLines(profile, now = Date.now()) {
     const state = profile?.state;
     if (!state) return [];
+    let lines;
     if (state.kind === "running") {
       if (state.openable === false) {
-        return [{ kind: "urlProblem", text: state.urlProblem || null, tone: "warn" }];
+        lines = [{ kind: "urlProblem", text: state.urlProblem || null, tone: "warn" }];
+      } else {
+        lines = [{ kind: "runningDetail", pid: state.pid, duration: elapsedSince(state.startedAt, now), tone: "muted" }];
       }
-      return [{ kind: "runningDetail", pid: state.pid, duration: elapsedSince(state.startedAt, now), tone: "muted" }];
-    }
-    if (state.kind === "stopped") {
-      const lines = [];
+    } else if (state.kind === "stopped") {
+      lines = [];
       const time = state.endedAt ? formatLastSeen(state.endedAt) : null;
       if (time) lines.push({ kind: "lastSeen", time, tone: "muted" });
       if (state.portOccupied) lines.push({ kind: "portOccupied", tone: "warn" });
-      return lines;
+    } else if (state.kind === "error") {
+      lines = [{ kind: "reason", text: state.reason, tone: "err" }];
+    } else {
+      lines = [];
     }
-    if (state.kind === "error") {
-      return [{ kind: "reason", text: state.reason, tone: "err" }];
+    const runningAlreadyExplainsHost = state.kind === "running" && state.openable === false;
+    if (profile.hostAvailable === false && !runningAlreadyExplainsHost) {
+      lines = [...lines, { kind: "hostUnavailable", tone: "warn" }];
     }
-    return [];
+    return lines;
   }
   function errorMessage(error) {
     if (error && typeof error.message === "string") return error.message;
@@ -578,6 +629,19 @@ var DshWebProfilesClient = (() => {
         void refresh();
       }
     }
+    async function accessUrl(name) {
+      if (disposed || isBusy(name)) return null;
+      setPending(name, "copyAddress", true);
+      try {
+        return await api.accessUrl(name);
+      } catch (error) {
+        notifyError(error);
+        return null;
+      } finally {
+        setPending(name, "copyAddress", false);
+        void refresh();
+      }
+    }
     return {
       subscribe,
       getSnapshot,
@@ -589,12 +653,69 @@ var DshWebProfilesClient = (() => {
       stop,
       open,
       command,
+      accessUrl,
       notify
     };
   }
 
   // client/src/ui/panel.mjs
   var import_react10 = __require("react");
+
+  // client/src/clipboard.mjs
+  async function copyText(text, env = globalThis) {
+    const value = String(text ?? "");
+    const navigator = env?.navigator;
+    if (navigator?.clipboard && typeof navigator.clipboard.writeText === "function") {
+      try {
+        await navigator.clipboard.writeText(value);
+        return true;
+      } catch {
+      }
+    }
+    const doc = env?.document;
+    if (!doc || typeof doc.createElement !== "function" || typeof doc.execCommand !== "function") return false;
+    const area = doc.createElement("textarea");
+    area.value = value;
+    area.setAttribute("readonly", "");
+    area.setAttribute("aria-hidden", "true");
+    if (area.style) {
+      area.style.position = "fixed";
+      area.style.top = "0";
+      area.style.left = "0";
+      area.style.width = "1px";
+      area.style.height = "1px";
+      area.style.padding = "0";
+      area.style.border = "0";
+      area.style.outline = "0";
+      area.style.opacity = "0";
+      area.style.pointerEvents = "none";
+    }
+    const host = doc.body || doc.documentElement;
+    if (!host || typeof host.appendChild !== "function") return false;
+    const previous = doc.activeElement;
+    let copied = false;
+    try {
+      host.appendChild(area);
+      if (typeof area.focus === "function") area.focus();
+      if (typeof area.select === "function") area.select();
+      copied = doc.execCommand("copy") === true;
+    } catch {
+      copied = false;
+    } finally {
+      try {
+        if (typeof area.remove === "function") area.remove();
+        else if (typeof host.removeChild === "function") host.removeChild(area);
+      } catch {
+      }
+      if (previous && typeof previous.focus === "function") {
+        try {
+          previous.focus();
+        } catch {
+        }
+      }
+    }
+    return copied;
+  }
 
   // client/src/icons.mjs
   var import_react = __require("react");
@@ -685,62 +806,6 @@ var DshWebProfilesClient = (() => {
   // client/src/ui/dialogs.mjs
   var import_react5 = __require("react");
   var import_react_dom2 = __require("react-dom");
-
-  // client/src/clipboard.mjs
-  async function copyText(text, env = globalThis) {
-    const value = String(text ?? "");
-    const navigator = env?.navigator;
-    if (navigator?.clipboard && typeof navigator.clipboard.writeText === "function") {
-      try {
-        await navigator.clipboard.writeText(value);
-        return true;
-      } catch {
-      }
-    }
-    const doc = env?.document;
-    if (!doc || typeof doc.createElement !== "function" || typeof doc.execCommand !== "function") return false;
-    const area = doc.createElement("textarea");
-    area.value = value;
-    area.setAttribute("readonly", "");
-    area.setAttribute("aria-hidden", "true");
-    if (area.style) {
-      area.style.position = "fixed";
-      area.style.top = "0";
-      area.style.left = "0";
-      area.style.width = "1px";
-      area.style.height = "1px";
-      area.style.padding = "0";
-      area.style.border = "0";
-      area.style.outline = "0";
-      area.style.opacity = "0";
-      area.style.pointerEvents = "none";
-    }
-    const host = doc.body || doc.documentElement;
-    if (!host || typeof host.appendChild !== "function") return false;
-    const previous = doc.activeElement;
-    let copied = false;
-    try {
-      host.appendChild(area);
-      if (typeof area.focus === "function") area.focus();
-      if (typeof area.select === "function") area.select();
-      copied = doc.execCommand("copy") === true;
-    } catch {
-      copied = false;
-    } finally {
-      try {
-        if (typeof area.remove === "function") area.remove();
-        else if (typeof host.removeChild === "function") host.removeChild(area);
-      } catch {
-      }
-      if (previous && typeof previous.focus === "function") {
-        try {
-          previous.focus();
-        } catch {
-        }
-      }
-    }
-    return copied;
-  }
 
   // client/src/ui/focus.mjs
   var import_react2 = __require("react");
@@ -1198,6 +1263,7 @@ var DshWebProfilesClient = (() => {
   var PORT_MIN = 1024;
   var PORT_MAX = 65535;
   var DESCRIPTION_MAX = 80;
+  var LOCAL_HOST = "127.0.0.1";
   function ProfileFormDialog({ mode, profile, api, text, onClose, onSaved, returnTo }) {
     const editing = mode === "edit";
     const ids = (0, import_react6.useId)();
@@ -1205,9 +1271,18 @@ var DshWebProfilesClient = (() => {
     const nameId = `${ids}-name`;
     const portId = `${ids}-port`;
     const descriptionId = `${ids}-description`;
+    const accessHintId = `${ids}-access-hint`;
+    const accessWarningId = `${ids}-access-warning`;
+    const addressId = `${ids}-address`;
+    const initialHost = editing && typeof profile.host === "string" && profile.host !== "" ? profile.host : LOCAL_HOST;
     const [name, setName] = (0, import_react6.useState)(editing ? profile.name : "");
     const [port, setPort] = (0, import_react6.useState)(editing ? String(profile.port) : "");
     const [description, setDescription] = (0, import_react6.useState)(editing ? profile.description || "" : "");
+    const [hostScope, setHostScope] = (0, import_react6.useState)(initialHost === LOCAL_HOST ? "local" : "lan");
+    const [lanHost, setLanHost] = (0, import_react6.useState)(initialHost === LOCAL_HOST ? "" : initialHost);
+    const [addresses, setAddresses] = (0, import_react6.useState)(null);
+    const [addressesError, setAddressesError] = (0, import_react6.useState)(null);
+    const [addressesAttempt, setAddressesAttempt] = (0, import_react6.useState)(0);
     const [error, setError] = (0, import_react6.useState)(null);
     const [submitting, setSubmitting] = (0, import_react6.useState)(false);
     const [suggesting, setSuggesting] = (0, import_react6.useState)(false);
@@ -1216,6 +1291,7 @@ var DshWebProfilesClient = (() => {
     const nameRef = (0, import_react6.useRef)(null);
     const portRef = (0, import_react6.useRef)(null);
     const descriptionRef = (0, import_react6.useRef)(null);
+    const addressRef = (0, import_react6.useRef)(null);
     function requestClose() {
       if (!submitting) onClose();
     }
@@ -1238,6 +1314,22 @@ var DshWebProfilesClient = (() => {
         setError(errorMessage(reason) || text("error.unknown"));
       });
     }, [api, editing, text]);
+    (0, import_react6.useEffect)(() => {
+      let alive = true;
+      setAddressesError(null);
+      api.localAddresses().then((result) => {
+        if (!alive) return;
+        const entries = Array.isArray(result?.addresses) ? result.addresses : [];
+        setAddresses(entries.filter((entry) => entry && typeof entry.address === "string" && typeof entry.interface === "string"));
+      }).catch((reason) => {
+        if (!alive) return;
+        setAddresses([]);
+        setAddressesError(errorMessage(reason) || text("error.unknown"));
+      });
+      return () => {
+        alive = false;
+      };
+    }, [api, text, addressesAttempt]);
     async function handleSuggest() {
       if (suggesting || submitting) return;
       setSuggesting(true);
@@ -1273,9 +1365,23 @@ var DshWebProfilesClient = (() => {
         descriptionRef.current?.focus();
         return;
       }
+      let finalHost = LOCAL_HOST;
+      if (hostScope === "lan") {
+        finalHost = lanHost.trim();
+        if (finalHost === "") {
+          setError(text("validation.hostRequired"));
+          addressRef.current?.focus();
+          return;
+        }
+        if (addresses !== null && addresses.length > 0 && !addresses.some((entry) => entry.address === finalHost)) {
+          setError(text("validation.hostUnavailable"));
+          addressRef.current?.focus();
+          return;
+        }
+      }
       setError(null);
       setSubmitting(true);
-      const input = { name: finalName, port: portNumber, description: finalDescription };
+      const input = { name: finalName, port: portNumber, description: finalDescription, host: finalHost };
       try {
         if (editing) await api.update(input);
         else await api.create(input);
@@ -1284,6 +1390,20 @@ var DshWebProfilesClient = (() => {
         setError(errorMessage(reason) || text("error.unknown"));
         setSubmitting(false);
       }
+    }
+    const lanDisabled = submitting || hostScope !== "lan" && (addresses === null || addresses.length === 0);
+    const currentHostListed = addresses !== null && addresses.some((entry) => entry.address === lanHost);
+    const showUnavailableHost = hostScope === "lan" && lanHost !== "" && addresses !== null && !currentHostListed;
+    let accessHint;
+    if (hostScope === "local") accessHint = text("form.access.localHint");
+    else if (addresses === null) accessHint = text("form.access.loading");
+    else if (addresses.length === 0) accessHint = text("form.access.noAddresses");
+    else accessHint = text("form.access.lanHint");
+    const accessDescribedBy = hostScope === "lan" ? `${accessHintId} ${accessWarningId}` : accessHintId;
+    function retryAddresses() {
+      setAddresses(null);
+      setAddressesError(null);
+      setAddressesAttempt((attempt) => attempt + 1);
     }
     const autoPortDisabled = submitting || suggesting;
     return (0, import_react6.createElement)(
@@ -1374,6 +1494,99 @@ var DshWebProfilesClient = (() => {
           )
         ),
         (0, import_react6.createElement)(
+          "fieldset",
+          {
+            className: "wp-field wp-access-fieldset",
+            "aria-describedby": accessDescribedBy
+          },
+          (0, import_react6.createElement)("legend", null, text("form.field.access")),
+          (0, import_react6.createElement)(
+            "div",
+            { className: "wp-access-options" },
+            (0, import_react6.createElement)(
+              "label",
+              { className: "wp-radio" },
+              (0, import_react6.createElement)("input", {
+                type: "radio",
+                name: `${ids}-access`,
+                value: "local",
+                "aria-label": text("form.access.local"),
+                checked: hostScope === "local",
+                disabled: submitting,
+                onChange: () => {
+                  setHostScope("local");
+                  setError(null);
+                }
+              }),
+              (0, import_react6.createElement)("span", null, text("form.access.local"))
+            ),
+            (0, import_react6.createElement)(
+              "label",
+              { className: `wp-radio${lanDisabled ? " wp-radio--disabled" : ""}` },
+              (0, import_react6.createElement)("input", {
+                type: "radio",
+                name: `${ids}-access`,
+                value: "lan",
+                "aria-label": text("form.access.lan"),
+                checked: hostScope === "lan",
+                disabled: lanDisabled,
+                onChange: () => {
+                  setHostScope("lan");
+                  setError(null);
+                }
+              }),
+              (0, import_react6.createElement)("span", null, text("form.access.lan"))
+            )
+          ),
+          (0, import_react6.createElement)("p", { id: accessHintId, className: "wp-field-hint" }, accessHint),
+          hostScope === "lan" ? (0, import_react6.createElement)(
+            "select",
+            {
+              ref: addressRef,
+              id: addressId,
+              className: "wp-input wp-control",
+              value: lanHost,
+              "aria-label": text("form.access.address"),
+              onChange: (event) => {
+                setLanHost(event.target.value);
+                setError(null);
+              }
+            },
+            (0, import_react6.createElement)("option", { value: "" }, text("form.access.placeholder")),
+            showUnavailableHost ? (0, import_react6.createElement)(
+              "option",
+              { value: lanHost },
+              `${lanHost} · ${text("form.access.unavailable")}`
+            ) : null,
+            (addresses ?? []).map((entry) => (0, import_react6.createElement)("option", {
+              key: `${entry.interface}:${entry.address}`,
+              value: entry.address
+            }, `${entry.address} · ${entry.interface}`))
+          ) : null,
+          showUnavailableHost ? (0, import_react6.createElement)(
+            "p",
+            { className: "wp-field-hint wp-field-hint--warn" },
+            text("form.access.unavailableHint")
+          ) : null,
+          addressesError !== null ? (0, import_react6.createElement)(
+            "div",
+            {
+              className: "wp-field-hint wp-field-hint--warn",
+              role: "alert"
+            },
+            (0, import_react6.createElement)("span", null, `${text("form.access.loadFailed")} ${addressesError}`),
+            (0, import_react6.createElement)("button", {
+              type: "button",
+              className: "wp-link-btn wp-control",
+              onClick: retryAddresses
+            }, text("retry"))
+          ) : null,
+          hostScope === "lan" ? (0, import_react6.createElement)("p", {
+            id: accessWarningId,
+            className: "wp-access-warning"
+          }, text("form.access.warning")) : null
+        ),
+        (0, import_react6.createElement)(
           "div",
           { className: "wp-field" },
           (0, import_react6.createElement)("label", { htmlFor: descriptionId }, text("form.field.description")),
@@ -1451,7 +1664,7 @@ var DshWebProfilesClient = (() => {
       onClick: disabled ? void 0 : onClick
     }, icon, (0, import_react8.createElement)("span", null, label));
   }
-  function MoreMenu({ profile, text, pending, onEdit, onLogs, onDelete }) {
+  function MoreMenu({ profile, text, pending, onCopyAddress, onEdit, onLogs, onDelete }) {
     const [open, setOpen] = (0, import_react8.useState)(false);
     const [position, setPosition] = (0, import_react8.useState)(null);
     const triggerRef = (0, import_react8.useRef)(null);
@@ -1546,12 +1759,24 @@ var DshWebProfilesClient = (() => {
     }
     const editDisabled = pending || !profile.actions.edit;
     const editReason = pending ? text("reason.busy") : text(stopFirstReasonKey(profile.state.kind));
+    const copyAddressDisabled = pending || !profile.actions.open;
+    const copyAddressReason = pending ? text("reason.busy") : profile.state.kind === "running" ? profile.state.urlProblem || text("status.urlUnavailable") : text("reason.copyAddressNotRunning");
     const removeDisabled = pending || !profile.actions.remove;
     const removeReason = pending ? text("reason.busy") : text(stopFirstReasonKey(profile.state.kind));
     const name = profile.name;
+    const copyAddressLabel = text("action.copyAddressAria", { name });
     const editLabel = text("action.withName", { action: text("action.edit"), name });
     const removeLabel = text("action.withName", { action: text("action.delete"), name });
     const items = [
+      (0, import_react8.createElement)(MenuItem, {
+        key: "copy-address",
+        icon: (0, import_react8.createElement)(CopyIcon),
+        label: text("action.copyAddress"),
+        ariaLabel: copyAddressDisabled ? text("action.disabledAria", { label: copyAddressLabel, reason: copyAddressReason }) : copyAddressLabel,
+        disabled: copyAddressDisabled,
+        reason: copyAddressReason,
+        onClick: () => activate(onCopyAddress)
+      }),
       (0, import_react8.createElement)(MenuItem, {
         key: "edit",
         icon: (0, import_react8.createElement)(EditIcon),
@@ -1675,6 +1900,8 @@ var DshWebProfilesClient = (() => {
         );
       case "reason":
         return (0, import_react10.createElement)("span", { className: "wp-status-sub wp-status-sub--err" }, line.text);
+      case "hostUnavailable":
+        return (0, import_react10.createElement)("span", { className: "wp-status-sub wp-status-sub--warn" }, text("status.hostUnavailable"));
       default:
         return null;
     }
@@ -1718,7 +1945,7 @@ var DshWebProfilesClient = (() => {
       )
     );
   }
-  function ProfileRow({ profile, pending, now, text, store, onCopy, onEdit, onLogs, onDelete }) {
+  function ProfileRow({ profile, pending, now, text, store, onCopy, onCopyAddress, onEdit, onLogs, onDelete }) {
     const { name, builtin, actions } = profile;
     const kind = profile.state.kind;
     const busy = Boolean(pending && Object.keys(pending).length > 0);
@@ -1752,6 +1979,8 @@ var DshWebProfilesClient = (() => {
     const nameAria = nameBusy ? text("action.disabledAria", { label: openLabel, reason: busyReason }) : openLabel;
     const description = typeof profile.description === "string" ? profile.description : "";
     const statusLines = secondaryLines(profile, now);
+    const host = typeof profile.host === "string" && profile.host !== "" ? profile.host : "127.0.0.1";
+    const hostAvailable = profile.hostAvailable !== false;
     const nameNode = nameClickable ? (0, import_react10.createElement)("button", {
       type: "button",
       className: "wp-name-btn wp-control",
@@ -1771,7 +2000,15 @@ var DshWebProfilesClient = (() => {
         nameNode,
         builtin ? (0, import_react10.createElement)("span", { className: "wp-badge" }, text("builtin")) : null
       ),
-      (0, import_react10.createElement)("span", { className: "wp-row-port" }, String(profile.port)),
+      (0, import_react10.createElement)(
+        "span",
+        { className: "wp-row-port" },
+        (0, import_react10.createElement)("span", { className: "wp-row-port-number" }, String(profile.port)),
+        (0, import_react10.createElement)("span", {
+          className: `wp-row-host${hostAvailable ? "" : " wp-row-host--warn"}`,
+          title: hostAvailable ? host : text("status.hostUnavailable")
+        }, host)
+      ),
       (0, import_react10.createElement)(
         "div",
         { className: "wp-status-cell" },
@@ -1823,6 +2060,7 @@ var DshWebProfilesClient = (() => {
           pending: busy,
           onEdit: (trigger) => onEdit(profile, trigger),
           onLogs: (trigger) => onLogs(profile, trigger),
+          onCopyAddress: () => onCopyAddress(profile),
           onDelete: (trigger) => onDelete(profile, trigger)
         })
       )
@@ -1868,6 +2106,23 @@ var DshWebProfilesClient = (() => {
         command: view.command,
         returnTo
       });
+    }
+    async function copyAddress(profile) {
+      const result = await store.accessUrl(profile.name);
+      if (result === null) return;
+      const url = result?.url;
+      if (typeof url !== "string" || url.length === 0) {
+        store.notify({ key: "status.urlUnavailable", tone: "error" });
+        return;
+      }
+      let copied = false;
+      try {
+        copied = await copyText(url);
+      } catch {
+        copied = false;
+      }
+      if (copied) store.notify({ key: "toast.accessUrlCopied" });
+      else store.notify({ key: "toast.accessUrlCopyFailed", tone: "error" });
     }
     let body;
     if (profiles.length === 0) {
@@ -1918,6 +2173,7 @@ var DshWebProfilesClient = (() => {
               text,
               store,
               onCopy: openCopy,
+              onCopyAddress: copyAddress,
               onEdit: openEdit,
               onLogs: openLogs,
               onDelete: openDelete
@@ -2029,7 +2285,7 @@ var DshWebProfilesClient = (() => {
   }
 
   // client/src/styles.css
-  var styles_default = ".wp-root {\n  height: 100%;\n  overflow-y: auto;\n  box-sizing: border-box;\n  background: var(--dsw-alias-bg-base, Canvas);\n  color: var(--dsw-alias-label-primary, CanvasText);\n  font-family: inherit;\n  font-size: 14px;\n  line-height: 1.5;\n  -webkit-font-smoothing: antialiased;\n}\n\n.wp-root *,\n.wp-dialog-layer *,\n.wp-drawer-layer *,\n.wp-menu,\n.wp-menu *,\n.wp-toast-region,\n.wp-toast-region * {\n  box-sizing: border-box;\n}\n\n.wp-dialog-layer,\n.wp-drawer-layer,\n.wp-menu,\n.wp-toast-region {\n  font-family: inherit;\n  font-size: 14px;\n  line-height: 1.5;\n  color: var(--dsw-alias-label-primary, CanvasText);\n  -webkit-font-smoothing: antialiased;\n}\n\n.wp-shell {\n  width: 100%;\n  max-width: 1184px;\n  margin: 0 auto;\n  padding: 42px 48px 32px;\n}\n\n.wp-head {\n  display: flex;\n  align-items: flex-start;\n  justify-content: space-between;\n  gap: 24px;\n  margin-bottom: 24px;\n}\n\n.wp-title {\n  margin: 0;\n  color: var(--dsw-alias-label-primary, CanvasText);\n  font-size: 28px;\n  font-weight: 600;\n  line-height: 1.2;\n  letter-spacing: -0.025em;\n}\n\n/* Buttons */\n\n.wp-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  height: 32px;\n  padding: 0 12px;\n  border: 1px solid transparent;\n  border-radius: 8px;\n  background: transparent;\n  color: var(--dsw-alias-label-primary, CanvasText);\n  font: inherit;\n  font-size: 12px;\n  font-weight: 600;\n  line-height: 1;\n  white-space: nowrap;\n  cursor: pointer;\n  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;\n}\n\n.wp-btn svg {\n  width: 14px;\n  height: 14px;\n  flex: none;\n}\n\n.wp-btn--primary {\n  border-color: transparent;\n  background: var(--dsw-alias-button-primary-fill, var(--dsw-alias-label-primary, #111));\n  color: var(--dsw-alias-label-primary-foreground, var(--dsw-alias-bg-base, #fff));\n}\n\n.wp-btn--primary:hover:not(:disabled) {\n  background: var(--dsw-alias-button-primary-hover, var(--dsw-alias-label-primary, #111));\n}\n\n.wp-btn--secondary {\n  border-color: var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.3));\n  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, #fff)));\n  color: var(--dsw-alias-label-primary, CanvasText);\n}\n\n.wp-btn--secondary:hover:not(:disabled) {\n  background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-3, var(--dsw-alias-bg-layer-2, #ddd)));\n}\n\n.wp-btn--danger {\n  border-color: transparent;\n  background: var(--dsw-alias-state-error-primary, #b42318);\n  color: var(--dsw-alias-label-on-color, var(--dsw-alias-label-primary-foreground, #fff));\n}\n\n.wp-btn--danger:hover:not(:disabled) {\n  filter: brightness(0.93);\n}\n\n.wp-btn--top {\n  height: 36px;\n  padding: 0 14px;\n  border-radius: 9px;\n  font-size: 13px;\n}\n\n.wp-btn:disabled {\n  opacity: 0.45;\n  cursor: default;\n}\n\n.wp-icon-btn,\n.wp-close-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  padding: 0;\n  border: 0;\n  background: transparent;\n  color: var(--dsw-alias-label-secondary, var(--dsw-alias-label-primary, #61666b));\n  cursor: pointer;\n  flex: none;\n  transition: background-color 0.15s ease, color 0.15s ease;\n}\n\n.wp-icon-btn {\n  width: 30px;\n  height: 30px;\n  border-radius: 8px;\n}\n\n.wp-close-btn {\n  width: 32px;\n  height: 32px;\n  border-radius: 8px;\n}\n\n.wp-icon-btn svg,\n.wp-close-btn svg {\n  width: 16px;\n  height: 16px;\n  flex: none;\n}\n\n.wp-icon-btn:hover:not(:disabled),\n.wp-close-btn:hover:not(:disabled) {\n  background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2, transparent));\n  color: var(--dsw-alias-label-primary, CanvasText);\n}\n\n.wp-icon-btn--primary {\n  background: var(--dsw-alias-button-primary-fill, var(--dsw-alias-label-primary, #111));\n  color: var(--dsw-alias-label-primary-foreground, var(--dsw-alias-bg-base, #fff));\n}\n\n.wp-icon-btn--primary:hover:not(:disabled) {\n  background: var(--dsw-alias-button-primary-hover, var(--dsw-alias-label-primary, #111));\n  color: var(--dsw-alias-label-primary-foreground, var(--dsw-alias-bg-base, #fff));\n}\n\n.wp-icon-btn:disabled,\n.wp-close-btn:disabled {\n  opacity: 0.3;\n  cursor: default;\n}\n\n.wp-control:focus-visible {\n  outline: 2px solid var(--dsw-alias-focus-ring, var(--dsw-alias-link, #2563eb));\n  outline-offset: 2px;\n}\n\n.wp-input.wp-control:focus-visible {\n  outline-offset: 1px;\n}\n\n/* List card */\n\n.wp-card {\n  overflow: hidden;\n  border: 1px solid var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.28));\n  border-radius: 16px;\n  background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, Canvas));\n  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);\n}\n\n.wp-scroll {\n  overflow-x: auto;\n}\n\n.wp-grid {\n  display: grid;\n  grid-template-columns: 170px 56px 170px minmax(0, 1fr) 126px;\n  column-gap: 20px;\n  align-items: center;\n  min-width: 800px;\n}\n\n.wp-list-head {\n  padding: 10px 20px;\n  border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(127, 127, 127, 0.2));\n  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, #fafbfc)));\n  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary, #6b7280));\n  font-size: 11px;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n}\n\n.wp-row {\n  padding: 12px 20px;\n}\n\n.wp-row + .wp-row {\n  border-top: 1px solid var(--dsw-alias-border-l1, rgba(127, 127, 127, 0.16));\n}\n\n.wp-name {\n  display: flex;\n  align-items: center;\n  flex-wrap: wrap;\n  gap: 8px;\n  min-width: 0;\n}\n\n.wp-row-name {\n  color: var(--dsw-alias-label-primary, CanvasText);\n  font-size: 14px;\n  font-weight: 600;\n  letter-spacing: -0.01em;\n  overflow-wrap: anywhere;\n}\n\n.wp-name-btn {\n  display: inline-flex;\n  align-items: center;\n  padding: 0;\n  border: 0;\n  border-radius: 6px;\n  background: transparent;\n  color: inherit;\n  font: inherit;\n  text-align: left;\n  cursor: pointer;\n}\n\n.wp-name-btn:hover:not(:disabled) .wp-row-name {\n  text-decoration: underline;\n}\n\n.wp-name-btn:disabled {\n  opacity: 0.55;\n  cursor: default;\n}\n\n.wp-badge {\n  display: inline-flex;\n  align-items: center;\n  height: 18px;\n  padding: 0 6px;\n  border: 1px solid var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.3));\n  border-radius: 5px;\n  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, #fafbfc)));\n  color: var(--dsw-alias-label-secondary, #61666b);\n  font-size: 11px;\n  font-weight: 500;\n  line-height: 1;\n  white-space: nowrap;\n}\n\n.wp-row-port {\n  color: var(--dsw-alias-label-secondary, #61666b);\n  font-family: var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);\n  font-size: 11.5px;\n  font-variant-numeric: tabular-nums;\n}\n\n.wp-row-desc {\n  min-width: 0;\n  overflow: hidden;\n  color: var(--dsw-alias-label-secondary, #3b424b);\n  font-size: 12.5px;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.wp-row-desc--empty {\n  color: var(--dsw-alias-label-tertiary, #9ca3af);\n}\n\n.wp-status-cell {\n  display: flex;\n  flex-direction: column;\n  align-items: flex-start;\n  gap: 4px;\n  min-width: 0;\n}\n\n.wp-status {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  color: var(--dsw-alias-label-secondary, #61666b);\n  font-size: 12px;\n  white-space: nowrap;\n}\n\n.wp-status--running {\n  color: var(--dsw-alias-state-success-primary, #15803d);\n}\n\n.wp-status--starting {\n  color: var(--dsw-alias-link, #2563eb);\n}\n\n.wp-status--error {\n  color: var(--dsw-alias-state-error-primary, #b42318);\n}\n\n.wp-status--stopping,\n.wp-status--stopped {\n  color: var(--dsw-alias-label-secondary, #61666b);\n}\n\n.wp-dot {\n  display: inline-block;\n  width: 6px;\n  height: 6px;\n  border-radius: 50%;\n  background: var(--dsw-alias-label-tertiary, #a8afb8);\n  flex: none;\n}\n\n.wp-dot--success {\n  background: var(--dsw-alias-state-success-primary, #22c55e);\n}\n\n.wp-dot--error {\n  background: var(--dsw-alias-state-error-primary, #ef4444);\n}\n\n.wp-spinner {\n  display: inline-block;\n  width: 12px;\n  height: 12px;\n  border: 1.5px solid var(--dsw-alias-border-l2, #cdd5e3);\n  border-top-color: var(--dsw-alias-link, #2563eb);\n  border-radius: 50%;\n  flex: none;\n  animation: wp-spin 1.3s linear infinite;\n}\n\n.wp-spinner--muted {\n  border-top-color: var(--dsw-alias-label-secondary, #6b7280);\n}\n\n@keyframes wp-spin {\n  to {\n    transform: rotate(360deg);\n  }\n}\n\n.wp-status-sub {\n  color: var(--dsw-alias-label-tertiary, #6b7280);\n  font-size: 11px;\n  line-height: 1.45;\n  overflow-wrap: anywhere;\n}\n\n.wp-status-sub--warn {\n  color: var(--dsw-alias-state-warn-primary, #8a5a00);\n}\n\n.wp-status-sub--err {\n  color: var(--dsw-alias-state-error-primary, #b42318);\n}\n\n.wp-actions {\n  display: flex;\n  align-items: center;\n  justify-self: end;\n  gap: 2px;\n}\n\n/* Loading, empty, and refresh errors */\n\n.wp-skeleton {\n  display: block;\n  height: 10px;\n  border-radius: 4px;\n  background: var(--dsw-alias-bg-skeleton, var(--dsw-alias-bg-layer-3, var(--dsw-alias-bg-layer-2, #e7eaee)));\n  animation: wp-pulse 1.6s ease-in-out infinite;\n}\n\n.wp-skeleton--name {\n  width: 70%;\n  height: 12px;\n}\n\n.wp-skeleton--port {\n  width: 60%;\n}\n\n.wp-skeleton--status {\n  width: 72%;\n}\n\n.wp-skeleton--desc {\n  width: 82%;\n}\n\n.wp-skeleton--actions {\n  width: 100%;\n  height: 26px;\n  border-radius: 8px;\n}\n\n@keyframes wp-pulse {\n  0%,\n  100% {\n    opacity: 0.45;\n  }\n  50% {\n    opacity: 0.9;\n  }\n}\n\n.wp-state {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 16px;\n  padding: 56px 24px;\n  border: 1px solid var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.28));\n  border-radius: 16px;\n  background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, Canvas));\n  text-align: center;\n}\n\n.wp-state-text {\n  margin: 0;\n  color: var(--dsw-alias-label-secondary, #61666b);\n  font-size: 13px;\n  line-height: 1.6;\n  overflow-wrap: anywhere;\n}\n\n.wp-inline-error {\n  margin-bottom: 12px;\n  padding: 9px 12px;\n  border: 1px solid var(--dsw-alias-state-error-primary, #b42318);\n  border-radius: 9px;\n  color: var(--dsw-alias-state-error-primary, #b42318);\n  font-size: 12px;\n  line-height: 1.5;\n  overflow-wrap: anywhere;\n}\n\n/* Dialogs */\n\n.wp-dialog-layer {\n  position: fixed;\n  inset: 0;\n  z-index: 1100;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 24px;\n  background: rgba(0, 0, 0, 0.32);\n}\n\n.wp-dialog {\n  width: min(560px, 100%);\n  max-height: calc(100vh - 48px);\n  overflow-y: auto;\n  padding: 26px 28px 24px;\n  border: 1px solid var(--dsw-alias-border-l3, var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.25)));\n  border-radius: 18px;\n  background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, Canvas));\n  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.28);\n  outline: none;\n}\n\n.wp-dialog--copy {\n  width: min(660px, 100%);\n}\n\n.wp-dialog--delete {\n  width: min(500px, 100%);\n}\n\n.wp-dialog-head {\n  display: flex;\n  align-items: flex-start;\n  justify-content: space-between;\n  gap: 16px;\n  margin-bottom: 8px;\n}\n\n.wp-dialog--copy .wp-dialog-head {\n  margin-bottom: 6px;\n}\n\n.wp-dialog--delete .wp-dialog-head {\n  margin-bottom: 4px;\n}\n\n.wp-dialog-head .wp-close-btn {\n  margin: -4px -8px 0 0;\n}\n\n.wp-dialog-title {\n  margin: 0;\n  color: var(--dsw-alias-label-primary, CanvasText);\n  font-size: 20px;\n  font-weight: 600;\n  line-height: 1.3;\n  letter-spacing: -0.02em;\n}\n\n.wp-dialog-sub {\n  margin: 4px 0 0;\n  color: var(--dsw-alias-label-secondary, #61666b);\n  font-size: 12.5px;\n  line-height: 1.5;\n}\n\n.wp-field {\n  display: flex;\n  flex-direction: column;\n  gap: 7px;\n  margin-bottom: 18px;\n}\n\n.wp-field label {\n  color: var(--dsw-alias-label-primary, CanvasText);\n  font-size: 12.5px;\n  font-weight: 600;\n}\n\n.wp-input {\n  width: 100%;\n  height: 40px;\n  padding: 0 12px;\n  border: 1px solid var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.3));\n  border-radius: 9px;\n  background: var(--dsw-alias-bg-base, Canvas);\n  color: var(--dsw-alias-label-primary, CanvasText);\n  font: inherit;\n  font-size: 13px;\n  outline: none;\n}\n\n.wp-input:focus {\n  border-color: var(--dsw-alias-link, #2563eb);\n}\n\n.wp-input:read-only {\n  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, #f7f8fa)));\n  color: var(--dsw-alias-label-secondary, #61666b);\n}\n\n.wp-port-row {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n}\n\n.wp-port-row .wp-input {\n  flex: 1;\n  min-width: 0;\n  font-variant-numeric: tabular-nums;\n}\n\n.wp-form-error {\n  margin: 0 0 14px;\n  color: var(--dsw-alias-state-error-primary, #b42318);\n  font-size: 12px;\n  line-height: 1.5;\n  overflow-wrap: anywhere;\n}\n\n.wp-dialog-foot {\n  display: flex;\n  align-items: center;\n  justify-content: flex-end;\n  gap: 16px;\n  padding-top: 4px;\n}\n\n.wp-dialog-actions {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  flex: none;\n}\n\n.wp-dialog-actions .wp-btn {\n  height: 34px;\n  padding: 0 14px;\n  border-radius: 8px;\n  font-size: 12.5px;\n}\n\n.wp-danger-icon {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  width: 40px;\n  height: 40px;\n  margin-bottom: 14px;\n  border-radius: 10px;\n  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #b42318) 10%, transparent);\n  color: var(--dsw-alias-state-error-primary, #b42318);\n}\n\n.wp-danger-icon svg {\n  width: 21px;\n  height: 21px;\n}\n\n.wp-delete-title {\n  font-size: 19px;\n  line-height: 1.4;\n  letter-spacing: -0.01em;\n}\n\n.wp-delete-meta {\n  margin: 6px 0 0;\n  color: var(--dsw-alias-label-secondary, #61666b);\n  font-size: 12px;\n}\n\n.wp-delete-desc {\n  margin: 14px 0 16px;\n  color: var(--dsw-alias-label-secondary, #3b424b);\n  font-size: 12.5px;\n  line-height: 1.65;\n  overflow-wrap: anywhere;\n}\n\n.wp-delete-desc code {\n  padding: 1px 4px;\n  border-radius: 4px;\n  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, #f4f5f7)));\n  color: var(--dsw-alias-label-primary, CanvasText);\n  font-family: var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);\n  font-size: 11.5px;\n}\n\n.wp-code-block {\n  position: relative;\n  margin: 18px 0 16px;\n  padding: 14px 46px 14px 16px;\n  overflow-x: auto;\n  border: 1px solid var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.3));\n  border-radius: 10px;\n  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, #f7f8fa)));\n}\n\n.wp-code {\n  margin: 0;\n  color: var(--dsw-alias-label-primary, CanvasText);\n  font-family: var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);\n  font-size: 11.5px;\n  line-height: 1.7;\n  white-space: pre-wrap;\n  overflow-wrap: anywhere;\n}\n\n.wp-code-copy {\n  position: absolute;\n  top: 8px;\n  right: 8px;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 30px;\n  height: 30px;\n  padding: 0;\n  border: 1px solid var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.3));\n  border-radius: 7px;\n  background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, #fff));\n  color: var(--dsw-alias-label-secondary, #61666b);\n  cursor: pointer;\n}\n\n.wp-code-copy svg {\n  width: 15px;\n  height: 15px;\n}\n\n.wp-code-copy:hover:not(:disabled) {\n  background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2, transparent));\n  color: var(--dsw-alias-label-primary, CanvasText);\n}\n\n.wp-code-copy:disabled {\n  opacity: 0.45;\n  cursor: default;\n}\n\n/* Logs drawer */\n\n.wp-drawer-layer {\n  position: fixed;\n  inset: 0;\n  z-index: 1200;\n  background: rgba(0, 0, 0, 0.22);\n}\n\n.wp-drawer {\n  position: absolute;\n  top: 0;\n  right: 0;\n  bottom: 0;\n  display: flex;\n  flex-direction: column;\n  width: 520px;\n  max-width: calc(100vw - 24px);\n  border-left: 1px solid var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.3));\n  background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, Canvas));\n  box-shadow: -24px 0 70px rgba(0, 0, 0, 0.18);\n  outline: none;\n}\n\n.wp-drawer-head {\n  display: flex;\n  align-items: flex-start;\n  justify-content: space-between;\n  gap: 16px;\n  padding: 22px 22px 15px;\n  border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(127, 127, 127, 0.2));\n}\n\n.wp-drawer-head .wp-close-btn {\n  margin: -2px -6px 0 0;\n}\n\n.wp-drawer-title {\n  margin: 0;\n  color: var(--dsw-alias-label-primary, CanvasText);\n  font-size: 20px;\n  font-weight: 600;\n  line-height: 1.3;\n  letter-spacing: -0.02em;\n  overflow-wrap: anywhere;\n}\n\n.wp-drawer-meta {\n  display: flex;\n  align-items: center;\n  flex-wrap: wrap;\n  gap: 6px;\n  margin-top: 7px;\n  color: var(--dsw-alias-label-secondary, #61666b);\n  font-size: 12px;\n}\n\n.wp-drawer-sep {\n  color: var(--dsw-alias-label-tertiary, #9ca3af);\n}\n\n.wp-log-wrap {\n  display: flex;\n  flex: 1;\n  flex-direction: column;\n  gap: 10px;\n  min-height: 0;\n  padding: 16px 22px;\n}\n\n.wp-log {\n  flex: 1;\n  min-height: 0;\n  margin: 0;\n  padding: 12px 14px;\n  overflow: auto;\n  border: 1px solid var(--dsw-alias-border-l1, rgba(127, 127, 127, 0.2));\n  border-radius: 12px;\n  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, #fafbfc)));\n  color: var(--dsw-alias-label-primary, CanvasText);\n  font-family: var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);\n  font-size: 11px;\n  line-height: 1.75;\n  white-space: pre-wrap;\n  overflow-wrap: anywhere;\n  tab-size: 4;\n}\n\n.wp-log:focus-visible {\n  outline: 2px solid var(--dsw-alias-focus-ring, var(--dsw-alias-link, #2563eb));\n  outline-offset: 1px;\n}\n\n.wp-log--empty {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  color: var(--dsw-alias-label-tertiary, #9ca3af);\n  font-family: inherit;\n  font-size: 12.5px;\n  line-height: 1.5;\n  text-align: center;\n  white-space: normal;\n}\n\n.wp-log-error {\n  margin: 0;\n  color: var(--dsw-alias-state-error-primary, #b42318);\n  font-size: 12px;\n  line-height: 1.5;\n  overflow-wrap: anywhere;\n}\n\n/* More menu */\n\n.wp-menu {\n  position: fixed;\n  z-index: 1400;\n  display: flex;\n  flex-direction: column;\n  gap: 1px;\n  min-width: 188px;\n  padding: 6px;\n  border: 1px solid var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.3));\n  border-radius: 10px;\n  background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, Canvas));\n  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);\n}\n\n.wp-menu-item {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  width: 100%;\n  height: 32px;\n  padding: 0 8px;\n  border: 0;\n  border-radius: 6px;\n  background: transparent;\n  color: var(--dsw-alias-label-primary, CanvasText);\n  font: inherit;\n  font-size: 12.5px;\n  text-align: left;\n  white-space: nowrap;\n  cursor: pointer;\n}\n\n.wp-menu-item svg {\n  width: 15px;\n  height: 15px;\n  flex: none;\n  color: var(--dsw-alias-label-secondary, #61666b);\n}\n\n.wp-menu-item:hover,\n.wp-menu-item:focus-visible {\n  background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2, transparent));\n}\n\n.wp-menu-item:focus-visible {\n  outline: 2px solid var(--dsw-alias-focus-ring, var(--dsw-alias-link, #2563eb));\n  outline-offset: -2px;\n}\n\n.wp-menu-item--danger {\n  color: var(--dsw-alias-state-error-primary, #b42318);\n}\n\n.wp-menu-item--danger svg {\n  color: inherit;\n}\n\n.wp-menu-item[aria-disabled='true'] {\n  color: var(--dsw-alias-label-tertiary, #9ca3af);\n  opacity: 0.7;\n  cursor: default;\n}\n\n.wp-menu-item[aria-disabled='true']:hover {\n  background: transparent;\n}\n\n.wp-menu-item[aria-disabled='true'] svg {\n  color: inherit;\n}\n\n/* Toast */\n\n.wp-toast-region {\n  position: fixed;\n  right: 20px;\n  bottom: 20px;\n  z-index: 1500;\n  display: flex;\n  flex-direction: column;\n  align-items: flex-end;\n  gap: 8px;\n  pointer-events: none;\n}\n\n.wp-toast {\n  max-width: 380px;\n  padding: 10px 14px;\n  border: 1px solid var(--dsw-alias-border-l3, var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.3)));\n  border-radius: 10px;\n  background: var(--dsw-alias-bg-layer-3, var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, Canvas)));\n  color: var(--dsw-alias-label-primary, CanvasText);\n  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);\n  font-size: 12.5px;\n  line-height: 1.5;\n  overflow-wrap: anywhere;\n  animation: wp-toast-in 0.16s ease-out;\n}\n\n.wp-toast--long {\n  max-width: min(560px, calc(100vw - 40px));\n}\n\n.wp-toast[data-tone='error'] {\n  border-color: var(--dsw-alias-state-error-primary, #b42318);\n}\n\n@keyframes wp-toast-in {\n  from {\n    opacity: 0;\n    transform: translateY(4px);\n  }\n  to {\n    opacity: 1;\n    transform: translateY(0);\n  }\n}\n\n/* Sidebar count */\n\n.wp-nav-count {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  height: 18px;\n  min-width: 20px;\n  padding: 0 6px;\n  border: 1px solid var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.3));\n  border-radius: 999px;\n  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, #fff)));\n  color: var(--dsw-alias-link, #2563eb);\n  font-size: 11px;\n  line-height: 1;\n  font-variant-numeric: tabular-nums;\n}\n\n.wp-nav-count:not([data-wide]) {\n  height: 14px;\n  min-width: 14px;\n  padding: 0 3px;\n  border-color: transparent;\n  background: var(--dsw-alias-state-business-primary, var(--dsw-alias-link, #2563eb));\n  color: var(--dsw-alias-label-on-color, var(--dsw-alias-label-primary-foreground, #fff));\n  font-size: 10px;\n  line-height: 14px;\n}\n\n.wp-visually-hidden {\n  position: absolute;\n  width: 1px;\n  height: 1px;\n  overflow: hidden;\n  clip-path: inset(50%);\n  white-space: nowrap;\n}\n\n@media (max-width: 900px) {\n  .wp-shell {\n    padding: 24px 20px;\n  }\n\n  .wp-head {\n    flex-wrap: wrap;\n    gap: 16px;\n  }\n}\n\n@media (max-width: 640px) {\n  .wp-shell {\n    padding: 20px 14px;\n  }\n\n  .wp-title {\n    font-size: 24px;\n  }\n\n  .wp-dialog-layer {\n    padding: 12px;\n  }\n\n  .wp-dialog {\n    max-height: calc(100vh - 24px);\n    padding: 22px 18px 20px;\n    border-radius: 14px;\n  }\n\n  .wp-drawer {\n    width: 100%;\n    max-width: 100%;\n    border-left: 0;\n  }\n\n  .wp-log-wrap {\n    padding: 12px 16px;\n  }\n\n  .wp-dialog-actions {\n    flex-wrap: wrap;\n    justify-content: flex-end;\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .wp-spinner,\n  .wp-skeleton,\n  .wp-toast {\n    animation: none;\n  }\n\n  .wp-btn,\n  .wp-icon-btn,\n  .wp-close-btn,\n  .wp-menu-item {\n    transition: none;\n  }\n}\n";
+  var styles_default = ".wp-root {\n  height: 100%;\n  overflow-y: auto;\n  box-sizing: border-box;\n  background: var(--dsw-alias-bg-base, Canvas);\n  color: var(--dsw-alias-label-primary, CanvasText);\n  font-family: inherit;\n  font-size: 14px;\n  line-height: 1.5;\n  -webkit-font-smoothing: antialiased;\n}\n\n.wp-root *,\n.wp-dialog-layer *,\n.wp-drawer-layer *,\n.wp-menu,\n.wp-menu *,\n.wp-toast-region,\n.wp-toast-region * {\n  box-sizing: border-box;\n}\n\n.wp-dialog-layer,\n.wp-drawer-layer,\n.wp-menu,\n.wp-toast-region {\n  font-family: inherit;\n  font-size: 14px;\n  line-height: 1.5;\n  color: var(--dsw-alias-label-primary, CanvasText);\n  -webkit-font-smoothing: antialiased;\n}\n\n.wp-shell {\n  width: 100%;\n  max-width: 1184px;\n  margin: 0 auto;\n  padding: 42px 48px 32px;\n}\n\n.wp-head {\n  display: flex;\n  align-items: flex-start;\n  justify-content: space-between;\n  gap: 24px;\n  margin-bottom: 24px;\n}\n\n.wp-title {\n  margin: 0;\n  color: var(--dsw-alias-label-primary, CanvasText);\n  font-size: 28px;\n  font-weight: 600;\n  line-height: 1.2;\n  letter-spacing: -0.025em;\n}\n\n/* Buttons */\n\n.wp-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  height: 32px;\n  padding: 0 12px;\n  border: 1px solid transparent;\n  border-radius: 8px;\n  background: transparent;\n  color: var(--dsw-alias-label-primary, CanvasText);\n  font: inherit;\n  font-size: 12px;\n  font-weight: 600;\n  line-height: 1;\n  white-space: nowrap;\n  cursor: pointer;\n  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;\n}\n\n.wp-btn svg {\n  width: 14px;\n  height: 14px;\n  flex: none;\n}\n\n.wp-btn--primary {\n  border-color: transparent;\n  background: var(--dsw-alias-button-primary-fill, var(--dsw-alias-label-primary, #111));\n  color: var(--dsw-alias-label-primary-foreground, var(--dsw-alias-bg-base, #fff));\n}\n\n.wp-btn--primary:hover:not(:disabled) {\n  background: var(--dsw-alias-button-primary-hover, var(--dsw-alias-label-primary, #111));\n}\n\n.wp-btn--secondary {\n  border-color: var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.3));\n  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, #fff)));\n  color: var(--dsw-alias-label-primary, CanvasText);\n}\n\n.wp-btn--secondary:hover:not(:disabled) {\n  background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-3, var(--dsw-alias-bg-layer-2, #ddd)));\n}\n\n.wp-btn--danger {\n  border-color: transparent;\n  background: var(--dsw-alias-state-error-primary, #b42318);\n  color: var(--dsw-alias-label-on-color, var(--dsw-alias-label-primary-foreground, #fff));\n}\n\n.wp-btn--danger:hover:not(:disabled) {\n  filter: brightness(0.93);\n}\n\n.wp-btn--top {\n  height: 36px;\n  padding: 0 14px;\n  border-radius: 9px;\n  font-size: 13px;\n}\n\n.wp-btn:disabled {\n  opacity: 0.45;\n  cursor: default;\n}\n\n.wp-icon-btn,\n.wp-close-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  padding: 0;\n  border: 0;\n  background: transparent;\n  color: var(--dsw-alias-label-secondary, var(--dsw-alias-label-primary, #61666b));\n  cursor: pointer;\n  flex: none;\n  transition: background-color 0.15s ease, color 0.15s ease;\n}\n\n.wp-icon-btn {\n  width: 30px;\n  height: 30px;\n  border-radius: 8px;\n}\n\n.wp-close-btn {\n  width: 32px;\n  height: 32px;\n  border-radius: 8px;\n}\n\n.wp-icon-btn svg,\n.wp-close-btn svg {\n  width: 16px;\n  height: 16px;\n  flex: none;\n}\n\n.wp-icon-btn:hover:not(:disabled),\n.wp-close-btn:hover:not(:disabled) {\n  background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2, transparent));\n  color: var(--dsw-alias-label-primary, CanvasText);\n}\n\n.wp-icon-btn--primary {\n  background: var(--dsw-alias-button-primary-fill, var(--dsw-alias-label-primary, #111));\n  color: var(--dsw-alias-label-primary-foreground, var(--dsw-alias-bg-base, #fff));\n}\n\n.wp-icon-btn--primary:hover:not(:disabled) {\n  background: var(--dsw-alias-button-primary-hover, var(--dsw-alias-label-primary, #111));\n  color: var(--dsw-alias-label-primary-foreground, var(--dsw-alias-bg-base, #fff));\n}\n\n.wp-icon-btn:disabled,\n.wp-close-btn:disabled {\n  opacity: 0.3;\n  cursor: default;\n}\n\n.wp-control:focus-visible {\n  outline: 2px solid var(--dsw-alias-focus-ring, var(--dsw-alias-link, #2563eb));\n  outline-offset: 2px;\n}\n\n.wp-input.wp-control:focus-visible {\n  outline-offset: 1px;\n}\n\n/* List card */\n\n.wp-card {\n  overflow: hidden;\n  border: 1px solid var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.28));\n  border-radius: 16px;\n  background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, Canvas));\n  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);\n}\n\n.wp-scroll {\n  overflow-x: auto;\n}\n\n.wp-grid {\n  display: grid;\n  grid-template-columns: 170px 112px 170px minmax(0, 1fr) 126px;\n  column-gap: 20px;\n  align-items: center;\n  min-width: 840px;\n}\n\n.wp-list-head {\n  padding: 10px 20px;\n  border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(127, 127, 127, 0.2));\n  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, #fafbfc)));\n  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary, #6b7280));\n  font-size: 11px;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n}\n\n.wp-row {\n  padding: 12px 20px;\n}\n\n.wp-row + .wp-row {\n  border-top: 1px solid var(--dsw-alias-border-l1, rgba(127, 127, 127, 0.16));\n}\n\n.wp-name {\n  display: flex;\n  align-items: center;\n  flex-wrap: wrap;\n  gap: 8px;\n  min-width: 0;\n}\n\n.wp-row-name {\n  color: var(--dsw-alias-label-primary, CanvasText);\n  font-size: 14px;\n  font-weight: 600;\n  letter-spacing: -0.01em;\n  overflow-wrap: anywhere;\n}\n\n.wp-name-btn {\n  display: inline-flex;\n  align-items: center;\n  padding: 0;\n  border: 0;\n  border-radius: 6px;\n  background: transparent;\n  color: inherit;\n  font: inherit;\n  text-align: left;\n  cursor: pointer;\n}\n\n.wp-name-btn:hover:not(:disabled) .wp-row-name {\n  text-decoration: underline;\n}\n\n.wp-name-btn:disabled {\n  opacity: 0.55;\n  cursor: default;\n}\n\n.wp-badge {\n  display: inline-flex;\n  align-items: center;\n  height: 18px;\n  padding: 0 6px;\n  border: 1px solid var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.3));\n  border-radius: 5px;\n  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, #fafbfc)));\n  color: var(--dsw-alias-label-secondary, #61666b);\n  font-size: 11px;\n  font-weight: 500;\n  line-height: 1;\n  white-space: nowrap;\n}\n\n.wp-row-port {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  min-width: 0;\n  color: var(--dsw-alias-label-secondary, #61666b);\n  font-family: var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);\n  font-size: 11.5px;\n  font-variant-numeric: tabular-nums;\n}\n\n.wp-row-host {\n  color: var(--dsw-alias-label-tertiary, #9ca3af);\n  font-size: 10.5px;\n  line-height: 1.35;\n  overflow-wrap: anywhere;\n}\n\n.wp-row-host--warn {\n  color: var(--dsw-alias-state-warn-primary, #8a5a00);\n}\n\n.wp-row-desc {\n  min-width: 0;\n  overflow: hidden;\n  color: var(--dsw-alias-label-secondary, #3b424b);\n  font-size: 12.5px;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.wp-row-desc--empty {\n  color: var(--dsw-alias-label-tertiary, #9ca3af);\n}\n\n.wp-status-cell {\n  display: flex;\n  flex-direction: column;\n  align-items: flex-start;\n  gap: 4px;\n  min-width: 0;\n}\n\n.wp-status {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  color: var(--dsw-alias-label-secondary, #61666b);\n  font-size: 12px;\n  white-space: nowrap;\n}\n\n.wp-status--running {\n  color: var(--dsw-alias-state-success-primary, #15803d);\n}\n\n.wp-status--starting {\n  color: var(--dsw-alias-link, #2563eb);\n}\n\n.wp-status--error {\n  color: var(--dsw-alias-state-error-primary, #b42318);\n}\n\n.wp-status--stopping,\n.wp-status--stopped {\n  color: var(--dsw-alias-label-secondary, #61666b);\n}\n\n.wp-dot {\n  display: inline-block;\n  width: 6px;\n  height: 6px;\n  border-radius: 50%;\n  background: var(--dsw-alias-label-tertiary, #a8afb8);\n  flex: none;\n}\n\n.wp-dot--success {\n  background: var(--dsw-alias-state-success-primary, #22c55e);\n}\n\n.wp-dot--error {\n  background: var(--dsw-alias-state-error-primary, #ef4444);\n}\n\n.wp-spinner {\n  display: inline-block;\n  width: 12px;\n  height: 12px;\n  border: 1.5px solid var(--dsw-alias-border-l2, #cdd5e3);\n  border-top-color: var(--dsw-alias-link, #2563eb);\n  border-radius: 50%;\n  flex: none;\n  animation: wp-spin 1.3s linear infinite;\n}\n\n.wp-spinner--muted {\n  border-top-color: var(--dsw-alias-label-secondary, #6b7280);\n}\n\n@keyframes wp-spin {\n  to {\n    transform: rotate(360deg);\n  }\n}\n\n.wp-status-sub {\n  color: var(--dsw-alias-label-tertiary, #6b7280);\n  font-size: 11px;\n  line-height: 1.45;\n  overflow-wrap: anywhere;\n}\n\n.wp-status-sub--warn {\n  color: var(--dsw-alias-state-warn-primary, #8a5a00);\n}\n\n.wp-status-sub--err {\n  color: var(--dsw-alias-state-error-primary, #b42318);\n}\n\n.wp-actions {\n  display: flex;\n  align-items: center;\n  justify-self: end;\n  gap: 2px;\n}\n\n/* Loading, empty, and refresh errors */\n\n.wp-skeleton {\n  display: block;\n  height: 10px;\n  border-radius: 4px;\n  background: var(--dsw-alias-bg-skeleton, var(--dsw-alias-bg-layer-3, var(--dsw-alias-bg-layer-2, #e7eaee)));\n  animation: wp-pulse 1.6s ease-in-out infinite;\n}\n\n.wp-skeleton--name {\n  width: 70%;\n  height: 12px;\n}\n\n.wp-skeleton--port {\n  width: 60%;\n}\n\n.wp-skeleton--status {\n  width: 72%;\n}\n\n.wp-skeleton--desc {\n  width: 82%;\n}\n\n.wp-skeleton--actions {\n  width: 100%;\n  height: 26px;\n  border-radius: 8px;\n}\n\n@keyframes wp-pulse {\n  0%,\n  100% {\n    opacity: 0.45;\n  }\n  50% {\n    opacity: 0.9;\n  }\n}\n\n.wp-state {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 16px;\n  padding: 56px 24px;\n  border: 1px solid var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.28));\n  border-radius: 16px;\n  background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, Canvas));\n  text-align: center;\n}\n\n.wp-state-text {\n  margin: 0;\n  color: var(--dsw-alias-label-secondary, #61666b);\n  font-size: 13px;\n  line-height: 1.6;\n  overflow-wrap: anywhere;\n}\n\n.wp-inline-error {\n  margin-bottom: 12px;\n  padding: 9px 12px;\n  border: 1px solid var(--dsw-alias-state-error-primary, #b42318);\n  border-radius: 9px;\n  color: var(--dsw-alias-state-error-primary, #b42318);\n  font-size: 12px;\n  line-height: 1.5;\n  overflow-wrap: anywhere;\n}\n\n/* Dialogs */\n\n.wp-dialog-layer {\n  position: fixed;\n  inset: 0;\n  z-index: 1100;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 24px;\n  background: rgba(0, 0, 0, 0.32);\n}\n\n.wp-dialog {\n  width: min(560px, 100%);\n  max-height: calc(100vh - 48px);\n  overflow-y: auto;\n  padding: 26px 28px 24px;\n  border: 1px solid var(--dsw-alias-border-l3, var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.25)));\n  border-radius: 18px;\n  background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, Canvas));\n  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.28);\n  outline: none;\n}\n\n.wp-dialog--copy {\n  width: min(660px, 100%);\n}\n\n.wp-dialog--delete {\n  width: min(500px, 100%);\n}\n\n.wp-dialog-head {\n  display: flex;\n  align-items: flex-start;\n  justify-content: space-between;\n  gap: 16px;\n  margin-bottom: 8px;\n}\n\n.wp-dialog--copy .wp-dialog-head {\n  margin-bottom: 6px;\n}\n\n.wp-dialog--delete .wp-dialog-head {\n  margin-bottom: 4px;\n}\n\n.wp-dialog-head .wp-close-btn {\n  margin: -4px -8px 0 0;\n}\n\n.wp-dialog-title {\n  margin: 0;\n  color: var(--dsw-alias-label-primary, CanvasText);\n  font-size: 20px;\n  font-weight: 600;\n  line-height: 1.3;\n  letter-spacing: -0.02em;\n}\n\n.wp-dialog-sub {\n  margin: 4px 0 0;\n  color: var(--dsw-alias-label-secondary, #61666b);\n  font-size: 12.5px;\n  line-height: 1.5;\n}\n\n.wp-field {\n  display: flex;\n  flex-direction: column;\n  gap: 7px;\n  margin-bottom: 18px;\n}\n\n.wp-field label {\n  color: var(--dsw-alias-label-primary, CanvasText);\n  font-size: 12.5px;\n  font-weight: 600;\n}\n\n.wp-input {\n  width: 100%;\n  height: 40px;\n  padding: 0 12px;\n  border: 1px solid var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.3));\n  border-radius: 9px;\n  background: var(--dsw-alias-bg-base, Canvas);\n  color: var(--dsw-alias-label-primary, CanvasText);\n  font: inherit;\n  font-size: 13px;\n  outline: none;\n}\n\n.wp-input:focus {\n  border-color: var(--dsw-alias-link, #2563eb);\n}\n\n.wp-input:read-only {\n  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, #f7f8fa)));\n  color: var(--dsw-alias-label-secondary, #61666b);\n}\n\n.wp-field legend {\n  padding: 0;\n  color: var(--dsw-alias-label-primary, CanvasText);\n  font-size: 12.5px;\n  font-weight: 600;\n}\n\n.wp-access-fieldset {\n  min-width: 0;\n  padding: 0;\n  border: 0;\n}\n\n.wp-access-options {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 8px 20px;\n}\n\n.wp-field .wp-radio {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  color: var(--dsw-alias-label-secondary, #3b424b);\n  font-size: 12.5px;\n  font-weight: 500;\n  cursor: pointer;\n}\n\n.wp-field .wp-radio input {\n  width: 14px;\n  height: 14px;\n  margin: 0;\n  accent-color: var(--dsw-alias-link, #2563eb);\n}\n\n.wp-access-options .wp-radio--disabled {\n  opacity: 0.55;\n  cursor: default;\n}\n\n.wp-field-hint {\n  margin: 0;\n  color: var(--dsw-alias-label-tertiary, #6b7280);\n  font-size: 11.5px;\n  line-height: 1.6;\n}\n\n.wp-field-hint--warn {\n  color: var(--dsw-alias-state-warn-primary, #8a5a00);\n}\n\n.wp-access-warning {\n  margin: 0;\n  padding: 9px 11px;\n  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary, #8a5a00) 30%, transparent);\n  border-radius: 8px;\n  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #8a5a00) 8%, transparent);\n  color: var(--dsw-alias-label-secondary, #3b424b);\n  font-size: 11.5px;\n  line-height: 1.6;\n}\n\n.wp-link-btn {\n  padding: 0;\n  border: 0;\n  background: transparent;\n  color: var(--dsw-alias-link, #2563eb);\n  font: inherit;\n  text-decoration: underline;\n  cursor: pointer;\n}\n\n.wp-port-row {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n}\n\n.wp-port-row .wp-input {\n  flex: 1;\n  min-width: 0;\n  font-variant-numeric: tabular-nums;\n}\n\n.wp-form-error {\n  margin: 0 0 14px;\n  color: var(--dsw-alias-state-error-primary, #b42318);\n  font-size: 12px;\n  line-height: 1.5;\n  overflow-wrap: anywhere;\n}\n\n.wp-dialog-foot {\n  display: flex;\n  align-items: center;\n  justify-content: flex-end;\n  gap: 16px;\n  padding-top: 4px;\n}\n\n.wp-dialog-actions {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  flex: none;\n}\n\n.wp-dialog-actions .wp-btn {\n  height: 34px;\n  padding: 0 14px;\n  border-radius: 8px;\n  font-size: 12.5px;\n}\n\n.wp-danger-icon {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  width: 40px;\n  height: 40px;\n  margin-bottom: 14px;\n  border-radius: 10px;\n  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #b42318) 10%, transparent);\n  color: var(--dsw-alias-state-error-primary, #b42318);\n}\n\n.wp-danger-icon svg {\n  width: 21px;\n  height: 21px;\n}\n\n.wp-delete-title {\n  font-size: 19px;\n  line-height: 1.4;\n  letter-spacing: -0.01em;\n}\n\n.wp-delete-meta {\n  margin: 6px 0 0;\n  color: var(--dsw-alias-label-secondary, #61666b);\n  font-size: 12px;\n}\n\n.wp-delete-desc {\n  margin: 14px 0 16px;\n  color: var(--dsw-alias-label-secondary, #3b424b);\n  font-size: 12.5px;\n  line-height: 1.65;\n  overflow-wrap: anywhere;\n}\n\n.wp-delete-desc code {\n  padding: 1px 4px;\n  border-radius: 4px;\n  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, #f4f5f7)));\n  color: var(--dsw-alias-label-primary, CanvasText);\n  font-family: var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);\n  font-size: 11.5px;\n}\n\n.wp-code-block {\n  position: relative;\n  margin: 18px 0 16px;\n  padding: 14px 46px 14px 16px;\n  overflow-x: auto;\n  border: 1px solid var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.3));\n  border-radius: 10px;\n  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, #f7f8fa)));\n}\n\n.wp-code {\n  margin: 0;\n  color: var(--dsw-alias-label-primary, CanvasText);\n  font-family: var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);\n  font-size: 11.5px;\n  line-height: 1.7;\n  white-space: pre-wrap;\n  overflow-wrap: anywhere;\n}\n\n.wp-code-copy {\n  position: absolute;\n  top: 8px;\n  right: 8px;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 30px;\n  height: 30px;\n  padding: 0;\n  border: 1px solid var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.3));\n  border-radius: 7px;\n  background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, #fff));\n  color: var(--dsw-alias-label-secondary, #61666b);\n  cursor: pointer;\n}\n\n.wp-code-copy svg {\n  width: 15px;\n  height: 15px;\n}\n\n.wp-code-copy:hover:not(:disabled) {\n  background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2, transparent));\n  color: var(--dsw-alias-label-primary, CanvasText);\n}\n\n.wp-code-copy:disabled {\n  opacity: 0.45;\n  cursor: default;\n}\n\n/* Logs drawer */\n\n.wp-drawer-layer {\n  position: fixed;\n  inset: 0;\n  z-index: 1200;\n  background: rgba(0, 0, 0, 0.22);\n}\n\n.wp-drawer {\n  position: absolute;\n  top: 0;\n  right: 0;\n  bottom: 0;\n  display: flex;\n  flex-direction: column;\n  width: 520px;\n  max-width: calc(100vw - 24px);\n  border-left: 1px solid var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.3));\n  background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, Canvas));\n  box-shadow: -24px 0 70px rgba(0, 0, 0, 0.18);\n  outline: none;\n}\n\n.wp-drawer-head {\n  display: flex;\n  align-items: flex-start;\n  justify-content: space-between;\n  gap: 16px;\n  padding: 22px 22px 15px;\n  border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(127, 127, 127, 0.2));\n}\n\n.wp-drawer-head .wp-close-btn {\n  margin: -2px -6px 0 0;\n}\n\n.wp-drawer-title {\n  margin: 0;\n  color: var(--dsw-alias-label-primary, CanvasText);\n  font-size: 20px;\n  font-weight: 600;\n  line-height: 1.3;\n  letter-spacing: -0.02em;\n  overflow-wrap: anywhere;\n}\n\n.wp-drawer-meta {\n  display: flex;\n  align-items: center;\n  flex-wrap: wrap;\n  gap: 6px;\n  margin-top: 7px;\n  color: var(--dsw-alias-label-secondary, #61666b);\n  font-size: 12px;\n}\n\n.wp-drawer-sep {\n  color: var(--dsw-alias-label-tertiary, #9ca3af);\n}\n\n.wp-log-wrap {\n  display: flex;\n  flex: 1;\n  flex-direction: column;\n  gap: 10px;\n  min-height: 0;\n  padding: 16px 22px;\n}\n\n.wp-log {\n  flex: 1;\n  min-height: 0;\n  margin: 0;\n  padding: 12px 14px;\n  overflow: auto;\n  border: 1px solid var(--dsw-alias-border-l1, rgba(127, 127, 127, 0.2));\n  border-radius: 12px;\n  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, #fafbfc)));\n  color: var(--dsw-alias-label-primary, CanvasText);\n  font-family: var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);\n  font-size: 11px;\n  line-height: 1.75;\n  white-space: pre-wrap;\n  overflow-wrap: anywhere;\n  tab-size: 4;\n}\n\n.wp-log:focus-visible {\n  outline: 2px solid var(--dsw-alias-focus-ring, var(--dsw-alias-link, #2563eb));\n  outline-offset: 1px;\n}\n\n.wp-log--empty {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  color: var(--dsw-alias-label-tertiary, #9ca3af);\n  font-family: inherit;\n  font-size: 12.5px;\n  line-height: 1.5;\n  text-align: center;\n  white-space: normal;\n}\n\n.wp-log-error {\n  margin: 0;\n  color: var(--dsw-alias-state-error-primary, #b42318);\n  font-size: 12px;\n  line-height: 1.5;\n  overflow-wrap: anywhere;\n}\n\n/* More menu */\n\n.wp-menu {\n  position: fixed;\n  z-index: 1400;\n  display: flex;\n  flex-direction: column;\n  gap: 1px;\n  min-width: 188px;\n  padding: 6px;\n  border: 1px solid var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.3));\n  border-radius: 10px;\n  background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, Canvas));\n  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);\n}\n\n.wp-menu-item {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  width: 100%;\n  height: 32px;\n  padding: 0 8px;\n  border: 0;\n  border-radius: 6px;\n  background: transparent;\n  color: var(--dsw-alias-label-primary, CanvasText);\n  font: inherit;\n  font-size: 12.5px;\n  text-align: left;\n  white-space: nowrap;\n  cursor: pointer;\n}\n\n.wp-menu-item svg {\n  width: 15px;\n  height: 15px;\n  flex: none;\n  color: var(--dsw-alias-label-secondary, #61666b);\n}\n\n.wp-menu-item:hover,\n.wp-menu-item:focus-visible {\n  background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2, transparent));\n}\n\n.wp-menu-item:focus-visible {\n  outline: 2px solid var(--dsw-alias-focus-ring, var(--dsw-alias-link, #2563eb));\n  outline-offset: -2px;\n}\n\n.wp-menu-item--danger {\n  color: var(--dsw-alias-state-error-primary, #b42318);\n}\n\n.wp-menu-item--danger svg {\n  color: inherit;\n}\n\n.wp-menu-item[aria-disabled='true'] {\n  color: var(--dsw-alias-label-tertiary, #9ca3af);\n  opacity: 0.7;\n  cursor: default;\n}\n\n.wp-menu-item[aria-disabled='true']:hover {\n  background: transparent;\n}\n\n.wp-menu-item[aria-disabled='true'] svg {\n  color: inherit;\n}\n\n/* Toast */\n\n.wp-toast-region {\n  position: fixed;\n  right: 20px;\n  bottom: 20px;\n  z-index: 1500;\n  display: flex;\n  flex-direction: column;\n  align-items: flex-end;\n  gap: 8px;\n  pointer-events: none;\n}\n\n.wp-toast {\n  max-width: 380px;\n  padding: 10px 14px;\n  border: 1px solid var(--dsw-alias-border-l3, var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.3)));\n  border-radius: 10px;\n  background: var(--dsw-alias-bg-layer-3, var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, Canvas)));\n  color: var(--dsw-alias-label-primary, CanvasText);\n  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);\n  font-size: 12.5px;\n  line-height: 1.5;\n  overflow-wrap: anywhere;\n  animation: wp-toast-in 0.16s ease-out;\n}\n\n.wp-toast--long {\n  max-width: min(560px, calc(100vw - 40px));\n}\n\n.wp-toast[data-tone='error'] {\n  border-color: var(--dsw-alias-state-error-primary, #b42318);\n}\n\n@keyframes wp-toast-in {\n  from {\n    opacity: 0;\n    transform: translateY(4px);\n  }\n  to {\n    opacity: 1;\n    transform: translateY(0);\n  }\n}\n\n/* Sidebar count */\n\n.wp-nav-count {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  height: 18px;\n  min-width: 20px;\n  padding: 0 6px;\n  border: 1px solid var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.3));\n  border-radius: 999px;\n  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, #fff)));\n  color: var(--dsw-alias-link, #2563eb);\n  font-size: 11px;\n  line-height: 1;\n  font-variant-numeric: tabular-nums;\n}\n\n.wp-nav-count:not([data-wide]) {\n  height: 14px;\n  min-width: 14px;\n  padding: 0 3px;\n  border-color: transparent;\n  background: var(--dsw-alias-state-business-primary, var(--dsw-alias-link, #2563eb));\n  color: var(--dsw-alias-label-on-color, var(--dsw-alias-label-primary-foreground, #fff));\n  font-size: 10px;\n  line-height: 14px;\n}\n\n.wp-visually-hidden {\n  position: absolute;\n  width: 1px;\n  height: 1px;\n  overflow: hidden;\n  clip-path: inset(50%);\n  white-space: nowrap;\n}\n\n@media (max-width: 900px) {\n  .wp-shell {\n    padding: 24px 20px;\n  }\n\n  .wp-head {\n    flex-wrap: wrap;\n    gap: 16px;\n  }\n}\n\n@media (max-width: 640px) {\n  .wp-shell {\n    padding: 20px 14px;\n  }\n\n  .wp-title {\n    font-size: 24px;\n  }\n\n  .wp-dialog-layer {\n    padding: 12px;\n  }\n\n  .wp-dialog {\n    max-height: calc(100vh - 24px);\n    padding: 22px 18px 20px;\n    border-radius: 14px;\n  }\n\n  .wp-drawer {\n    width: 100%;\n    max-width: 100%;\n    border-left: 0;\n  }\n\n  .wp-log-wrap {\n    padding: 12px 16px;\n  }\n\n  .wp-dialog-actions {\n    flex-wrap: wrap;\n    justify-content: flex-end;\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .wp-spinner,\n  .wp-skeleton,\n  .wp-toast {\n    animation: none;\n  }\n\n  .wp-btn,\n  .wp-icon-btn,\n  .wp-close-btn,\n  .wp-menu-item {\n    transition: none;\n  }\n}\n";
 
   // client/src/main.mjs
   var NAMESPACE = "webProfiles";

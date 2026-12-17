@@ -25,6 +25,7 @@ const FAKE_CLI = String.raw`import { createServer } from 'node:http'
 const args = process.argv.slice(2)
 const at = (flag) => { const index = args.indexOf(flag); return index < 0 ? undefined : args[index + 1] }
 const port = Number(at('--port'))
+const host = at('--host') ?? '127.0.0.1'
 const mode = process.env.FAKE_DSH_MODE ?? 'ok'
 
 if (mode === 'crash') {
@@ -39,9 +40,10 @@ if (mode === 'never-ready') {
   server.listen(port, '127.0.0.1', () => {
     const token = process.env.FAKE_DSH_TOKEN ?? 'fake-token-123456'
     console.log('fake dsh ready')
-    if (mode === 'bad-port') console.log('dsh web: http://127.0.0.1:' + (port + 1) + '/?token=' + token)
-    else if (mode === 'no-token') console.log('dsh web: http://127.0.0.1:' + port + '/?other=1')
-    else console.log('dsh web: http://127.0.0.1:' + port + '/?token=' + token)
+    if (mode === 'bad-port') console.log('dsh web: http://' + host + ':' + (port + 1) + '/?token=' + token)
+    else if (mode === 'no-token') console.log('dsh web: http://' + host + ':' + port + '/?other=1')
+    else if (mode === 'bad-host') console.log('dsh web: http://127.0.0.1:' + port + '/?token=' + token)
+    else console.log('dsh web: http://' + host + ':' + port + '/?token=' + token)
   })
   process.on('SIGTERM', () => {
     if (mode === 'ignore-term') return

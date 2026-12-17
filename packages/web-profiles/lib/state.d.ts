@@ -12,6 +12,8 @@ export interface RunRecord {
     runId: string;
     profile: string;
     port: number;
+    /** Listen address used by this run. Absent in records written before addresses were configurable. */
+    host?: string;
     phase: RunPhase;
     source: RunSource;
     runnerPid: number;
@@ -55,6 +57,8 @@ export interface ProjectionInput {
         ok: boolean;
         problem?: string;
     };
+    /** Whether the configured listen address is still assigned (defaults to true). */
+    hostAvailable?: boolean;
 }
 /** Turn a Runner record plus live probes into the state the browser renders. */
 export declare function projectRecord(input: ProjectionInput): ProfileState;

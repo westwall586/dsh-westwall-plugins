@@ -19,6 +19,8 @@ export interface RunnerParams {
     home: string;
     profile: string;
     port: number;
+    /** IPv4 listen address passed to the Web host's `--host` flag. */
+    host: string;
     source: RunSource;
     installAnchor: string;
     runId?: string;

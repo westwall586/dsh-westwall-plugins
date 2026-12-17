@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import type { ProfileActions, ProfileState, RunSource } from './contract.ts'
+import { isListenHostLiteral } from './network.ts'
 
 export const HEARTBEAT_INTERVAL_MS = 2000
 export const HEARTBEAT_STALE_MS = 6000
@@ -16,6 +17,8 @@ export interface RunRecord {
   runId: string
   profile: string
   port: number
+  /** Listen address used by this run. Absent in records written before addresses were configurable. */
+  host?: string
   phase: RunPhase
   source: RunSource
   runnerPid: number
@@ -64,6 +67,7 @@ export function parseRunRecord(raw: unknown): RunRecord | null {
   if (typeof raw.runId !== 'string' || raw.runId === '') return null
   if (typeof raw.profile !== 'string' || raw.profile === '') return null
   if (typeof raw.port !== 'number' || !Number.isInteger(raw.port)) return null
+  if (raw.host !== undefined && !isListenHostLiteral(raw.host)) return null
   if (raw.phase !== 'starting' && raw.phase !== 'running' && raw.phase !== 'stopping'
     && raw.phase !== 'stopped' && raw.phase !== 'failed') return null
   if (!isSource(raw.source)) return null
@@ -125,6 +129,8 @@ export interface ProjectionInput {
   fresh: boolean
   portListening: boolean
   url: { ok: boolean; problem?: string }
+  /** Whether the configured listen address is still assigned (defaults to true). */
+  hostAvailable?: boolean
 }
 
 /** Turn a Runner record plus live probes into the state the browser renders. */
@@ -145,6 +151,16 @@ export function projectRecord(input: ProjectionInput): ProfileState {
     if (record.phase === 'starting') return { kind: 'starting', startedAt: record.startedAt, source: record.source }
     if (record.phase === 'stopping') {
       return { kind: 'stopping', startedAt: record.startedAt, pid: record.childPid ?? record.runnerPid }
+    }
+    if (input.hostAvailable === false) {
+      return {
+        kind: 'running',
+        startedAt: record.startedAt,
+        pid: record.childPid ?? record.runnerPid,
+        source: record.source,
+        openable: false,
+        urlProblem: '监听地址已不在本机，请停止后重新选择',
+      }
     }
     if (!portListening) {
       return { kind: 'error', reason: '端口未在监听，进程可能已卡住', portOccupied: false }

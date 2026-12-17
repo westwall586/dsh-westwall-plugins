@@ -1,4 +1,4 @@
-import type { CommandView, CreateProfileInput, LogsView, OpenProfileResult, ProfilesView, UpdateProfileInput } from './contract.ts';
+import type { CommandView, CreateProfileInput, LocalAddress, LocalAddressesView, LogsView, OpenProfileResult, ProfilesView, UpdateProfileInput } from './contract.ts';
 import { type ProfileTemplates } from './discovery.ts';
 import { type StorePaths } from './paths.ts';
 import { type LaunchRuntime } from './runtime.ts';
@@ -10,8 +10,9 @@ export interface ControllerOptions {
     templates?: ProfileTemplates;
     env?: NodeJS.ProcessEnv;
     now?: () => number;
-    isPortListening?: (port: number) => Promise<boolean>;
-    isPortBindable?: (port: number) => Promise<boolean>;
+    isPortListening?: (port: number, host: string) => Promise<boolean>;
+    isPortBindable?: (port: number, host: string) => Promise<boolean>;
+    listAddresses?: () => LocalAddress[];
 }
 export declare class WebProfilesController {
     readonly paths: StorePaths;
@@ -23,10 +24,13 @@ export declare class WebProfilesController {
     private readonly now;
     private readonly listen;
     private readonly bindable;
+    private readonly listAddresses;
     private queue;
     private readonly freshRuns;
     private readonly suspectSince;
     constructor(options: ControllerOptions);
+    private hostAvailable;
+    private assertHostAvailable;
     private withMutation;
     private readRunAndLock;
     private ensureStateDirs;
@@ -40,6 +44,7 @@ export declare class WebProfilesController {
     private viewFor;
     list(): Promise<ProfilesView>;
     suggestPort(): Promise<number>;
+    localAddresses(): Promise<LocalAddressesView>;
     private assertNotRunning;
     create(input: CreateProfileInput): Promise<void>;
     update(input: UpdateProfileInput): Promise<void>;
@@ -50,7 +55,9 @@ export declare class WebProfilesController {
     private waitForStart;
     start(name: string): Promise<void>;
     stop(name: string): Promise<void>;
+    private readyLaunchUrl;
     open(name: string): Promise<OpenProfileResult>;
+    accessUrl(name: string): Promise<OpenProfileResult>;
     logs(name: string): Promise<LogsView>;
     command(name: string): Promise<CommandView>;
 }

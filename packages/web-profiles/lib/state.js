@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { isListenHostLiteral } from "./network.js";
 export const HEARTBEAT_INTERVAL_MS = 2000;
 export const HEARTBEAT_STALE_MS = 6000;
 export const START_TIMEOUT_MS = 30_000;
@@ -28,6 +29,8 @@ export function parseRunRecord(raw) {
     if (typeof raw.profile !== 'string' || raw.profile === '')
         return null;
     if (typeof raw.port !== 'number' || !Number.isInteger(raw.port))
+        return null;
+    if (raw.host !== undefined && !isListenHostLiteral(raw.host))
         return null;
     if (raw.phase !== 'starting' && raw.phase !== 'running' && raw.phase !== 'stopping'
         && raw.phase !== 'stopped' && raw.phase !== 'failed')
@@ -110,6 +113,16 @@ export function projectRecord(input) {
             return { kind: 'starting', startedAt: record.startedAt, source: record.source };
         if (record.phase === 'stopping') {
             return { kind: 'stopping', startedAt: record.startedAt, pid: record.childPid ?? record.runnerPid };
+        }
+        if (input.hostAvailable === false) {
+            return {
+                kind: 'running',
+                startedAt: record.startedAt,
+                pid: record.childPid ?? record.runnerPid,
+                source: record.source,
+                openable: false,
+                urlProblem: '监听地址已不在本机，请停止后重新选择',
+            };
         }
         if (!portListening) {
             return { kind: 'error', reason: '端口未在监听，进程可能已卡住', portOccupied: false };

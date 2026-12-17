@@ -43,6 +43,8 @@ export interface RunnerParams {
   home: string
   profile: string
   port: number
+  /** IPv4 listen address passed to the Web host's `--host` flag. */
+  host: string
   source: RunSource
   installAnchor: string
   runId?: string
@@ -53,6 +55,7 @@ export function runnerFlags(params: RunnerParams): string[] {
     '--home', params.home,
     '--profile', params.profile,
     '--port', String(params.port),
+    '--host', params.host,
     '--source', params.source,
     '--install-anchor', params.installAnchor,
   ]

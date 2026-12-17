@@ -1,6 +1,8 @@
 export interface ProfileConfig {
     port: number;
     description: string;
+    /** Optional IPv4 listen address; omitted means `127.0.0.1`. */
+    host?: string;
 }
 export interface ConsoleConfig {
     version: 1;

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { normalizeDescription, normalizeProfileName, parsePort } from '../src/validate.ts'
+import { normalizeDescription, normalizeListenHost, normalizeProfileName, parsePort } from '../src/validate.ts'
 
 test('profile names are trimmed and follow the documented ASCII shape', () => {
   assert.equal(normalizeProfileName('  research  '), 'research')
@@ -28,4 +28,15 @@ test('descriptions are trimmed, single-line and at most 80 characters', () => {
   assert.throws(() => normalizeDescription('工'.repeat(81)), /80/)
   assert.throws(() => normalizeDescription('第一行\n第二行'), /一行/)
   assert.throws(() => normalizeDescription(123), /一行文本/)
+})
+
+test('listen hosts are concrete IPv4 literals and default to the fallback', () => {
+  assert.equal(normalizeListenHost(undefined), '127.0.0.1')
+  assert.equal(normalizeListenHost(''), '127.0.0.1')
+  assert.equal(normalizeListenHost(' 192.168.1.23 ', '127.0.0.1'), '192.168.1.23')
+  assert.equal(normalizeListenHost(undefined, '192.168.1.23'), '192.168.1.23')
+  for (const bad of ['0.0.0.0', '::', '::1', 'localhost', '192.168.1.999', '192.168.1.23:3080']) {
+    assert.throws(() => normalizeListenHost(bad), /监听地址|通配地址/, bad)
+  }
+  assert.throws(() => normalizeListenHost(123), /监听地址无效/)
 })

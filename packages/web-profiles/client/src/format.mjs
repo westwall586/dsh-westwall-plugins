@@ -81,23 +81,28 @@ export function stopFirstReasonKey(kind) {
 export function secondaryLines(profile, now = Date.now()) {
   const state = profile?.state
   if (!state) return []
+  let lines
   if (state.kind === 'running') {
     if (state.openable === false) {
-      return [{ kind: 'urlProblem', text: state.urlProblem || null, tone: 'warn' }]
+      lines = [{ kind: 'urlProblem', text: state.urlProblem || null, tone: 'warn' }]
+    } else {
+      lines = [{ kind: 'runningDetail', pid: state.pid, duration: elapsedSince(state.startedAt, now), tone: 'muted' }]
     }
-    return [{ kind: 'runningDetail', pid: state.pid, duration: elapsedSince(state.startedAt, now), tone: 'muted' }]
-  }
-  if (state.kind === 'stopped') {
-    const lines = []
+  } else if (state.kind === 'stopped') {
+    lines = []
     const time = state.endedAt ? formatLastSeen(state.endedAt) : null
     if (time) lines.push({ kind: 'lastSeen', time, tone: 'muted' })
     if (state.portOccupied) lines.push({ kind: 'portOccupied', tone: 'warn' })
-    return lines
+  } else if (state.kind === 'error') {
+    lines = [{ kind: 'reason', text: state.reason, tone: 'err' }]
+  } else {
+    lines = []
   }
-  if (state.kind === 'error') {
-    return [{ kind: 'reason', text: state.reason, tone: 'err' }]
+  const runningAlreadyExplainsHost = state.kind === 'running' && state.openable === false
+  if (profile.hostAvailable === false && !runningAlreadyExplainsHost) {
+    lines = [...lines, { kind: 'hostUnavailable', tone: 'warn' }]
   }
-  return []
+  return lines
 }
 
 /** Error messages from the Host are already user-facing; never add a transport prefix. */

@@ -1,5 +1,13 @@
 /** Stable wire shapes shared by the Host service and the browser half. */
 export type RunSource = 'panel' | 'command';
+/** One IPv4 address currently assigned to a local network interface. */
+export interface LocalAddress {
+    address: string;
+    interface: string;
+}
+export interface LocalAddressesView {
+    addresses: LocalAddress[];
+}
 export interface StoppedState {
     kind: 'stopped';
     /** When the last run ended normally. */
@@ -46,6 +54,10 @@ export interface ProfileActions {
 export interface ProfileView {
     name: string;
     port: number;
+    /** The configured listen address; `127.0.0.1` means this computer only. */
+    host: string;
+    /** Whether the configured host is currently assigned to this computer. */
+    hostAvailable: boolean;
     /** Empty string when the user has not written one. */
     description: string;
     builtin: boolean;
@@ -61,14 +73,18 @@ export interface CreateProfileInput {
     name: string;
     port: number;
     description?: string;
+    /** Optional IPv4 listen address; omitted means `127.0.0.1`. */
+    host?: string;
 }
 export interface UpdateProfileInput {
     name: string;
     port: number;
     description?: string;
+    /** Optional IPv4 listen address; omitted keeps the current one. */
+    host?: string;
 }
 export interface OpenProfileResult {
-    /** The absolute loopback launch URL, including its process token. Never cached. */
+    /** The absolute launch URL, including its process token. Never cached. */
     url: string;
 }
 export interface LogsView {
@@ -82,7 +98,7 @@ export interface CommandView {
     command: string;
 }
 /** Ordered Host methods. The browser contribution mirrors this list. */
-export declare const REMOTE_METHODS: readonly ["list", "suggestPort", "create", "update", "removeProfile", "start", "stop", "open", "logs", "command"];
+export declare const REMOTE_METHODS: readonly ["list", "suggestPort", "localAddresses", "create", "update", "removeProfile", "start", "stop", "open", "accessUrl", "logs", "command"];
 export declare const REMOTE_SERVICE = "webProfiles";
 export declare const REMOTE_NAMESPACE = "webProfiles";
 export declare const REMOTE_PACKAGE = "dsh-web-profiles";

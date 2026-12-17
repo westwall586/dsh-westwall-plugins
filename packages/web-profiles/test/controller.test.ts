@@ -16,6 +16,8 @@ async function exists(path: string): Promise<boolean> {
   try { await access(path); return true } catch { return false }
 }
 
+const FAKE_LAN_HOST = '192.0.2.23'
+
 test('create uses the official Web template, keeps config in sync, edits and deletes', async () => {
   const home = await makeHome()
   try {
@@ -31,6 +33,8 @@ test('create uses the official Web template, keeps config in sync, edits and del
     const web = listed[0]!
     assert.equal(web.builtin, true)
     assert.equal(web.actions.remove, false)
+    assert.equal(web.host, '127.0.0.1')
+    assert.equal(web.hostAvailable, true)
     const notes = listed[1]!
     assert.equal(notes.description, '笔记与摘录')
     assert.equal(notes.port, port)
@@ -327,6 +331,8 @@ test('the copied command runs in the foreground, contains no token, and Ctrl+C s
     assert.equal(view.command.includes('super-secret-token'), false)
     assert.ok(view.command.includes('--profile'))
     assert.ok(view.command.includes('--port'))
+    assert.ok(view.command.includes('--host'))
+    assert.ok(view.command.includes('127.0.0.1'))
     assert.ok(view.command.includes('--source'))
 
     shell = spawn('sh', ['-c', view.command], {
@@ -351,6 +357,111 @@ test('the copied command runs in the foreground, contains no token, and Ctrl+C s
     if (shell?.pid !== undefined) {
       try { process.kill(-shell.pid, 'SIGKILL') } catch {}
     }
+    await cleanupHome(home)
+  }
+})
+
+test('a profile can listen on one local IPv4 address and expose the tokenized access URL', async () => {
+  const home = await makeHome()
+  let controller: ReturnType<typeof makeController> | undefined
+  try {
+    const install = await makeFakeInstall(home)
+    await addProfile(home, 'demo')
+    let addressesAvailable = true
+    const listAddresses = () => (addressesAvailable ? [{ address: FAKE_LAN_HOST, interface: 'en0' }] : [])
+    const listenedHosts = new Set<string>()
+    controller = makeController(home, install, {
+      env: { ...process.env, FAKE_DSH_TOKEN: 'lan-secret-token' },
+      listAddresses,
+      isPortListening: async (port, host) => {
+        listenedHosts.add(host)
+        return isPortListening(port, host === FAKE_LAN_HOST ? '127.0.0.1' : host)
+      },
+      isPortBindable: async () => true,
+    })
+    const port = (await controller.list()).profiles[0]!.port
+    assert.deepEqual(await controller.localAddresses(), { addresses: listAddresses() })
+
+    await controller.update({ name: 'demo', port, description: '局域网', host: FAKE_LAN_HOST })
+    const updated = (await controller.list()).profiles[0]!
+    assert.equal(updated.host, FAKE_LAN_HOST)
+    assert.equal(updated.hostAvailable, true)
+    assert.equal(updated.state.kind, 'stopped')
+
+    await controller.start('demo')
+    const running = await waitFor(async () => {
+      const view = (await controller!.list()).profiles[0]!
+      return view.state.kind === 'running' ? view : undefined
+    }, 6000)
+    assert.equal(running.state.kind === 'running' && running.state.openable, true)
+    assert.ok(listenedHosts.has(FAKE_LAN_HOST))
+
+    const state = await readState(home, 'demo')
+    assert.equal(state.host, FAKE_LAN_HOST)
+    const launchUrl = `http://${FAKE_LAN_HOST}:${port}/?token=lan-secret-token`
+    assert.equal(await readFile(storePaths(home).launchUrlPath('demo'), 'utf8'), launchUrl)
+    assert.equal(JSON.stringify(await controller.list()).includes('lan-secret-token'), false)
+    assert.equal((await controller.open('demo')).url, launchUrl)
+    assert.equal((await controller.accessUrl('demo')).url, launchUrl)
+    assert.equal((await controller.logs('demo')).lines.join('\n').includes('lan-secret-token'), false)
+
+    addressesAvailable = false
+    const lost = (await controller.list()).profiles[0]!
+    assert.equal(lost.hostAvailable, false)
+    assert.equal(lost.state.kind, 'running')
+    assert.equal(lost.state.kind === 'running' && lost.state.openable, false)
+    assert.match(lost.state.kind === 'running' ? (lost.state.urlProblem ?? '') : '', /监听地址已不在本机/)
+    assert.equal(lost.actions.lifecycle, 'stop')
+    assert.equal(lost.actions.open, false)
+
+    await controller.stop('demo')
+    await waitFor(async () => (await controller!.list()).profiles[0]!.state.kind === 'stopped', 6000)
+    await assert.rejects(controller.accessUrl('demo'), /尚未运行/)
+    assert.equal(await exists(storePaths(home).launchUrlPath('demo')), false)
+  } finally {
+    if (controller !== undefined) { try { await controller.stop('demo') } catch {} }
+    await cleanupHome(home)
+  }
+})
+
+test('a listen address must be local now, is saved without a loopback override, and can be reverted', async () => {
+  const home = await makeHome()
+  try {
+    const install = await makeFakeInstall(home)
+    const listAddresses = () => [{ address: FAKE_LAN_HOST, interface: 'en0' }]
+    const controller = makeController(home, install, {
+      listAddresses,
+      isPortListening: async () => false,
+      isPortBindable: async () => true,
+    })
+    await controller.list()
+    const port = await controller.suggestPort()
+    await controller.create({ name: 'demo', port, description: '', host: FAKE_LAN_HOST })
+    assert.equal((await readConfig(storePaths(home).configPath)).profiles.demo?.host, FAKE_LAN_HOST)
+    assert.equal((await controller.list()).profiles[0]!.host, FAKE_LAN_HOST)
+
+    await assert.rejects(controller.create({ name: 'other', port: port + 1, host: '192.0.2.24' }), /不在本机/)
+    await assert.rejects(controller.update({ name: 'demo', port, host: '192.0.2.24' }), /不在本机/)
+    await assert.rejects(controller.update({ name: 'demo', port, host: '0.0.0.0' }), /通配地址/)
+    await assert.rejects(controller.update({ name: 'demo', port, host: 'localhost' }), /IPv4/)
+
+    const withoutHost = makeController(home, install, {
+      listAddresses: () => [],
+      isPortListening: async () => false,
+      isPortBindable: async () => true,
+    })
+    const gone = (await withoutHost.list()).profiles[0]!
+    assert.equal(gone.host, FAKE_LAN_HOST)
+    assert.equal(gone.hostAvailable, false)
+    await assert.rejects(withoutHost.start('demo'), /监听地址 192\.0\.2\.23 不在本机/)
+    await assert.rejects(withoutHost.command('demo'), /不在本机/)
+
+    await withoutHost.update({ name: 'demo', port, host: '127.0.0.1' })
+    const back = (await withoutHost.list()).profiles[0]!
+    assert.equal(back.host, '127.0.0.1')
+    assert.equal(back.hostAvailable, true)
+    assert.equal('host' in (await readConfig(storePaths(home).configPath)).profiles.demo!, false)
+  } finally {
     await cleanupHome(home)
   }
 })

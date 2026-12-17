@@ -11,12 +11,14 @@ const PARAM = name => ({ name, wire: name, source: 'json', codec: JSON_CODEC })
 const DESCRIPTOR_SOURCES = [
   ['list', []],
   ['suggestPort', []],
+  ['localAddresses', []],
   ['create', ['input']],
   ['update', ['input']],
   ['removeProfile', ['name']],
   ['start', ['name']],
   ['stop', ['name']],
   ['open', ['name']],
+  ['accessUrl', ['name']],
   ['logs', ['name']],
   ['command', ['name']],
 ]
@@ -52,12 +54,14 @@ export function createApi(webProfiles) {
   return {
     list: () => call('list'),
     suggestPort: () => call('suggestPort'),
+    localAddresses: () => call('localAddresses'),
     create: input => call('create', input),
     update: input => call('update', input),
     remove: name => call('removeProfile', name),
     start: name => call('start', name),
     stop: name => call('stop', name),
     open: name => call('open', name),
+    accessUrl: name => call('accessUrl', name),
     logs: name => call('logs', name),
     command: name => call('command', name),
   }

@@ -7,6 +7,7 @@ import { ModalFrame } from './modal-frame.mjs'
 const PORT_MIN = 1024
 const PORT_MAX = 65535
 const DESCRIPTION_MAX = 80
+const LOCAL_HOST = '127.0.0.1'
 
 /** Create and edit share one form; edit only locks the name field. */
 export function ProfileFormDialog({ mode, profile, api, text, onClose, onSaved, returnTo }) {
@@ -16,10 +17,19 @@ export function ProfileFormDialog({ mode, profile, api, text, onClose, onSaved, 
   const nameId = `${ids}-name`
   const portId = `${ids}-port`
   const descriptionId = `${ids}-description`
+  const accessHintId = `${ids}-access-hint`
+  const accessWarningId = `${ids}-access-warning`
+  const addressId = `${ids}-address`
+  const initialHost = editing && typeof profile.host === 'string' && profile.host !== '' ? profile.host : LOCAL_HOST
 
   const [name, setName] = useState(editing ? profile.name : '')
   const [port, setPort] = useState(editing ? String(profile.port) : '')
   const [description, setDescription] = useState(editing ? (profile.description || '') : '')
+  const [hostScope, setHostScope] = useState(initialHost === LOCAL_HOST ? 'local' : 'lan')
+  const [lanHost, setLanHost] = useState(initialHost === LOCAL_HOST ? '' : initialHost)
+  const [addresses, setAddresses] = useState(null)
+  const [addressesError, setAddressesError] = useState(null)
+  const [addressesAttempt, setAddressesAttempt] = useState(0)
   const [error, setError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const [suggesting, setSuggesting] = useState(false)
@@ -29,6 +39,7 @@ export function ProfileFormDialog({ mode, profile, api, text, onClose, onSaved, 
   const nameRef = useRef(null)
   const portRef = useRef(null)
   const descriptionRef = useRef(null)
+  const addressRef = useRef(null)
 
   function requestClose() {
     if (!submitting) onClose()
@@ -57,6 +68,25 @@ export function ProfileFormDialog({ mode, profile, api, text, onClose, onSaved, 
         setError(errorMessage(reason) || text('error.unknown'))
       })
   }, [api, editing, text])
+
+  useEffect(() => {
+    let alive = true
+    setAddressesError(null)
+    api.localAddresses()
+      .then((result) => {
+        if (!alive) return
+        const entries = Array.isArray(result?.addresses) ? result.addresses : []
+        setAddresses(entries.filter(entry => entry
+          && typeof entry.address === 'string'
+          && typeof entry.interface === 'string'))
+      })
+      .catch((reason) => {
+        if (!alive) return
+        setAddresses([])
+        setAddressesError(errorMessage(reason) || text('error.unknown'))
+      })
+    return () => { alive = false }
+  }, [api, text, addressesAttempt])
 
   async function handleSuggest() {
     if (suggesting || submitting) return
@@ -96,10 +126,25 @@ export function ProfileFormDialog({ mode, profile, api, text, onClose, onSaved, 
       descriptionRef.current?.focus()
       return
     }
+    let finalHost = LOCAL_HOST
+    if (hostScope === 'lan') {
+      finalHost = lanHost.trim()
+      if (finalHost === '') {
+        setError(text('validation.hostRequired'))
+        addressRef.current?.focus()
+        return
+      }
+      if (addresses !== null && addresses.length > 0
+        && !addresses.some(entry => entry.address === finalHost)) {
+        setError(text('validation.hostUnavailable'))
+        addressRef.current?.focus()
+        return
+      }
+    }
 
     setError(null)
     setSubmitting(true)
-    const input = { name: finalName, port: portNumber, description: finalDescription }
+    const input = { name: finalName, port: portNumber, description: finalDescription, host: finalHost }
     try {
       if (editing) await api.update(input)
       else await api.create(input)
@@ -108,6 +153,22 @@ export function ProfileFormDialog({ mode, profile, api, text, onClose, onSaved, 
       setError(errorMessage(reason) || text('error.unknown'))
       setSubmitting(false)
     }
+  }
+
+  const lanDisabled = submitting || (hostScope !== 'lan' && (addresses === null || addresses.length === 0))
+  const currentHostListed = addresses !== null && addresses.some(entry => entry.address === lanHost)
+  const showUnavailableHost = hostScope === 'lan' && lanHost !== '' && addresses !== null && !currentHostListed
+  let accessHint
+  if (hostScope === 'local') accessHint = text('form.access.localHint')
+  else if (addresses === null) accessHint = text('form.access.loading')
+  else if (addresses.length === 0) accessHint = text('form.access.noAddresses')
+  else accessHint = text('form.access.lanHint')
+  const accessDescribedBy = hostScope === 'lan' ? `${accessHintId} ${accessWarningId}` : accessHintId
+
+  function retryAddresses() {
+    setAddresses(null)
+    setAddressesError(null)
+    setAddressesAttempt(attempt => attempt + 1)
   }
 
   const autoPortDisabled = submitting || suggesting
@@ -178,6 +239,75 @@ export function ProfileFormDialog({ mode, profile, api, text, onClose, onSaved, 
         disabled: autoPortDisabled,
         'aria-busy': suggesting ? 'true' : undefined,
       }, text('form.autoPort')))),
+  h('fieldset', {
+    className: 'wp-field wp-access-fieldset',
+    'aria-describedby': accessDescribedBy,
+  },
+  h('legend', null, text('form.field.access')),
+  h('div', { className: 'wp-access-options' },
+    h('label', { className: 'wp-radio' },
+      h('input', {
+        type: 'radio',
+        name: `${ids}-access`,
+        value: 'local',
+        'aria-label': text('form.access.local'),
+        checked: hostScope === 'local',
+        disabled: submitting,
+        onChange: () => {
+          setHostScope('local')
+          setError(null)
+        },
+      }),
+      h('span', null, text('form.access.local'))),
+    h('label', { className: `wp-radio${lanDisabled ? ' wp-radio--disabled' : ''}` },
+      h('input', {
+        type: 'radio',
+        name: `${ids}-access`,
+        value: 'lan',
+        'aria-label': text('form.access.lan'),
+        checked: hostScope === 'lan',
+        disabled: lanDisabled,
+        onChange: () => {
+          setHostScope('lan')
+          setError(null)
+        },
+      }),
+      h('span', null, text('form.access.lan')))),
+  h('p', { id: accessHintId, className: 'wp-field-hint' }, accessHint),
+  hostScope === 'lan' ? h('select', {
+    ref: addressRef,
+    id: addressId,
+    className: 'wp-input wp-control',
+    value: lanHost,
+    'aria-label': text('form.access.address'),
+    onChange: (event) => {
+      setLanHost(event.target.value)
+      setError(null)
+    },
+  },
+  h('option', { value: '' }, text('form.access.placeholder')),
+  showUnavailableHost ? h('option', { value: lanHost },
+    `${lanHost} · ${text('form.access.unavailable')}`) : null,
+  (addresses ?? []).map(entry => h('option', {
+    key: `${entry.interface}:${entry.address}`,
+    value: entry.address,
+  }, `${entry.address} · ${entry.interface}`))) : null,
+  showUnavailableHost ? h('p', { className: 'wp-field-hint wp-field-hint--warn' },
+    text('form.access.unavailableHint')) : null,
+  addressesError !== null ? h('div', {
+    className: 'wp-field-hint wp-field-hint--warn',
+    role: 'alert',
+  },
+  h('span', null, `${text('form.access.loadFailed')} ${addressesError}`),
+  h('button', {
+    type: 'button',
+    className: 'wp-link-btn wp-control',
+    onClick: retryAddresses,
+  }, text('retry'))) : null,
+  hostScope === 'lan' ? h('p', {
+    id: accessWarningId,
+    className: 'wp-access-warning',
+  }, text('form.access.warning')) : null),
   h('div', { className: 'wp-field' },
     h('label', { htmlFor: descriptionId }, text('form.field.description')),
     h('input', {

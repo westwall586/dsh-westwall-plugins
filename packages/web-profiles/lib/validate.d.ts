@@ -1,0 +1,8 @@
+/** Boundary parsing for names, ports and descriptions coming from Remote input. */
+export declare const PROFILE_NAME_PATTERN: RegExp;
+/** A name of an existing profile directory, safe to join under the profiles root. */
+export declare function isSafeExistingName(value: unknown): value is string;
+export declare function normalizeProfileName(raw: unknown): string;
+/** Parse an integer port from JSON input; numeric strings are accepted for form fallbacks. */
+export declare function parsePort(raw: unknown): number;
+export declare function normalizeDescription(raw: unknown): string;

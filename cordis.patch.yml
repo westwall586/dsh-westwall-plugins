@@ -33,6 +33,11 @@
     - id: dsh-jira-worklogs
       name: '@westwall/dsh-jira-worklogs'
 
+# from packages/web-profiles
+- insert:
+    - id: web-profiles
+      name: '@westwall/dsh-web-profiles'
+
 # from knowledge-base/kb-kanban
 - insert:
     - id: dsh-kb-kanban

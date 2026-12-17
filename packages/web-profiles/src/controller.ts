@@ -1,0 +1,604 @@
+import { spawn, type ChildProcess } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { chmod, lstat, mkdir, open, readFile, rename, rm, stat, unlink } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join, sep } from 'node:path'
+import { initProfile } from '@deepseek-ai/dsh-app-boot'
+import {
+  PROFILE_TEMPLATES,
+} from '@deepseek-ai/dsh-official-bundles'
+import { readConfig, writeConfig, type ConsoleConfig } from './config.ts'
+import type {
+  CommandView, CreateProfileInput, LogsView, OpenProfileResult, ProfileActions, ProfileState, ProfileView,
+  ProfilesView, UpdateProfileInput,
+} from './contract.ts'
+import {
+  discoverWebProfiles, isWebProfileDirectory, listExistingProfileNames, reservedProfileNames,
+  type ProfileTemplates, type WebProfileInfo,
+} from './discovery.ts'
+import { checkLaunchUrl } from './launch-url.ts'
+import { readTailLines } from './log-tail.ts'
+import { storePaths, type StorePaths } from './paths.ts'
+import { findFreePort, isPortBindable, isPortListening } from './ports.ts'
+import { redactText } from './redact.ts'
+import {
+  actionsFor, heartbeatFresh, HEARTBEAT_GRACE_MS, isActivePhase, LOCK_STATE_GRACE_MS, parseLockRecord,
+  parseRunRecord, projectRecord, readJsonRecord, type FileRead, type LockRecord, type RunRecord,
+} from './state.ts'
+import {
+  buildRunnerCommand, childEnvironment, resolveLaunchRuntime, runnerFlags, type LaunchRuntime,
+} from './runtime.ts'
+import { isSafeExistingName, normalizeDescription, normalizeProfileName, parsePort } from './validate.ts'
+
+const STAGING_PREFIX = '.web-profiles-staging-'
+const URL_UNAVAILABLE = '登录地址不可用，请重新启动该 Profile'
+const BUSY: Record<string, string> = { starting: '正在启动', running: '正在运行', stopping: '正在停止' }
+
+export interface ControllerOptions {
+  home: string
+  installAnchor: string
+  runnerPath: string
+  runtime?: LaunchRuntime
+  templates?: ProfileTemplates
+  env?: NodeJS.ProcessEnv
+  now?: () => number
+  isPortListening?: (port: number) => Promise<boolean>
+  isPortBindable?: (port: number) => Promise<boolean>
+}
+
+interface ReadRunAndLock {
+  record: FileRead<RunRecord>
+  lock: FileRead<LockRecord>
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise(resolveDelay => setTimeout(resolveDelay, ms))
+}
+
+async function unlinkQuiet(path: string): Promise<void> {
+  try { await unlink(path) } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+  }
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+function displayPath(path: string): string {
+  const user = homedir()
+  if (path === user) return '~'
+  if (path.startsWith(user + sep)) return `~${path.slice(user.length)}`
+  return path
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+export class WebProfilesController {
+  readonly paths: StorePaths
+  private readonly templates: ProfileTemplates
+  private readonly runtime: LaunchRuntime
+  private readonly runnerPath: string
+  private readonly installAnchor: string
+  private readonly env: NodeJS.ProcessEnv
+  private readonly now: () => number
+  private readonly listen: (port: number) => Promise<boolean>
+  private readonly bindable: (port: number) => Promise<boolean>
+  private queue: Promise<unknown> = Promise.resolve()
+  private readonly freshRuns = new Set<string>()
+  private readonly suspectSince = new Map<string, number>()
+
+  constructor(options: ControllerOptions) {
+    this.paths = storePaths(options.home)
+    this.installAnchor = options.installAnchor
+    this.runnerPath = options.runnerPath
+    this.templates = options.templates ?? PROFILE_TEMPLATES
+    this.runtime = options.runtime ?? resolveLaunchRuntime({ installAnchor: options.installAnchor })
+    this.env = options.env ?? process.env
+    this.now = options.now ?? (() => Date.now())
+    this.listen = options.isPortListening ?? (port => isPortListening(port))
+    this.bindable = options.isPortBindable ?? (port => isPortBindable(port))
+  }
+
+  private withMutation<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(fn, fn)
+    this.queue = run.then(() => undefined, () => undefined)
+    return run
+  }
+
+  private async readRunAndLock(name: string): Promise<ReadRunAndLock> {
+    return {
+      record: await readJsonRecord(this.paths.statePath(name), parseRunRecord),
+      lock: await readJsonRecord(this.paths.lockPath(name), parseLockRecord),
+    }
+  }
+
+  private async ensureStateDirs(name: string): Promise<void> {
+    for (const directory of [this.paths.stateRoot, this.paths.locksDir, this.paths.runsDir, this.paths.runDir(name)]) {
+      await mkdir(directory, { recursive: true, mode: 0o700 })
+      await chmod(directory, 0o700).catch(() => {})
+    }
+  }
+
+  /**
+   * Reconcile the console config with the Web profiles on disk: every live
+   * profile gets a port, while configured ports keep their owner.
+   */
+  private async loadAndSyncConfig(): Promise<{ config: ConsoleConfig; profiles: WebProfileInfo[] }> {
+    const profiles = await discoverWebProfiles(this.paths.profilesDir, { templates: this.templates })
+    const config = await readConfig(this.paths.configPath)
+    const reserved = new Set<number>(Object.values(config.profiles).map(entry => entry.port))
+    const livePorts = new Set<number>()
+    let changed = false
+    for (const profile of profiles) {
+      const entry = config.profiles[profile.name]
+      if (entry !== undefined && !livePorts.has(entry.port)) {
+        livePorts.add(entry.port)
+        continue
+      }
+      const port = await findFreePort({ reserved, bindable: this.bindable })
+      config.profiles[profile.name] = { port, description: entry?.description ?? '' }
+      reserved.add(port)
+      livePorts.add(port)
+      changed = true
+    }
+    if (changed) await writeConfig(this.paths.configPath, config)
+    return { config, profiles }
+  }
+
+  private async readLaunchCheck(name: string, port: number): Promise<{ ok: boolean; problem?: string }> {
+    try {
+      const text = await readFile(this.paths.launchUrlPath(name), 'utf8')
+      const checked = checkLaunchUrl(text, port)
+      if (!checked.ok) return { ok: false, problem: URL_UNAVAILABLE }
+      return { ok: true }
+    } catch {
+      return { ok: false, problem: URL_UNAVAILABLE }
+    }
+  }
+
+  private portListening(port: number): Promise<boolean> {
+    return this.listen(port)
+  }
+
+  private async viewFor(
+    profile: WebProfileInfo,
+    entry: { port: number; description: string },
+    now: number,
+  ): Promise<ProfileView> {
+    const port = entry.port
+    const recordRead = await readJsonRecord(this.paths.statePath(profile.name), parseRunRecord)
+    const lockRead = await readJsonRecord(this.paths.lockPath(profile.name), parseLockRecord)
+    const portListening = await this.portListening(port)
+    let state: ProfileState
+
+    if (recordRead.kind === 'corrupt') {
+      state = { kind: 'error', reason: '运行状态文件损坏', portOccupied: portListening }
+    } else if (recordRead.kind === 'missing') {
+      if (lockRead.kind === 'ok') {
+        const age = now - Date.parse(lockRead.value.createdAt)
+        if (age >= 0 && age < LOCK_STATE_GRACE_MS) {
+          state = { kind: 'starting', startedAt: lockRead.value.createdAt, source: lockRead.value.source }
+        } else {
+          state = { kind: 'error', reason: '启动状态未知（运行记录缺失）', portOccupied: portListening }
+        }
+      } else if (lockRead.kind === 'corrupt') {
+        state = { kind: 'error', reason: '运行锁文件损坏', portOccupied: portListening }
+      } else {
+        state = { kind: 'stopped', portOccupied: portListening }
+      }
+    } else {
+      const record = recordRead.value
+      if (isActivePhase(record.phase) && record.port !== port) {
+        state = { kind: 'error', reason: '配置端口与运行记录不一致，请重新启动该 Profile', portOccupied: portListening }
+      } else if (isActivePhase(record.phase)) {
+        if (lockRead.kind !== 'ok' || lockRead.value.runId !== record.runId) {
+          this.freshRuns.delete(record.runId)
+          this.suspectSince.delete(record.runId)
+          state = { kind: 'error', reason: '运行状态与锁不一致', portOccupied: portListening }
+        } else {
+          const url = record.phase === 'running'
+            ? await this.readLaunchCheck(profile.name, record.port)
+            : { ok: true }
+          const fresh = heartbeatFresh(record, now)
+          if (fresh) {
+            this.freshRuns.add(record.runId)
+            this.suspectSince.delete(record.runId)
+            state = projectRecord({ record, fresh: true, portListening, url })
+          } else if (this.freshRuns.has(record.runId)) {
+            const since = this.suspectSince.get(record.runId)
+            if (since === undefined) {
+              this.suspectSince.set(record.runId, now)
+              state = projectRecord({ record, fresh: true, portListening, url })
+            } else if (now - since < HEARTBEAT_GRACE_MS) {
+              state = projectRecord({ record, fresh: true, portListening, url })
+            } else {
+              this.freshRuns.delete(record.runId)
+              this.suspectSince.delete(record.runId)
+              state = projectRecord({ record, fresh: false, portListening, url })
+            }
+          } else {
+            state = projectRecord({ record, fresh: false, portListening, url })
+          }
+        }
+      } else {
+        this.freshRuns.delete(record.runId)
+        this.suspectSince.delete(record.runId)
+        state = projectRecord({ record, fresh: false, portListening, url: { ok: false } })
+      }
+    }
+
+    const actions: ProfileActions = actionsFor(state, profile.builtin)
+    return {
+      name: profile.name,
+      port,
+      description: entry.description,
+      builtin: profile.builtin,
+      profilePath: displayPath(join(this.paths.profilesDir, profile.name)),
+      state,
+      actions,
+    }
+  }
+
+  async list(): Promise<ProfilesView> {
+    const { config, profiles } = await this.withMutation(() => this.loadAndSyncConfig())
+    const now = this.now()
+    const views = await Promise.all(profiles.map(profile => this.viewFor(profile, config.profiles[profile.name]!, now)))
+    return { profiles: views }
+  }
+
+  async suggestPort(): Promise<number> {
+    return this.withMutation(async () => {
+      const { config } = await this.loadAndSyncConfig()
+      const reserved = new Set<number>(Object.values(config.profiles).map(entry => entry.port))
+      return findFreePort({ reserved, bindable: this.bindable })
+    })
+  }
+
+  private async assertNotRunning(profile: WebProfileInfo, entry: { port: number; description: string }, verb: string): Promise<void> {
+    const view = await this.viewFor(profile, entry, this.now())
+    if (view.state.kind === 'starting' || view.state.kind === 'running' || view.state.kind === 'stopping') {
+      throw new Error(`Profile「${profile.name}」当前无法${verb}，请先停止并等待状态稳定`)
+    }
+  }
+
+  async create(input: CreateProfileInput): Promise<void> {
+    const raw: Record<string, unknown> = isObject(input) ? input : {}
+    const name = normalizeProfileName(raw.name)
+    const port = parsePort(raw.port)
+    const description = normalizeDescription(raw.description)
+
+    await this.withMutation(async () => {
+      const { config } = await this.loadAndSyncConfig()
+      if (reservedProfileNames(this.templates).has(name.toLowerCase())) {
+        throw new Error(`「${name}」是保留名称，不能用作 Profile 名称`)
+      }
+      const existing = await listExistingProfileNames(this.paths.profilesDir)
+      if (existing.some(item => item.toLowerCase() === name.toLowerCase())) {
+        throw new Error(`已存在同名 Profile「${name}」`)
+      }
+      for (const [otherName, entry] of Object.entries(config.profiles)) {
+        if (otherName !== name && entry.port === port) {
+          throw new Error(`端口 ${port} 已被 Profile「${otherName}」使用`)
+        }
+      }
+      if (!await this.bindable(port)) throw new Error(`端口 ${port} 已被占用，请换一个端口`)
+      const template = this.templates.web
+      if (template === undefined) throw new Error('当前 DSH 安装缺少 Web profile 模板')
+
+      await mkdir(this.paths.profilesDir, { recursive: true })
+      const stagingRoot = join(this.paths.profilesDir, `${STAGING_PREFIX}${randomUUID()}`)
+      const stagingProfile = join(stagingRoot, name)
+      const finalDir = join(this.paths.profilesDir, name)
+      let moved = false
+      try {
+        await mkdir(stagingRoot, { mode: 0o700 })
+        initProfile(stagingProfile, template.bundles)
+        if (!await isWebProfileDirectory(stagingProfile)) throw new Error('生成的 Profile 不是有效的 Web Profile')
+        try {
+          await lstat(finalDir)
+          throw new Error(`已存在同名 Profile「${name}」`)
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+        }
+        await rename(stagingProfile, finalDir)
+        moved = true
+        await rm(stagingRoot, { recursive: true, force: true }).catch(() => {})
+        config.profiles[name] = { port, description }
+        try {
+          await writeConfig(this.paths.configPath, config)
+        } catch (error) {
+          await rm(finalDir, { recursive: true, force: true }).catch(() => {})
+          moved = false
+          throw error
+        }
+      } catch (error) {
+        await rm(stagingRoot, { recursive: true, force: true }).catch(() => {})
+        if (moved) await rm(finalDir, { recursive: true, force: true }).catch(() => {})
+        if (error instanceof Error && error.message.startsWith('已存在同名 Profile')) throw error
+        throw new Error(`创建 Profile 失败：${errorMessage(error)}`)
+      }
+    })
+  }
+
+  async update(input: UpdateProfileInput): Promise<void> {
+    const raw: Record<string, unknown> = isObject(input) ? input : {}
+    const name = raw.name
+    if (!isSafeExistingName(name)) throw new Error('Profile 名称无效')
+    const port = parsePort(raw.port)
+    const description = normalizeDescription(raw.description)
+
+    await this.withMutation(async () => {
+      const { config, profiles } = await this.loadAndSyncConfig()
+      const profile = profiles.find(item => item.name === name)
+      if (profile === undefined) throw new Error(`Profile「${name}」不存在或不是 Web Profile`)
+      const entry = config.profiles[name]!
+      await this.assertNotRunning(profile, entry, '编辑')
+      for (const [otherName, other] of Object.entries(config.profiles)) {
+        if (otherName !== name && other.port === port) {
+          throw new Error(`端口 ${port} 已被 Profile「${otherName}」使用`)
+        }
+      }
+      if (port !== entry.port && !await this.bindable(port)) {
+        throw new Error(`端口 ${port} 已被占用，请换一个端口`)
+      }
+      config.profiles[name] = { port, description }
+      await writeConfig(this.paths.configPath, config)
+    })
+  }
+
+  async remove(name: string): Promise<void> {
+    if (!isSafeExistingName(name)) throw new Error('Profile 名称无效')
+    await this.withMutation(async () => {
+      const { config, profiles } = await this.loadAndSyncConfig()
+      const profile = profiles.find(item => item.name === name)
+      if (profile === undefined) throw new Error(`Profile「${name}」不存在或不是 Web Profile`)
+      if (profile.builtin) throw new Error(`内置 Profile「${name}」不能删除`)
+      const entry = config.profiles[name]!
+      const view = await this.viewFor(profile, entry, this.now())
+      if (!view.actions.remove) throw new Error(`Profile「${name}」正在使用中，请先停止再删除`)
+      const profileDir = profile.dir
+      if (profileDir !== join(this.paths.profilesDir, name)) throw new Error('拒绝删除不在 profiles 目录内的路径')
+      let info
+      try {
+        info = await lstat(profileDir)
+      } catch (error) {
+        throw new Error(`删除失败：${errorMessage(error)}`)
+      }
+      try {
+        if (info.isSymbolicLink()) await unlink(profileDir)
+        else await rm(profileDir, { recursive: true, force: false })
+      } catch (error) {
+        throw new Error(`删除 Profile 失败：${errorMessage(error)}`)
+      }
+      await rm(this.paths.runDir(name), { recursive: true, force: true }).catch(() => {})
+      await unlinkQuiet(this.paths.lockPath(name)).catch(() => {})
+      delete config.profiles[name]
+      await writeConfig(this.paths.configPath, config)
+    })
+  }
+
+  private lockRecord(runId: string, profile: string): LockRecord {
+    return { version: 1, runId, profile, source: 'panel', createdAt: new Date(this.now()).toISOString() }
+  }
+
+  private async createLock(path: string, lock: LockRecord): Promise<boolean> {
+    let handle
+    try {
+      handle = await open(path, 'wx', 0o600)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false
+      throw new Error(`无法写入运行锁：${errorMessage(error)}`)
+    }
+    try {
+      await handle.writeFile(`${JSON.stringify(lock)}\n`, 'utf8')
+      await handle.sync()
+    } finally {
+      await handle.close()
+    }
+    await chmod(path, 0o600).catch(() => {})
+    return true
+  }
+
+  private async lastLogLine(name: string): Promise<string | null> {
+    try {
+      const lines = await readTailLines(this.paths.logPath(name), 5)
+      for (let index = lines.length - 1; index >= 0; index -= 1) {
+        const line = (lines[index] as string).trim()
+        if (line !== '') {
+          const stripped = line.startsWith('[web-profiles] ') ? line.slice('[web-profiles] '.length) : line
+          return redactText(stripped).slice(0, 240)
+        }
+      }
+    } catch { /* the error below still names the exit */ }
+    return null
+  }
+
+  private async waitForStart(name: string, runId: string, child: ChildProcess): Promise<void> {
+    const exited: { value: { code: number | null; signal: NodeJS.Signals | null } | null } = { value: null }
+    child.once('exit', (code, signal) => { exited.value = { code, signal } })
+    const deadline = Date.now() + 1500
+    while (Date.now() < deadline) {
+      const state = await readJsonRecord(this.paths.statePath(name), parseRunRecord)
+      if (state.kind === 'ok' && state.value.runId === runId) {
+        if (state.value.phase === 'failed') throw new Error(state.value.lastError ?? '启动失败')
+        if (state.value.phase === 'stopped') throw new Error('启动已停止')
+        if (state.value.phase === 'starting' || state.value.phase === 'running') return
+      }
+      if (exited.value !== null) {
+        const detail = await this.lastLogLine(name)
+        const code = exited.value.signal ?? String(exited.value.code)
+        throw new Error(detail === null ? `启动器异常退出（${code}）` : `启动失败：${detail}`)
+      }
+      await delay(40)
+    }
+  }
+
+  async start(name: string): Promise<void> {
+    await this.withMutation(async () => {
+      const { config, profiles } = await this.loadAndSyncConfig()
+      const profile = profiles.find(item => item.name === name)
+      if (profile === undefined) throw new Error(`Profile「${name}」不存在或不是 Web Profile`)
+      const entry = config.profiles[name]!
+      if (!isSafeExistingName(name)) throw new Error('Profile 名称无效')
+      await this.ensureStateDirs(name)
+
+      const lockPath = this.paths.lockPath(name)
+      const launchPath = this.paths.launchUrlPath(name)
+
+      for (let attempt = 0; attempt < 6; attempt += 1) {
+        const { record, lock } = await this.readRunAndLock(name)
+        if (lock.kind === 'ok') {
+          const lockValue = lock.value
+          if (lockValue.profile !== name) throw new Error('运行锁属于其他 Profile')
+          if (record.kind === 'ok' && record.value.runId === lockValue.runId && isActivePhase(record.value.phase)) {
+            const value = record.value
+            if (heartbeatFresh(value, this.now())) {
+              throw new Error(`Profile「${name}」${BUSY[value.phase]}，无法再次启动`)
+            }
+            await delay(HEARTBEAT_GRACE_MS + 150)
+            const again = await this.readRunAndLock(name)
+            if (again.lock.kind === 'ok' && again.lock.value.runId === lockValue.runId
+              && again.record.kind === 'ok' && again.record.value.runId === lockValue.runId
+              && isActivePhase(again.record.value.phase)) {
+              if (heartbeatFresh(again.record.value, this.now())) {
+                throw new Error(`Profile「${name}」${BUSY[again.record.value.phase]}，无法再次启动`)
+              }
+              if (await this.portListening(entry.port)) {
+                throw new Error(`Profile「${name}」的端口 ${entry.port} 仍被占用，无法启动`)
+              }
+            } else if (again.lock.kind === 'ok' && again.lock.value.runId === lockValue.runId) {
+              throw new Error(`Profile「${name}」状态正在变化，请稍后再试`)
+            }
+            await unlinkQuiet(lockPath)
+            await unlinkQuiet(launchPath)
+            continue
+          }
+          if (record.kind === 'ok' && record.value.runId === lockValue.runId) {
+            await unlinkQuiet(lockPath)
+            await unlinkQuiet(launchPath)
+            continue
+          }
+          const born = Date.parse(lockValue.createdAt)
+          if (Number.isFinite(born) && this.now() - born < LOCK_STATE_GRACE_MS) {
+            throw new Error(`Profile「${name}」正在启动，请稍候`)
+          }
+          await unlinkQuiet(lockPath)
+          await unlinkQuiet(launchPath)
+          continue
+        }
+        if (lock.kind === 'corrupt') {
+          let age = Number.POSITIVE_INFINITY
+          try { age = this.now() - (await stat(lockPath)).mtimeMs } catch { /* vanished */ }
+          if (age < LOCK_STATE_GRACE_MS) throw new Error(`Profile「${name}」正在启动，请稍候`)
+          await unlinkQuiet(lockPath)
+          await unlinkQuiet(launchPath)
+          continue
+        }
+        if (record.kind === 'ok' && isActivePhase(record.value.phase)) {
+          if (await this.portListening(entry.port)) {
+            throw new Error(`Profile「${name}」的端口 ${entry.port} 仍被占用，无法启动`)
+          }
+          await unlinkQuiet(launchPath)
+        }
+        if (!await this.bindable(entry.port)) throw new Error(`端口 ${entry.port} 已被占用，无法启动`)
+
+        const runId = randomUUID()
+        if (!await this.createLock(lockPath, this.lockRecord(runId, name))) continue
+        try {
+          const flags = runnerFlags({
+            home: this.paths.home, profile: name, port: entry.port, source: 'panel',
+            installAnchor: this.installAnchor, runId,
+          })
+          const child = spawn(this.runtime.node, [this.runnerPath, ...flags], {
+            cwd: this.paths.home,
+            env: childEnvironment(this.env, this.paths.home, this.runtime),
+            detached: true,
+            stdio: 'ignore',
+            windowsHide: true,
+          })
+          child.unref()
+          await this.waitForStart(name, runId, child)
+          return
+        } catch (error) {
+          await unlinkQuiet(lockPath).catch(() => {})
+          await unlinkQuiet(launchPath).catch(() => {})
+          throw error
+        }
+      }
+      throw new Error('无法取得 Profile 启动锁，请稍后重试')
+    })
+  }
+
+  async stop(name: string): Promise<void> {
+    if (!isSafeExistingName(name)) throw new Error('Profile 名称无效')
+    await this.withMutation(async () => {
+      const { profiles } = await this.loadAndSyncConfig()
+      if (!profiles.some(item => item.name === name)) throw new Error(`Profile「${name}」不存在或不是 Web Profile`)
+      const { record, lock } = await this.readRunAndLock(name)
+      if (record.kind === 'missing') return
+      if (record.kind === 'corrupt') throw new Error('运行状态文件损坏，无法停止')
+      const value = record.value
+      if (!isActivePhase(value.phase)) return
+      if (lock.kind !== 'ok' || lock.value.runId !== value.runId) throw new Error('运行状态与锁不一致，无法停止')
+      const recentlyFresh = heartbeatFresh(value, this.now()) || this.freshRuns.has(value.runId)
+      if (!recentlyFresh) throw new Error('心跳中断，无法安全停止该 Profile，请查看日志后手动处理')
+      if (value.phase === 'stopping') return
+      try {
+        process.kill(value.runnerPid, 'SIGTERM')
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ESRCH') {
+          const again = await this.readRunAndLock(name)
+          if (again.record.kind === 'ok' && again.record.value.runId === value.runId && isActivePhase(again.record.value.phase)) {
+            throw new Error('启动器已退出，无法停止该 Profile')
+          }
+          return
+        }
+        throw new Error(`无法向启动器发送停止信号：${errorMessage(error)}`)
+      }
+      const deadline = Date.now() + 1500
+      while (Date.now() < deadline) {
+        const now = await this.readRunAndLock(name)
+        if (now.record.kind !== 'ok' || now.record.value.runId !== value.runId
+          || !isActivePhase(now.record.value.phase) || now.record.value.phase === 'stopping') return
+        await delay(40)
+      }
+    })
+  }
+
+  async open(name: string): Promise<OpenProfileResult> {
+    const view = (await this.list()).profiles.find(item => item.name === name)
+    if (view === undefined) throw new Error(`Profile「${name}」不存在或不是 Web Profile`)
+    if (view.state.kind !== 'running') throw new Error(`Profile「${name}」尚未运行`)
+    if (!view.state.openable) throw new Error(view.state.urlProblem ?? URL_UNAVAILABLE)
+    let text: string
+    try {
+      text = await readFile(this.paths.launchUrlPath(name), 'utf8')
+    } catch {
+      throw new Error(URL_UNAVAILABLE)
+    }
+    const checked = checkLaunchUrl(text, view.port)
+    if (!checked.ok) throw new Error(URL_UNAVAILABLE)
+    return { url: checked.url }
+  }
+
+  async logs(name: string): Promise<LogsView> {
+    if (!isSafeExistingName(name)) throw new Error('Profile 名称无效')
+    const { profiles } = await this.withMutation(() => this.loadAndSyncConfig())
+    if (!profiles.some(item => item.name === name)) throw new Error(`Profile「${name}」不存在或不是 Web Profile`)
+    const lines = await readTailLines(this.paths.logPath(name), 200)
+    return { lines: lines.map(line => redactText(line)) }
+  }
+
+  async command(name: string): Promise<CommandView> {
+    const view = (await this.list()).profiles.find(item => item.name === name)
+    if (view === undefined) throw new Error(`Profile「${name}」不存在或不是 Web Profile`)
+    if (!view.actions.copy) throw new Error(`Profile「${name}」当前状态不能复制启动命令`)
+    const command = buildRunnerCommand(this.runtime, this.runnerPath, {
+      home: this.paths.home, profile: name, port: view.port, source: 'command', installAnchor: this.installAnchor,
+    })
+    return { profile: name, port: view.port, command }
+  }
+}

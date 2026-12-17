@@ -24,3 +24,5 @@ ts	phase	decision	why	evidence	result
 2026-12-17T10:36:46Z	verify	最终 Web 冒烟（新隔离 DSH_HOME，e2eoar2）：无加载告警、HTTP 200、client.js 入页面、设置页显示 Codex 0.177.4 / Claude 2.1.332 可用	最终构建后再走真实 Web profile+浏览器验证	port 18992；ego-browser snapshot；已停服并删 /tmp/dsh-oar-home2	VERIFIED; cleanup done
 2026-12-17T10:36:46Z	verify	最终仓库级检查全绿：pnpm -r build / typecheck / test / aggregate:check / manifests:check	合入闸门	命令输出	green; oar 36 pass 1 opt-in skip
 2026-12-17T10:36:46Z	review	同模型独立评审已做；跨模型评审无法做（list_subagent_models 无 provider）	没有不同模型家族可调用，不编造替代	list_subagent_models → []	documented gap
+2026-12-17T10:37:48Z	merge	合入 main（ff-only ba1dc14）并推送 origin/main	仓库规则：自测绿后 ff-only 合入并推送	git merge --ff-only oar-orchestrator; git push origin main	merged and pushed
+2026-12-17T10:37:48Z	cleanup	删除已合并 worktree .agents/worktrees/oar-orchestrator 与分支	仓库规则：当轮清理；已确认合并且分支为 -d 安全删除	git worktree remove; git branch -d	clean

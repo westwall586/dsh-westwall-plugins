@@ -3,7 +3,7 @@ import * as React from 'react'
 import type { KbNote } from '../../src/contract.ts'
 import type { Translate } from './context.ts'
 import { splitHighlighted } from './model/search.ts'
-import { formatDate } from './model/stats.ts'
+import { formatDate } from './model/day.ts'
 
 interface ResultsProps {
   rows: readonly KbNote[]

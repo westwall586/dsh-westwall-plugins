@@ -1,4 +1,4 @@
-/** 固定的两行搜索面板与三个弹层。 */
+/** 固定的两行搜索面板与四个弹层。 */
 import * as React from 'react'
 import type { Translate } from './context.ts'
 import {
@@ -10,8 +10,13 @@ import {
   SearchIcon,
   SparkleIcon,
 } from './icons.tsx'
-import { DOMAIN_OPTIONS, TYPE_OPTIONS } from './model/search.ts'
 import { isSubmitEnter } from './model/keyboard.ts'
+import {
+  DOMAIN_OPTIONS,
+  TYPE_OPTIONS,
+  type DraftIssue,
+  type SearchDraft,
+} from './model/query.ts'
 import type { PageEvent, PanelView } from './model/state.ts'
 
 interface SearchPanelProps {
@@ -93,6 +98,91 @@ function FilterPopover({
   )
 }
 
+function errorText(issue: DraftIssue, t: Translate): string {
+  return issue.kind === 'invalid-day' ? t('date.invalid') : t('date.beforeFrom')
+}
+
+function DatePopover({
+  draft, issues, dispatch, t,
+}: {
+  draft: SearchDraft
+  issues: readonly DraftIssue[]
+  dispatch: (event: PageEvent) => void
+  t: Translate
+}): React.ReactElement {
+  const id = React.useId()
+  const fromId = `${id}-from`
+  const toId = `${id}-to`
+  const fromIssue = issues.find(issue => issue.field === 'from')
+  const toIssue = issues.find(issue => issue.field === 'to')
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
+    if (!isSubmitEnter(event.key, event.nativeEvent.isComposing, event.nativeEvent.keyCode)) return
+    event.preventDefault()
+    dispatch({ type: 'submit' })
+  }
+
+  return (
+    <div className="kb-popover kb-popover--date" role="dialog" aria-label={t('date.heading')}>
+      <div className="kb-popover-head">
+        <span className="kb-popover-title">{t('date.heading')}</span>
+      </div>
+      <div className="kb-date-fields">
+        <div className="kb-date-field">
+          <label className="kb-date-label" htmlFor={fromId}>{t('date.from')}</label>
+          <input
+            id={fromId}
+            className="kb-date-input"
+            type="date"
+            value={draft.created.from}
+            aria-invalid={fromIssue !== undefined}
+            aria-describedby={fromIssue === undefined ? undefined : `${fromId}-error`}
+            onChange={event => dispatch({ type: 'edit-date', edge: 'from', value: event.target.value })}
+            onKeyDown={onKeyDown}
+          />
+          {fromIssue !== undefined && (
+            <span id={`${fromId}-error`} className="kb-date-error" role="alert">{errorText(fromIssue, t)}</span>
+          )}
+        </div>
+        <div className="kb-date-field">
+          <label className="kb-date-label" htmlFor={toId}>{t('date.to')}</label>
+          <input
+            id={toId}
+            className="kb-date-input"
+            type="date"
+            value={draft.created.to}
+            aria-invalid={toIssue !== undefined}
+            aria-describedby={toIssue === undefined ? undefined : `${toId}-error`}
+            onChange={event => dispatch({ type: 'edit-date', edge: 'to', value: event.target.value })}
+            onKeyDown={onKeyDown}
+          />
+          {toIssue !== undefined && (
+            <span id={`${toId}-error`} className="kb-date-error" role="alert">{errorText(toIssue, t)}</span>
+          )}
+        </div>
+      </div>
+      <div className="kb-popover-foot kb-popover-foot--actions">
+        <button type="button" className="kb-link-btn" onClick={() => dispatch({ type: 'clear-filter', dimension: 'dates' })}>
+          {t('filters.clear')}
+        </button>
+        <button type="button" className="kb-done-btn" onClick={() => dispatch({ type: 'close-popover' })}>
+          {t('filters.done')}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function dateSummary(created: SearchDraft['created'], t: Translate): string | null {
+  const from = created.from.trim()
+  const to = created.to.trim()
+  if (from === '' && to === '') return null
+  if (from !== '' && to !== '') {
+    return from === to ? t('date.summarySingle', { date: from }) : t('date.summaryRange', { from, to })
+  }
+  return from !== '' ? t('date.summaryFrom', { from }) : t('date.summaryTo', { to })
+}
+
 export function SearchPanel({ panel, dispatch, t }: SearchPanelProps): React.ReactElement {
   const popoverRef = React.useRef<HTMLDivElement | null>(null)
   const { draft } = panel
@@ -126,6 +216,7 @@ export function SearchPanel({ panel, dispatch, t }: SearchPanelProps): React.Rea
 
   const typeCount = draft.types.length
   const domainCount = draft.domains.length
+  const summary = dateSummary(draft.created, t)
 
   return (
     <div className="kb-search-panel" role="search" aria-label={t('search.region')}>
@@ -226,6 +317,20 @@ export function SearchPanel({ panel, dispatch, t }: SearchPanelProps): React.Rea
             {domainCount > 0 && <span className="kb-filter-count">{domainCount}</span>}
             <ChevronIcon size={10} className={panel.popover === 'domains' ? 'kb-chevron is-up' : 'kb-chevron'} />
           </button>
+          <button
+            type="button"
+            className={summary !== null ? 'kb-filter kb-filter--date is-on' : 'kb-filter kb-filter--date'}
+            aria-label={summary !== null ? t('filters.dateAriaSelected', { summary }) : t('filters.dateAria')}
+            aria-haspopup="dialog"
+            aria-expanded={panel.popover === 'dates'}
+            aria-invalid={panel.issues.some(issue => issue.field === 'from' || issue.field === 'to') || undefined}
+            data-kb-popover-toggle
+            onClick={() => dispatch({ type: 'open-popover', popover: 'dates' })}
+          >
+            <span>{t('filters.date')}</span>
+            {summary !== null && <span className="kb-filter-range">{summary}</span>}
+            <ChevronIcon size={10} className={panel.popover === 'dates' ? 'kb-chevron is-up' : 'kb-chevron'} />
+          </button>
         </div>
         <div className="kb-modes" role="group" aria-label={t('modes.group')}>
           <button type="button" className="kb-mode is-on" aria-pressed="true" aria-label={t('modes.summaryAria')}>
@@ -239,18 +344,25 @@ export function SearchPanel({ panel, dispatch, t }: SearchPanelProps): React.Rea
           </button>
         </div>
       </div>
+      {panel.issues.length > 0 && panel.popover !== 'dates' && (
+        <div className="kb-search-errors" role="alert">
+          {panel.issues.map(issue => (
+            <span key={`${issue.field}-${issue.kind}`}>{errorText(issue, t)}</span>
+          ))}
+        </div>
+      )}
       {panel.popover !== 'none' && (
         <div ref={popoverRef} className="kb-popover-layer">
-          {panel.popover === 'scope'
-            ? <ScopePopover dispatch={dispatch} t={t} />
-            : (
-              <FilterPopover
-                dimension={panel.popover}
-                selected={panel.popover === 'types' ? draft.types : draft.domains}
-                dispatch={dispatch}
-                t={t}
-              />
-            )}
+          {panel.popover === 'scope' && <ScopePopover dispatch={dispatch} t={t} />}
+          {panel.popover === 'types' && (
+            <FilterPopover dimension="types" selected={draft.types} dispatch={dispatch} t={t} />
+          )}
+          {panel.popover === 'domains' && (
+            <FilterPopover dimension="domains" selected={draft.domains} dispatch={dispatch} t={t} />
+          )}
+          {panel.popover === 'dates' && (
+            <DatePopover draft={draft} issues={panel.issues} dispatch={dispatch} t={t} />
+          )}
         </div>
       )}
     </div>

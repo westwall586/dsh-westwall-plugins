@@ -1,7 +1,7 @@
 {
   "name": "@westwall/dsh-kb-kanban",
   "version": "0.0.1",
-  "description": "知识库看板：在右侧栏查看 wiki 笔记的概览、最近新增、活动与类型分布，并按标题、别名、描述搜索。",
+  "description": "知识库会话视图：在看板查看概览、最近新增、随机回顾、活动与类型/领域分布，按关键词、类型、领域与日期搜索 wiki 笔记。",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/westwall586/dsh-westwall-plugins.git",
@@ -41,6 +41,7 @@
     "client": {
       "platform": "web",
       "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
         "@deepseek-ai/dsh-client-ui-sidebar-right"
       ]
     }

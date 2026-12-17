@@ -1,20 +1,25 @@
-/** 看板页面的搜索 / 刷新状态机与唯一派生视图。 */
+/** 看板页面的草稿 / 查询状态机与唯一派生视图。 */
 import type { KbNote, KbSnapshot, KbSnapshotErrorCode } from '../../../src/contract.ts'
+import { draftWithIntent, type ChartIntent } from './intent.ts'
 import {
-  commitSearch,
-  hasConditions,
-  initialSearchState,
-  sameSearch,
-  searchNotes,
-  termsOf,
-  toggleOption,
-  TYPE_OPTIONS,
   DOMAIN_OPTIONS,
-  type SearchState,
-} from './search.ts'
-import { buildDashboard, type DashboardStats } from './stats.ts'
+  TYPE_OPTIONS,
+  clearDraft,
+  clearQuery,
+  commitDraft,
+  hasConditions,
+  hasDraftInput,
+  initialDraft,
+  sameQuery,
+  toggleOption,
+  type DraftIssue,
+  type Query,
+  type SearchDraft,
+} from './query.ts'
+import { searchNotes } from './search.ts'
+import { buildDashboard, drawRandomReview, type DashboardStats } from './stats.ts'
 
-export type PopoverKind = 'none' | 'types' | 'domains' | 'scope'
+export type PopoverKind = 'none' | 'types' | 'domains' | 'dates' | 'scope'
 
 export type FailureCode = KbSnapshotErrorCode | 'request-failed'
 
@@ -39,19 +44,22 @@ export type Fetch =
 export interface PageState {
   fetch: Fetch
   nextRequestId: number
-  draft: SearchState
-  applied: SearchState
+  draft: SearchDraft
+  applied: Query
   popover: PopoverKind
+  randomReview: readonly KbNote[] | null
 }
 
 export type PageEvent =
   | { type: 'edit-keyword'; value: string }
   | { type: 'toggle-case' }
   | { type: 'toggle-filter'; dimension: 'types' | 'domains'; value: string }
-  | { type: 'clear-filter'; dimension: 'types' | 'domains' }
+  | { type: 'clear-filter'; dimension: 'types' | 'domains' | 'dates' }
+  | { type: 'edit-date'; edge: 'from' | 'to'; value: string }
   | { type: 'open-popover'; popover: Exclude<PopoverKind, 'none'> }
   | { type: 'close-popover' }
   | { type: 'submit' }
+  | { type: 'apply-intent'; intent: ChartIntent }
   | { type: 'clear-all' }
   | { type: 'activate' }
   | { type: 'refresh' }
@@ -66,19 +74,17 @@ export interface ReduceResult {
 }
 
 export function createInitialState(): PageState {
-  const initial = initialSearchState()
+  const draft = initialDraft()
+  const committed = commitDraft(draft)
+  if (!committed.ok) throw new Error('initial draft must commit')
   return {
     fetch: { kind: 'idle' },
     nextRequestId: 1,
-    draft: initial,
-    applied: initial,
+    draft,
+    applied: committed.query,
     popover: 'none',
+    randomReview: null,
   }
-}
-
-/** 只在不可见变可见的边沿触发一次刷新。 */
-export function activationTrigger(previous: boolean, next: boolean): boolean {
-  return !previous && next
 }
 
 function startRefresh(state: PageState): ReduceResult {
@@ -95,14 +101,18 @@ function startRefresh(state: PageState): ReduceResult {
   }
 }
 
-function withDraft(state: PageState, patch: Partial<SearchState>): PageState {
+function withDraft(state: PageState, patch: Partial<SearchDraft>): PageState {
   return { ...state, draft: { ...state.draft, ...patch } }
 }
 
-function settle(state: PageState, requestId: number, result: SnapshotOutcome): PageState {
+function settle(state: PageState, requestId: number, result: SnapshotOutcome, random: () => number): PageState {
   if (state.fetch.kind !== 'loading' || state.fetch.requestId !== requestId) return state
   if (result.status === 'ok') {
-    return { ...state, fetch: { kind: 'ready', requestId, snapshot: result.snapshot } }
+    return {
+      ...state,
+      fetch: { kind: 'ready', requestId, snapshot: result.snapshot },
+      randomReview: drawRandomReview(result.snapshot.notes, random),
+    }
   }
   if (result.status === 'unconfigured') {
     return { ...state, fetch: { kind: 'unconfigured', requestId }, popover: 'none' }
@@ -114,15 +124,15 @@ function settle(state: PageState, requestId: number, result: SnapshotOutcome): P
   }
 }
 
-/** 页面唯一的事件入口。纯函数，不触碰网络、时钟或 React。 */
-export function reduce(state: PageState, event: PageEvent): ReduceResult {
+/** 页面唯一的事件入口。纯函数，随机性由调用方注入。 */
+export function reduce(state: PageState, event: PageEvent, random: () => number = Math.random): ReduceResult {
   switch (event.type) {
     case 'activate':
     case 'refresh':
     case 'retry':
       return startRefresh(state)
     case 'settled':
-      return { state: settle(state, event.requestId, event.result), effects: [] }
+      return { state: settle(state, event.requestId, event.result, random), effects: [] }
     case 'edit-keyword':
       return { state: withDraft(state, { keyword: event.value }), effects: [] }
     case 'toggle-case':
@@ -136,11 +146,21 @@ export function reduce(state: PageState, event: PageEvent): ReduceResult {
         effects: [],
       }
     }
-    case 'clear-filter':
+    case 'clear-filter': {
+      if (event.dimension === 'dates') {
+        return { state: withDraft(state, { created: { from: '', to: '' } }), effects: [] }
+      }
       return {
         state: withDraft(state, event.dimension === 'types' ? { types: [] } : { domains: [] }),
         effects: [],
       }
+    }
+    case 'edit-date': {
+      const created = event.edge === 'from'
+        ? { ...state.draft.created, from: event.value }
+        : { ...state.draft.created, to: event.value }
+      return { state: withDraft(state, { created }), effects: [] }
+    }
     case 'open-popover':
       return {
         state: { ...state, popover: state.popover === event.popover ? 'none' : event.popover },
@@ -148,29 +168,37 @@ export function reduce(state: PageState, event: PageEvent): ReduceResult {
       }
     case 'close-popover':
       return { state: state.popover === 'none' ? state : { ...state, popover: 'none' }, effects: [] }
-    case 'submit':
-      return { state: { ...state, applied: commitSearch(state.draft), popover: 'none' }, effects: [] }
-    case 'clear-all': {
-      const cleared = (search: SearchState): SearchState => ({ ...search, keyword: '', types: [], domains: [] })
+    case 'submit': {
+      const result = commitDraft(state.draft)
+      if (!result.ok) return { state: { ...state, popover: 'dates' }, effects: [] }
+      return { state: { ...state, applied: result.query, popover: 'none' }, effects: [] }
+    }
+    case 'apply-intent': {
+      const draft = draftWithIntent(state.draft, event.intent)
+      const result = commitDraft(draft)
+      if (!result.ok) return { state: { ...state, draft, popover: 'dates' }, effects: [] }
+      return { state: { ...state, draft, applied: result.query, popover: 'none' }, effects: [] }
+    }
+    case 'clear-all':
       return {
         state: {
           ...state,
-          draft: cleared(state.draft),
-          applied: cleared(state.applied),
+          draft: clearDraft(state.draft),
+          applied: clearQuery(state.applied),
           popover: 'none',
         },
         effects: [],
       }
-    }
   }
 }
 
 export interface PanelView {
-  draft: SearchState
+  draft: SearchDraft
   dirty: boolean
   clearVisible: boolean
   busy: boolean
   popover: PopoverKind
+  issues: readonly DraftIssue[]
 }
 
 export type PageView =
@@ -191,26 +219,19 @@ export type PageView =
   | { kind: 'no-results'; panel: PanelView; total: number }
 
 function panelOf(state: PageState): PanelView {
+  const committed = commitDraft(state.draft)
   return {
     draft: state.draft,
-    dirty: !sameSearch(state.draft, state.applied),
-    clearVisible: hasConditions(state.draft) || hasConditions(state.applied),
+    dirty: !committed.ok || !sameQuery(committed.query, state.applied),
+    clearVisible: hasDraftInput(state.draft) || hasConditions(state.applied),
     busy: state.fetch.kind === 'loading',
     popover: state.popover,
+    issues: committed.ok ? [] : committed.issues,
   }
 }
 
-/**
- * 把状态折叠成页面唯一视图。空知识库优先于搜索条件；读取失败与未配置隐藏搜索面板。
- * @param state 页面状态。
- * @param now 当前时刻（毫秒）。
- * @param labelOf type 的界面标签，空字符串用于未分类。
- */
-export function selectPageView(
-  state: PageState,
-  now: number,
-  labelOf: (type: string) => string,
-): PageView {
+/** 把状态折叠成页面唯一视图。空知识库优先于搜索条件；读取失败与未配置隐藏搜索面板。 */
+export function selectPageView(state: PageState, now: number): PageView {
   const { fetch } = state
   if (fetch.kind === 'idle') return { kind: 'reading' }
   if (fetch.kind === 'unconfigured') return { kind: 'unconfigured' }
@@ -222,7 +243,7 @@ export function selectPageView(
   const panel = panelOf(state)
   if (snapshot.total === 0) return { kind: 'empty-kb', panel }
   if (!hasConditions(state.applied)) {
-    return { kind: 'dashboard', panel, dashboard: buildDashboard(snapshot, now, labelOf) }
+    return { kind: 'dashboard', panel, dashboard: buildDashboard(snapshot, now) }
   }
   const outcome = searchNotes(snapshot.notes, state.applied, snapshot.total)
   if (outcome.count === 0) return { kind: 'no-results', panel, total: outcome.total }
@@ -232,7 +253,7 @@ export function selectPageView(
     rows: outcome.rows,
     count: outcome.count,
     total: outcome.total,
-    terms: termsOf(state.applied),
+    terms: [...state.applied.terms],
     caseSensitive: state.applied.caseSensitive,
   }
 }

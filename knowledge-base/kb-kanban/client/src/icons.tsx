@@ -1,4 +1,4 @@
-/** 右侧栏与 guide 用的线性图标。 */
+/** 看板与搜索用的线性图标。 */
 import * as React from 'react'
 
 interface IconProps {
@@ -61,18 +61,6 @@ export function CheckIcon({ size = 14, className }: IconProps): React.ReactEleme
   return (
     <svg className={className} width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
       <path d="m3 8.5 3.2 3.2L13 4.8" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
-}
-
-export function GuideIcon({ size = 28, className }: IconProps): React.ReactElement {
-  return (
-    <svg className={className} width={size} height={size} viewBox="0 0 36 36" fill="none" aria-hidden="true">
-      <rect x="7" y="8" width="22" height="20" rx="4" fill="currentColor" opacity="0.12" />
-      <path d="M11 8h13a2 2 0 0 1 2 2v16H13a2 2 0 0 1-2-2V8Z" fill="currentColor" opacity="0.35" />
-      <path d="M13 8h13a2 2 0 0 1 2 2v16H15a2 2 0 0 1-2-2V8Z" fill="currentColor" opacity="0.55" />
-      <path d="M17 16h8M17 20h8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-      <path d="M11 8h13a2 2 0 0 1 2 2v16H13a2 2 0 0 1-2-2V8Z" stroke="currentColor" strokeWidth="1.4" />
     </svg>
   )
 }

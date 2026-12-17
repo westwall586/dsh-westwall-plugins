@@ -1,18 +1,24 @@
-/** 空搜索时的看板：概览、最近新增、活动、类型分布。 */
+/** 空搜索时的看板：概览、最近新增、随机回顾、活动、类型与领域分布。 */
 import * as React from 'react'
 import type { KbNote } from '../../src/contract.ts'
-import type { Translate } from './context.ts'
+import type { DocumentPortal, Translate } from './context.ts'
+import {
+  intentForCell,
+  intentForDomain,
+  intentForMonth,
+  intentForType,
+  type ChartIntent,
+} from './model/intent.ts'
 import type { DashboardStats, HeatCell } from './model/stats.ts'
-import { formatDate } from './model/stats.ts'
+import { NoteTitleList } from './NoteTitleList.tsx'
 
 interface DashboardProps {
   stats: DashboardStats
+  randomReview: readonly KbNote[] | null
+  Portal: DocumentPortal
   t: Translate
   onOpenNote: (note: KbNote) => void
-}
-
-function typeLabel(type: string, t: Translate): string {
-  return type === '' ? t('common.uncategorized') : type
+  onIntent: (intent: ChartIntent) => void
 }
 
 function heatClass(cell: HeatCell): string {
@@ -20,7 +26,9 @@ function heatClass(cell: HeatCell): string {
   return `kb-heat-cell kb-heat-${cell.level}`
 }
 
-export function Dashboard({ stats, t, onOpenNote }: DashboardProps): React.ReactElement {
+export function Dashboard({
+  stats, randomReview, Portal, t, onOpenNote, onIntent,
+}: DashboardProps): React.ReactElement {
   const idPrefix = React.useId()
   return (
     <div className="kb-dash" data-kb-dashboard>
@@ -40,28 +48,30 @@ export function Dashboard({ stats, t, onOpenNote }: DashboardProps): React.React
         </div>
       </section>
 
-      <section className="kb-module" aria-labelledby={`${idPrefix}-recent`}>
-        <div className="kb-module-head">
-          <h2 id={`${idPrefix}-recent`} className="kb-module-title">{t('recent.heading')}</h2>
-          <span className="kb-module-meta">{t('recent.meta')}</span>
-        </div>
-        <ul className="kb-recent-list">
-          {stats.recent.map(note => (
-            <li key={note.id}>
-              <button type="button" className="kb-recent-row" onClick={() => onOpenNote(note)}>
-                <span className="kb-recent-title">{note.title}</span>
-                <span className="kb-recent-type">{typeLabel(note.type.trim(), t)}</span>
-                <span className="kb-recent-date">{formatDate(note.createdAt)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <div className="kb-dash-pair">
+        <section className="kb-module" aria-labelledby={`${idPrefix}-recent`}>
+          <div className="kb-module-head">
+            <h2 id={`${idPrefix}-recent`} className="kb-module-title">{t('recent.heading')}</h2>
+          </div>
+          <NoteTitleList notes={stats.recent} t={t} Portal={Portal} onOpenNote={onOpenNote} />
+        </section>
+        <section className="kb-module" aria-labelledby={`${idPrefix}-review`}>
+          <div className="kb-module-head">
+            <h2 id={`${idPrefix}-review`} className="kb-module-title">{t('review.heading')}</h2>
+          </div>
+          <NoteTitleList
+            notes={randomReview ?? []}
+            t={t}
+            Portal={Portal}
+            onOpenNote={onOpenNote}
+            emptyText={t('review.empty')}
+          />
+        </section>
+      </div>
 
       <section className="kb-module" aria-labelledby={`${idPrefix}-activity`}>
         <div className="kb-module-head">
           <h2 id={`${idPrefix}-activity`} className="kb-module-title">{t('activity.heading')}</h2>
-          <span className="kb-module-meta">{t('activity.meta')}</span>
         </div>
         <div className="kb-activity">
           <div className="kb-heat-col">
@@ -75,26 +85,49 @@ export function Dashboard({ stats, t, onOpenNote }: DashboardProps): React.React
                 </span>
               ))}
             </div>
-            <div className="kb-heat" role="img" aria-label={t('activity.heatAria')}>
-              {stats.heatmap.cells.map(cell => (
-                <span
-                  key={cell.date}
-                  className={heatClass(cell)}
-                  aria-hidden="true"
-                  title={cell.future ? undefined : `${cell.date}: ${cell.count}`}
-                />
-              ))}
+            <div className="kb-heat" role="group" aria-label={t('activity.heatAria')}>
+              {stats.heatmap.cells.map(cell => {
+                const intent = intentForCell(cell)
+                const label = cell.future
+                  ? t('activity.cellAriaFuture', { date: cell.date, count: cell.count })
+                  : t('activity.cellAria', { date: cell.date, count: cell.count })
+                return (
+                  <button
+                    key={cell.date}
+                    type="button"
+                    className={heatClass(cell)}
+                    disabled={intent === null}
+                    aria-label={label}
+                    title={label}
+                    onClick={() => { if (intent !== null) onIntent(intent) }}
+                  />
+                )
+              })}
             </div>
           </div>
           <div className="kb-act-side">
             <div className="kb-act-sub">{t('activity.byMonth')}</div>
-            {stats.months.map(month => (
-              <div className="kb-month-bar" key={month.month}>
-                <span className="kb-month-label">{t(`month.${month.month}`)}</span>
-                <span className="kb-month-track" aria-hidden="true"><span className="kb-month-fill" style={{ width: `${month.ratio}%` }} /></span>
-                <span className="kb-month-num">{month.count}</span>
-              </div>
-            ))}
+            {stats.months.map(month => {
+              const intent = intentForMonth(month)
+              const year = month.id.slice(0, 4)
+              const monthLabel = t(`month.${month.month}`)
+              const label = t('activity.monthAria', { year, month: monthLabel, count: month.count })
+              return (
+                <button
+                  key={month.id}
+                  type="button"
+                  className="kb-month-bar"
+                  disabled={intent === null}
+                  aria-label={label}
+                  title={label}
+                  onClick={() => { if (intent !== null) onIntent(intent) }}
+                >
+                  <span className="kb-month-label">{monthLabel}</span>
+                  <span className="kb-month-track" aria-hidden="true"><span className="kb-month-fill" style={{ width: `${month.ratio}%` }} /></span>
+                  <span className="kb-month-num">{month.count}</span>
+                </button>
+              )
+            })}
             <div className="kb-legend" aria-hidden="true">
               <span>{t('activity.less')}</span>
               {[0, 1, 2, 3, 4].map(level => <span key={level} className={`kb-legend-cell kb-heat-${level}`} />)}
@@ -104,21 +137,48 @@ export function Dashboard({ stats, t, onOpenNote }: DashboardProps): React.React
         </div>
       </section>
 
-      <section className="kb-module" aria-labelledby={`${idPrefix}-types`}>
-        <div className="kb-module-head">
-          <h2 id={`${idPrefix}-types`} className="kb-module-title">{t('types.heading')}</h2>
-          <span className="kb-module-meta">{t('types.meta', { count: stats.typeCount })}</span>
-        </div>
-        <div className="kb-dist">
-          {stats.types.map(group => (
-            <div className="kb-dist-row" key={group.type}>
-              <span className="kb-dist-label">{typeLabel(group.type, t)}</span>
-              <span className="kb-dist-track" aria-hidden="true"><span className="kb-dist-fill" style={{ width: `${group.ratio}%` }} /></span>
-              <span className="kb-dist-num">{group.count}</span>
-            </div>
-          ))}
-        </div>
-      </section>
+      <div className="kb-dash-pair">
+        <section className="kb-module" aria-labelledby={`${idPrefix}-types`}>
+          <div className="kb-module-head">
+            <h2 id={`${idPrefix}-types`} className="kb-module-title">{t('types.heading')}</h2>
+          </div>
+          <div className="kb-dist">
+            {stats.types.map(group => (
+              <button
+                key={group.type}
+                type="button"
+                className="kb-dist-row"
+                aria-label={t('types.rowAria', { value: group.type, count: group.count })}
+                onClick={() => onIntent(intentForType(group))}
+              >
+                <span className="kb-dist-label">{group.type}</span>
+                <span className="kb-dist-track" aria-hidden="true"><span className="kb-dist-fill" style={{ width: `${group.ratio}%` }} /></span>
+                <span className="kb-dist-num">{group.count}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+        <section className="kb-module" aria-labelledby={`${idPrefix}-domains`}>
+          <div className="kb-module-head">
+            <h2 id={`${idPrefix}-domains`} className="kb-module-title">{t('domains.heading')}</h2>
+          </div>
+          <div className="kb-dist">
+            {stats.domains.map(group => (
+              <button
+                key={group.domain}
+                type="button"
+                className="kb-dist-row"
+                aria-label={t('domains.rowAria', { value: group.domain, count: group.count })}
+                onClick={() => onIntent(intentForDomain(group))}
+              >
+                <span className="kb-dist-label">{group.domain}</span>
+                <span className="kb-dist-track" aria-hidden="true"><span className="kb-dist-fill" style={{ width: `${group.ratio}%` }} /></span>
+                <span className="kb-dist-num">{group.count}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      </div>
     </div>
   )
 }

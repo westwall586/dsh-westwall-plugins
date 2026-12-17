@@ -1,96 +1,11 @@
-/** 搜索、筛选、命中层级与高亮的纯函数。 */
+/** 按已提交查询做匹配、排序、日期过滤与高亮。 */
 import type { KbNote } from '../../../src/contract.ts'
-
-/** 首期固定的类型筛选项，顺序即界面顺序。 */
-export const TYPE_OPTIONS = [
-  'opensource',
-  'practice',
-  'method',
-  'viewpoint',
-  'concept',
-  'resource',
-  'tool',
-  'topic',
-] as const
-
-/** 首期固定的领域筛选项，顺序即界面顺序。 */
-export const DOMAIN_OPTIONS = [
-  'AI-Agent',
-  'AI-Coding',
-  '软件开发',
-  'AI-AIGC',
-  '其他',
-  '金融',
-  'AI副业',
-] as const
-
-export interface SearchState {
-  scope: 'wiki'
-  /** 输入原值；提交时才 trim。 */
-  keyword: string
-  types: string[]
-  domains: string[]
-  mode: 'summary'
-  caseSensitive: boolean
-}
-
-export function initialSearchState(): SearchState {
-  return { scope: 'wiki', keyword: '', types: [], domains: [], mode: 'summary', caseSensitive: false }
-}
-
-function selectedInOrder(options: readonly string[], selected: readonly string[]): string[] {
-  const set = new Set(selected)
-  return options.filter(option => set.has(option))
-}
-
-/** 提交口径：关键词 trim，筛选按选项顺序规范化，其余字段原样保留。 */
-export function commitSearch(state: SearchState): SearchState {
-  return {
-    scope: state.scope,
-    keyword: state.keyword.trim(),
-    types: selectedInOrder(TYPE_OPTIONS, state.types),
-    domains: selectedInOrder(DOMAIN_OPTIONS, state.domains),
-    mode: state.mode,
-    caseSensitive: state.caseSensitive,
-  }
-}
+import { matchesDateRange } from './day.ts'
+import { knownDomainsOf, knownTypeOf, type Query } from './query.ts'
 
 /** 大小写不敏感时统一折叠拉丁字母；中文不受影响。 */
 function fold(value: string, caseSensitive: boolean): string {
   return caseSensitive ? value : value.toLowerCase()
-}
-
-/** 关键词按空白分词；trim 后为空时没有词。 */
-export function splitTerms(keyword: string): string[] {
-  const trimmed = keyword.trim()
-  return trimmed === '' ? [] : trimmed.split(/\s+/).filter(term => term !== '')
-}
-
-/** 是否有任一已提交的搜索条件。 */
-export function hasConditions(state: SearchState): boolean {
-  return state.keyword.trim() !== '' || state.types.length > 0 || state.domains.length > 0
-}
-
-/** 两份搜索状态提交后是否相同；输入框首尾空白不算修改。 */
-export function sameSearch(left: SearchState, right: SearchState): boolean {
-  const a = commitSearch(left)
-  const b = commitSearch(right)
-  return a.keyword === b.keyword
-    && a.caseSensitive === b.caseSensitive
-    && a.scope === b.scope
-    && a.mode === b.mode
-    && a.types.length === b.types.length
-    && a.types.every((value, index) => value === b.types[index])
-    && a.domains.length === b.domains.length
-    && a.domains.every((value, index) => value === b.domains[index])
-}
-
-/** 勾选或取消一个多选项，结果仍按选项顺序排列。 */
-export function toggleOption(options: readonly string[], selected: readonly string[], value: string): string[] {
-  const next = new Set(selected)
-  if (next.has(value)) next.delete(value)
-  else next.add(value)
-  return selectedInOrder(options, [...next])
 }
 
 function compareCreated(left: KbNote, right: KbNote): number {
@@ -124,26 +39,25 @@ export interface SearchOutcome {
   total: number
 }
 
-/**
- * 按已提交条件返回结果与计数。
- * @param notes 当前范围的笔记。
- * @param state 搜索状态；内部按提交口径归一化。
- * @param total 当前范围的总篇数。
- */
-export function searchNotes(notes: readonly KbNote[], state: SearchState, total: number): SearchOutcome {
-  const committed = commitSearch(state)
-  const terms = splitTerms(committed.keyword)
-  const types = new Set(committed.types)
-  const domains = new Set(committed.domains)
-  const filtered = notes.filter(note =>
-    (types.size === 0 || types.has(note.type))
-    && (domains.size === 0 || note.domains.some(domain => domains.has(domain))))
+/** 按已提交查询返回结果与计数；日期、类型、领域与关键词取交集。 */
+export function searchNotes(notes: readonly KbNote[], query: Query, total: number): SearchOutcome {
+  const types = new Set(query.types)
+  const domains = new Set(query.domains)
+  const filtered = notes.filter(note => {
+    if (types.size > 0) {
+      const type = knownTypeOf(note)
+      if (type === null || !types.has(type)) return false
+    }
+    if (domains.size > 0 && !knownDomainsOf(note).some(domain => domains.has(domain))) return false
+    if (query.created !== null && !matchesDateRange(note.createdAt, query.created)) return false
+    return true
+  })
 
   let rows: KbNote[]
-  if (terms.length > 0) {
-    rows = filtered.filter(note => matchesTerms(note, terms, committed.caseSensitive))
+  if (query.terms.length > 0) {
+    rows = filtered.filter(note => matchesTerms(note, query.terms, query.caseSensitive))
     rows.sort((left, right) =>
-      rankOf(left, terms, committed.caseSensitive) - rankOf(right, terms, committed.caseSensitive)
+      rankOf(left, query.terms, query.caseSensitive) - rankOf(right, query.terms, query.caseSensitive)
       || compareCreated(left, right))
   } else {
     rows = [...filtered].sort(compareCreated)
@@ -201,9 +115,4 @@ export function splitHighlighted(text: string, terms: readonly string[], caseSen
   }
   if (cursor < text.length) segments.push({ text: text.slice(cursor), marked: false })
   return segments
-}
-
-/** 结果行用于高亮的关键词列表。 */
-export function termsOf(state: SearchState): string[] {
-  return splitTerms(state.keyword)
 }

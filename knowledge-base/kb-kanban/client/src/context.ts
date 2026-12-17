@@ -1,5 +1,5 @@
 /** 本插件用到的 DSH Client 服务的结构化类型。 */
-import type { ComponentType } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 
 export type Translate = (key: string, params?: Record<string, string | number>) => string
 
@@ -14,6 +14,7 @@ export interface SlotOptions {
   id?: string
   order?: number
   locale?: string
+  label?: string | (() => string)
   inject?: unknown
   children?: Record<string, unknown>
   [option: string]: unknown
@@ -24,48 +25,28 @@ export interface SlotService {
   register(options: SlotOptions, component: ComponentType<any>): () => void
 }
 
-export interface GuideEntry {
-  id: string
-  order: number
-  title: () => string
-  description?: () => string
-  icon?: ComponentType<{ size?: number; className?: string }>
-}
-
 export interface SidebarRightTabDefinition {
   id: string
   kind: string
   priority?: 'extension' | 'builtin' | 'fallback'
-  keepMounted?: boolean
   title: (address: string) => string
-  guide?: readonly GuideEntry[]
 }
 
 export interface SidebarRightTabsService {
   register(definition: SidebarRightTabDefinition): () => void
 }
 
-export interface OpenResourceOptions {
-  params?: Record<string, unknown>
-  paneId?: string
-  revealIfOpened?: boolean
+export interface SidebarRightService {
+  openResource(address: string): void
 }
 
 export interface TabActions {
-  openResource(address: string, options?: OpenResourceOptions): void
-  openTab?(kind: string, options?: { params?: Record<string, unknown> }): void
-  close?(): void
+  close(): void
 }
 
 export interface TabInfo {
-  sidebar: { expanded: boolean; fullscreen: boolean }
-  panel: { id: string; isFloating: boolean }
   tab: {
-    id: string
-    visible: boolean
-    signal: AbortSignal
     actions: TabActions
-    navigation: { params?: Record<string, unknown> }
   }
 }
 
@@ -73,6 +54,14 @@ export interface TabBodyProps {
   useTabInfo: () => TabInfo
   sessionId: string
   t: Translate
+}
+
+export type DocumentPortal = ComponentType<{ children?: ReactNode }>
+
+export interface ConversationViewProps {
+  sessionId: string
+  t: Translate
+  useDocumentPortal: () => DocumentPortal
 }
 
 export type SettingsOp =
@@ -105,6 +94,7 @@ export interface ClientContext {
   locale: LocaleService
   slots: SlotService
   sidebarRightTabs: SidebarRightTabsService
+  sidebarRight: SidebarRightService
   remote: { $mount?(contribution: unknown): Promise<void> | void }
   configForms?: ConfigFormsService
 }

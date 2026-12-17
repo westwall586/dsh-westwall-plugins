@@ -2,7 +2,7 @@
 
 ## 项目定位
 
-本项目是 dsh-westwall-plugins，定位是面向 DeepSeek Harness（DSH）用户的插件库：顶层分类目录（当前 `packages/` 与 `knowledge-base/`）下每个子目录都是一个可独立安装、独立版本的 bundle，根包是把全部插件一次装齐的聚合 bundle；插件通过 npm、GitHub 固定 commit 或本地目录分发。分类目录列表由 `scripts/package-dirs.mjs` 统一维护。
+本项目是 dsh-westwall-plugins，定位是面向 DeepSeek Harness（DSH）用户的插件库：顶层分类目录（当前 `packages/`、`knowledge-base/` 与 `development/`）下每个子目录都是一个可独立安装、独立版本的 bundle，根包是把全部插件一次装齐的聚合 bundle；插件通过 npm、GitHub 固定 commit 或本地目录分发。分类目录列表由 `scripts/package-dirs.mjs` 统一维护。
 
 **技术指标**：
 

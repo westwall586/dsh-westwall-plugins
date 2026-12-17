@@ -1,0 +1,26 @@
+ts	phase	decision	why	evidence	result
+2026-12-17T09:42:18Z	frame	确认目标：先把 rc.3 的限制在真实运行时上验证，再实现 development/oar-orchestrator	用户下班前要求实际验证限制；结论不挑战已定方向就开发插件	用户原话；主笔记 20261216-oar-continuable-subagent.md	in progress
+2026-12-17T09:46:33Z	validate	rc.3 实测 V1：本地子代理 agent/created 时 rootOf 报 UNAUTHORIZED；subagent/start 时 rootOf 成功、Agent 可解析	验证 PD2-H 的本地子代理挂载点是否成立；结论与冻结方案一致	.tmp/probe/probe-subagent-timing.mjs；输出 .tmp/probe/probe-subagent-timing.out 待保存	confirmed, not contradictory
+2026-12-17T09:46:33Z	validate	rc.3 实测 V2：step 中在 agent scope 替换已捕获同名工具导致同批调用 UNKNOWN_TOOL；改在 step/end 注册则同批调用成功、下一步看到新定义	验证按步捕获与 step/end 安全点，支撑 PD2-H 安装时机	.tmp/probe/probe-step.mjs	confirmed, not contradictory
+2026-12-17T09:46:33Z	validate	OAR 0.155.1 可探测本机 codex 0.177.4 与 claude 2.1.332，installation 均 available	确认 V5 的外部前提与 OAR runtime 入口	.tmp/probe/probe-oar.mjs	available
+2026-12-17T09:46:33Z	design	结论不挑战已定方向：开始实现 development/oar-orchestrator	V1/V2 实测成立，V5 安装可用；按用户授权继续开发	.audit/oar-orchestrator.tsv 上方行；.tmp/oar-orchestrator/frame.md	implementation started
+2026-12-17T10:21:51Z	run	读完原则，写 Frame 与 9 单元工作流；登记 5 个待验证假设 V1-V5	把未验证的时序/作用域当风险先验，避免实现建立在错误前提上	.tmp/oar-orchestrator/frame.md, .tmp/oar-orchestrator/workflow.md	workflow written
+2026-12-17T10:21:51Z	run	新增 development 分类并脚手架脚手架 create-plugin；按主笔记命名 oar-orchestrator	用户已定 classification/命名；仓库规则要求新目录同步 workspace/CI/docs	scripts/package-dirs.mjs, pnpm-workspace.yaml, .github/workflows/ci.yml, docs/DEVELOPMENT.md	scaffold created
+2026-12-17T10:21:51Z	run	实现 OarPort 与真实 OAR 适配；env 用 DSH scrubbedParentEnv overlay；resume 重传 cwd/env/权限	OAR 默认 YOLO，不能裸开会话；note 要求策略快照重放	src/oar/oar-port.ts; .tmp/probe/probe-oar.out	codex/claude both detected available
+2026-12-17T10:21:51Z	run	用 fake OarPort + 真实 DSH AgentLoop/SubagentRuntime 做组合测试：门关基线、下一步安装、PTC、通知、steer、设置	验证 PD2-H 安全点和按树条件；不依赖真模型/CLI 作为默认 CI	test/plugin-integration.test.ts, test/safepoint.test.ts, test/ptc.test.ts, test/settings.test.ts	22 pass + 1 opt-in skip
+2026-12-17T10:21:51Z	verify	真实 Codex CLI 全链路通过：启动→完成通知→send_message 续接同一 native session	不是只测替身；确认真实 OAR 0.155.1 + codex 0.177.4 下插件可用	OAR_REAL_CLI=1 node --test test/real-cli.test.ts → 1 pass 28s	VERIFIED for codex
+2026-12-17T10:21:51Z	verify	真实 Claude Code CLI 探测可用但一次直连 OAR turn 返回 503 No available accounts（g7e6ai.com 网关）	区分插件缺陷与外部服务故障；不改失败为靠猜	.tmp/probe 结果；Claude 2.1.332 探测可用但 turn failed overloaded	BLOCKED externally, not verified end-to-end
+2026-12-17T10:21:51Z	verify	隔离 DSH_HOME 的 Web profile 加载插件：无加载告警，页面 200，ego-browser 实测设置页显示两个 runtime 探测结果、保存切换写入 cordis.patch.yml、刷新探测成功	按仓库要求用真实 Web profile 走客户端半体，而不是只信构建	隔离 profile e2eoar port 18991；浏览器截图/快照；已停服务并清理 temp home	VERIFIED in real web UI
+2026-12-17T10:21:51Z	run	修复 pnpm 解析出多份 cordis（4.2.0/4.2.1）导致 jira-worklogs 类型冲突；在 pnpm-workspace.yaml 统一 overrides 到 4.2.1/1.2.1	rc.3 的 DSH 包 peer 要求 ~4.2.1，而旧包写 ^4.2.0；统一后全 workspace 类型检查通过	pnpm-workspace.yaml overrides; pnpm -r typecheck	all workspace typecheck pass
+2026-12-17T10:21:51Z	verify	仓库级检查：pnpm -r build / typecheck / test / aggregate:check / manifests:check 全绿	合入前必须过仓库自测闸门；CI 同样会查	最新一轮命令输出	green (oar 22 pass, 1 opt-in skip)
+2026-12-17T10:21:51Z	review	跨模型日志审计跳过：list_subagent_models 返回无可用 LLM provider；改请同模型独立只读评审	环境没有不同模型家族的 provider，不能把同一模型自审冒充跨模型评审	list_subagent_models → [] ; fresh subagent review incoming	pending review report
+2026-12-17T10:36:45Z	review	独立只读评审：无 P0；P1 包括 resume 失败卡 running、写入失败留幽灵句柄、输入终态证据缺失、若干回归测试与文档问题	fresh subagent 对代码+测试做对抗性阅读，避免自我确认	code-reviewer report（本会话）	P1 x4, P2 x6; 修后合入
+2026-12-17T10:36:45Z	fix	修复 resume/prompt 失败回滚：未 accepted 恢复 previous phase 并标输入 unknown；accepted 后失败结算失败，容量归还	P1：失败不能留下已发布但无 waiter 的 running 句柄	src/engine.ts sendToExternal catch; test/robustness.test.ts 失败恢复用例	regression test pass
+2026-12-17T10:36:45Z	fix	发布句柄先持久化成功后写内存；其余写失败回滚/abandon；closing 与 abort signal 守卫	P1/P2：持久化失败与卸载竞态不能产生幽灵句柄或继续启动	src/engine.ts startSubagent/sendToExternal; test passes	regression pass
+2026-12-17T10:36:45Z	fix	输入生命周期改由原生逐输入终态证据驱动：turn_ended.inputId/inputIds、input_dropped、input_handled；无证据标 unknown，不假定 consumed	P1：accepted 不等于已处理；主笔记的输入契约	src/oar/oar-port.ts drainInputTerminals; src/engine.ts onWaitResult; test/harness.ts fake 带终态证据	tests pass; real Codex e2e re-run pass
+2026-12-17T10:36:45Z	fix	补回归：preset restrict 不遮自有层、跨树隔离、官方一次性 bundle 前后加载共存、并发同名、容量、中断、本地子代理 subagent/start 挂载、重启回落、env/options 清洗	评审 P1 缺验收矩阵；用真实 DSH 组合补齐关键断言	test/robustness.test.ts, test/restart.test.ts, test/settings.test.ts, test/options.test.ts	36 pass / 1 skip (real CLI opt-in)
+2026-12-17T10:36:46Z	fix	运行时禁用改为 execute 时再次检查 enabled；工具保存后同步移除由 probe refresh 驱动	P2：保存后到重探完成之间已捕获的启动工具不能继续启动	src/tools.ts enabled guard; src/index.ts passes enabled	pass
+2026-12-17T10:36:46Z	verify	复跑真实 Codex CLI e2e 通过（47.7s）：启动→通知→续接同一 native session	输入生命周期改动后复验真实路径	OAR_REAL_CLI=1 node --test test/real-cli.test.ts	1 pass
+2026-12-17T10:36:46Z	verify	最终 Web 冒烟（新隔离 DSH_HOME，e2eoar2）：无加载告警、HTTP 200、client.js 入页面、设置页显示 Codex 0.177.4 / Claude 2.1.332 可用	最终构建后再走真实 Web profile+浏览器验证	port 18992；ego-browser snapshot；已停服并删 /tmp/dsh-oar-home2	VERIFIED; cleanup done
+2026-12-17T10:36:46Z	verify	最终仓库级检查全绿：pnpm -r build / typecheck / test / aggregate:check / manifests:check	合入闸门	命令输出	green; oar 36 pass 1 opt-in skip
+2026-12-17T10:36:46Z	review	同模型独立评审已做；跨模型评审无法做（list_subagent_models 无 provider）	没有不同模型家族可调用，不编造替代	list_subagent_models → []	documented gap

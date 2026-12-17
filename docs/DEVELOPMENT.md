@@ -27,12 +27,13 @@ CI 会自动拦住常见错误（聚合清单过期、产物没入库、类型�
 ├── pnpm-workspace.yaml   # workspace 与 pnpm 设置
 ├── packages/<name>/      # 一个插件包 = 一个可独立安装的 bundle
 ├── knowledge-base/<name>/ # 另一个插件包分类目录，同样是可独立安装的 bundle
+├── development/<name>/   # ADE 插件分类目录（Agentic development environment）
 ├── templates/hello/      # 新插件蓝本
 ├── scripts/              # package-dirs（分类目录来源）、aggregate（生成聚合清单）、create-plugin（脚手架）
 └── docs/                 # 本文档、发布流程、设计决定
 ```
 
-插件包的顶层分类目录由 `scripts/package-dirs.mjs` 的 `CATEGORY_DIRS` 统一维护；当前是 `packages/` 与 `knowledge-base/`。聚合、清单校验、脚手架与发布都从这一份列表找包，CI 的产物检查也要覆盖每个分类目录。
+插件包的顶层分类目录由 `scripts/package-dirs.mjs` 的 `CATEGORY_DIRS` 统一维护；当前是 `packages/`、`knowledge-base/` 与 `development/`。聚合、清单校验、脚手架与发布都从这一份列表找包，CI 的产物检查也要覆盖每个分类目录。
 
 ## DSH 源码（仓库外，只读参考）
 
@@ -85,7 +86,7 @@ pnpm -r build
 pnpm create-plugin <name> [id] --category knowledge-base
 ```
 
-生成的包在 `knowledge-base/<name>/`；包名、插件 id、聚合与发布 tag 规则不变。
+生成的包在 `knowledge-base/<name>/` 或 `development/<name>/`；包名、插件 id、聚合与发布 tag 规则不变。
 新插件的标题、描述、README 与图标按 [PLUGIN-GUIDE.md](PLUGIN-GUIDE.md) 完成。
 之后的开发循环：
 

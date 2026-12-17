@@ -1,6 +1,7 @@
 packages:
   - "packages/*"
   - "knowledge-base/*"
+  - "development/*"
 
 # pnpm 11 起，非认证类设置放这里（.npmrc 只留给 registry/auth）。
 # 本地 workspace 包按版本匹配时走 link：改 packages/x 立即生效。
@@ -21,3 +22,9 @@ allowBuilds:
   protobufjs: false
 minimumReleaseAgeExclude:
   - '@deepseek-ai/dsh-client-ui-primitives@0.2.2-rc.5'
+
+# 统一 cordis 小版本，避免不同插件 devDependencies 解析出两份类型。
+overrides:
+  '@deepseek-ai/cordis': 4.2.1
+  '@deepseek-ai/cordis-plugin-loader': 1.2.1
+  '@deepseek-ai/cordis-plugin-include': 1.2.1

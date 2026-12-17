@@ -8,7 +8,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 /** 顶层分类目录，按聚合输出顺序排列。 */
-export const CATEGORY_DIRS = ['packages', 'knowledge-base']
+export const CATEGORY_DIRS = ['packages', 'knowledge-base', 'development']
 
 /**
  * 找出所有分类目录下带 package.json 的插件包。

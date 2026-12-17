@@ -42,3 +42,8 @@
 - insert:
     - id: dsh-kb-kanban
       name: '@westwall/dsh-kb-kanban'
+
+# from development/oar-orchestrator
+- insert:
+    - id: oar-orchestrator
+      name: '@westwall/dsh-oar-orchestrator'

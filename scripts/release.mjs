@@ -13,7 +13,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { discoverPackages } from './package-dirs.mjs'
+import { CATEGORY_DIRS, discoverPackages } from './package-dirs.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const TAG_RE = /^dsh-([a-z0-9][a-z0-9-]*)@(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/
@@ -38,7 +38,7 @@ const [, name, version] = match
 const expectedPackage = `@westwall/dsh-${name}`
 
 const located = discoverPackages(root).find(({ pkg }) => pkg.name === expectedPackage)
-if (located === undefined) fail(`没有找到包 ${expectedPackage}（查过 packages/ 与 knowledge-base/）`)
+if (located === undefined) fail(`没有找到包 ${expectedPackage}（查过 ${CATEGORY_DIRS.map(dir => `${dir}/`).join('、')}）`)
 const { category, dir, path: pkgDir, pkg } = located
 const rootPkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 

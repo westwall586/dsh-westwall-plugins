@@ -1,0 +1,96 @@
+# OAR 外部子代理 使用手册
+
+> **状态：草稿。** 尚未发布到 npm；推荐用本地目录 `link:` 安装试用。
+
+DSH 的内置子代理很强，但外部编程智能体通常只能「委派一次、等一个答案」。这个插件用 OAR（`@botiverse/oar`）驱动你本机已经安装、已经登录的 **Codex** 或 **Claude Code**，把每一轮对话放在对方原生的会话里，让 DSH 主 Agent 可以像用内置子代理一样**启动、续接、列举、中断**它们，并在结束时收到完成通知。外部子代理保持自己的原生 prompt、工具、skills、MCP、模型和权限，对话过程留在外部。
+
+## 快速开始
+
+1. 确认本机 DSH 的版本满足本插件清单的 `engines.dsh`（`dsh --version` 查看），并已装好、登录了 Codex 或 Claude Code（至少一个）。在终端里能正常运行 `codex --version` / `claude --version` 即可。
+2. 在 DSH 所在机器上安装插件（在仓库根执行；路径按你的实际检出替换）：
+
+   ```sh
+   dsh plugin --profile <profile> add link:/绝对路径/development/oar-orchestrator
+   ```
+
+3. 重启该 profile，打开侧栏「插件」页，确认出现「OAR 外部子代理」且已启用。
+4. 打开「设置」→「OAR 外部子代理」，确认对应运行时显示「可用」；按需打开或关闭某个 runtime，保存设置。
+5. 新建会话，让主 Agent 启动一个外部子代理，例如说「用 OAR 起一个 Codex 子代理，帮我看看这个仓库的测试为什么失败」。
+6. 首次成功启动后，从**下一步**起主 Agent 的工具里出现 `send_message`、`list_agents`、`interrupt_agent`；直接和它说「继续让 codex-1 修一下」「列出所有子代理」或「停掉 claude-1」即可。
+
+## 配置
+
+安装插件时会随依赖一起安装 `@botiverse/oar`（固定在 0.155.1），不需要单独安装 OAR。
+
+在「设置」→「OAR 外部子代理」里配置，保存后立即生效，不会重启宿主，也不会中断正在运行的外部子代理。
+
+| 配置项 | 说明 |
+|---|---|
+| Codex 启用 | 本机探测到可用 Codex 且此项打开时，注册 `subagent_oar_codex`。默认开。 |
+| Codex 权限档 | 默认 `inherit`：不覆盖本机 Codex 的审批与沙箱配置；可选 `read-only`、`workspace-write`、`danger-full-access`，由 OAR 明确指定沙箱。 |
+| Claude Code 启用 | 本机探测到可用 Claude Code 且此项打开时，注册 `subagent_oar_claude_code`。默认开。 |
+| Claude Code 权限档 | 默认 `dontAsk`：未预先授权的请求一律拒绝。可选 `default`、`acceptEdits`、`plan`。 |
+
+- OAR 会话的默认是 YOLO（跳过审批、关闭沙箱），本插件不会什么都不传就打开会话；保存的权限档在创建时快照，之后每次续接原样重传。
+- 权限快照存在插件记录里；**之后改设置只影响新建的外部子代理**，已有句柄保持创建时的档位。
+- 「刷新探测」会重新检查两个 runtime 的可执行文件与版本；探测不需要账号登录。
+- 外部子代理没有 DSH Session：不进 Session 列表 / 日志 / Agent Teams / workflow / 子会话 UI，不能被 DSH Session ID 寻址。
+
+## 日常使用
+
+### 启动与续接
+
+- 主 Agent 使用 `subagent_oar_codex` / `subagent_oar_claude_code` 启动，参数只有 `description`、`prompt` 和可选的 `name`；默认名字是 `codex-1` / `claude-1` 这样的 runtime 前缀。
+- 启动调用在 OAR 会话打开、首条输入被接受之后才返回名字。启动失败不会留下幽灵名字。
+- 子代理在运行中，可以用 `send_message` 给它 **steer**；运行中无法接受 steer 时返回「忙」，不会排队。空闲（或上次被中断）后，`send_message` 会用保存的原生会话 ID 恢复会话并开始新一轮。
+- 完成、失败或中断后，主 Agent 会收到与内置子代理同款的 `Background subagent <名字> ...` 通知，带收尾文本；同一个完成事件可能重发（at-least-once），以同一块记录去重。
+
+### 查看与中断
+
+- `list_agents` 递归列出整棵子树：本地子代理（含根 `lead`、既有状态与诊断行）与外部子代理，并给出合并后的容量计数。
+- `interrupt_agent` 对本地子代理走内置中断；对**外部**子代理只中断当前轮，保留可续接的原生会话，不会永久结束它。
+- 只有创建者或它的祖先可以中断外部子代理。`wait_agent` 保持 DSH 原生行为，只等调用者自己的 inbox。
+
+### 与内置工具的关系
+
+- 首次成功启动外部子代理之前，本插件**不替换**任何控制工具；纯本地的会话树完全使用 DSH 原生工具。
+- 一旦该树有已发布的外部子代理，整棵树（含之后创建的本地子代理）从下一步起使用插件提供的 `send_message` / `list_agents` / `interrupt_agent`；本地目标仍然转给 DSH 的 `ctx.subagents` 服务，行为、授权、容量与错误码保持原生语义。
+- 启动工具始终是全局工具；可以和官方的 Codex / Claude Code 子智能体 bundle 同时安装。官方的一次性 `subagent_codex` 与本插件的可续接 `subagent_oar_codex` 名字不同、共存；官方的一次性运行不会出现在本插件的 `list_agents` 里，也不能被本插件续接。
+- 工具定义在每个模型步骤开始时捕获，所以首次启动外部子代理后，**下一步**才看得到三个控制工具；在 PTC 的同一段程序里启动后，要等下一次模型调用才能用控制工具——这不是失败。
+
+## 故障排查
+
+| 现象 | 先查 |
+|---|---|
+| 设置页里某个 runtime 显示「未找到」 | 在运行 DSH 的同一环境执行 `codex --version` / `claude --version`；若 DSH 从图形界面启动，PATH 可能和终端不同。 |
+| 设置页显示「可用」，但没有出现启动工具 | 对应 runtime 的开关是否打开；改完设置等探测完成；工具按模型步骤生效，开新一步或新会话再看。 |
+| 启动返回「capacity is full」 | 共享的 `maxActiveSubagents` 被本地与外部子代理占满；等待正在跑的结算，或减少同时启动数。 |
+| 新启动后第一步看不到 `interrupt_agent` | 这是正常的按步捕获：控制工具在启动成功后的**下一步**才出现。 |
+| 启动时提示 native session 丢失或被占用 | 原生会话可能被归档、删除，或被 Codex/Claude 原生客户端等其它进程占用；先在原生端处理，再重试。 |
+| 外部子代理停在「inactive」但任务好像没做完 | `inactive` 只表示当前没有活动轮次，不代表任务成功；看最近一次完成通知的收尾文本与诊断。 |
+| 想看内部保存了什么 | 状态在插件的 `subagent_external` 域（`storageDomain`），只含句柄映射、名字、路径、权限快照、状态与结果摘要，不含原生 transcript。 |
+| 同一份数据被两个 Host 打开 | 不支持：本插件按单 Host / 单 profile 设计，持久化和外部会话不会被多进程协调；只启动一个使用该 DSH home 的 Host。 |
+
+## 卸载与清理
+
+1. 在插件页禁用，或执行 `dsh plugin --profile <profile> remove @westwall/dsh-oar-orchestrator`，然后重启 profile。
+2. 停用时会中断运行中的外部轮次并标记为 `interrupted`；已保存的记录不会自动删除。
+3. 需要彻底清掉插件数据时，可在卸载后删除 DSH home 下 `storageDomain` 的 `subagent_external` 单元（具体位置取决于宿主使用的存储后端；这是可选的彻底清理）。
+4. 外部 Codex / Claude Code 的原生会话与凭据不在插件里；不想保留它们时，用各自的原生客户端清理。
+
+## 相关链接
+
+- 作者主页 [github.com/westwall586](https://github.com/westwall586)
+- 插件仓库 [dsh-westwall-plugins](https://github.com/westwall586/dsh-westwall-plugins)
+- 维护者文档 [docs/DESIGN.md](docs/DESIGN.md)
+
+### 更多插件
+
+```sh
+dsh plugin --profile <profile> add \
+  "git+https://github.com/westwall586/dsh-westwall-plugins.git#<commit>&path:/development/oar-orchestrator"
+```
+
+### 许可
+
+Apache-2.0，见仓库根 `LICENSE`。

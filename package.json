@@ -44,6 +44,7 @@
     "@westwall/dsh-friendly-expression": "0.1.1",
     "@westwall/dsh-jira-worklogs": "0.1.0",
     "@westwall/dsh-kb-kanban": "0.0.1",
+    "@westwall/dsh-oar-orchestrator": "0.0.1",
     "@westwall/dsh-web-clipper": "0.1.0",
     "@westwall/dsh-web-profiles": "0.0.1"
   }

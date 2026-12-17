@@ -1,0 +1,15 @@
+.doar-settings { display: flex; flex-direction: column; gap: 16px; max-width: 720px; padding: 8px 4px 32px; }
+.doar-settings h1 { font-size: 20px; margin: 0; }
+.doar-settings h2 { font-size: 15px; margin: 0; }
+.doar-settings p { margin: 0; line-height: 1.55; }
+.doar-card { border: 1px solid var(--dsh-border, rgba(128, 128, 128, .28)); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.doar-status { color: var(--dsh-text-secondary, inherit); font-size: 13px; }
+.doar-row { display: flex; align-items: center; gap: 10px; justify-content: space-between; font-size: 14px; }
+.doar-row input[type="checkbox"] { margin-right: auto; }
+.doar-row select { min-width: 200px; padding: 4px 8px; border-radius: 6px; background: var(--dsh-bg, transparent); color: inherit; border: 1px solid var(--dsh-border, rgba(128, 128, 128, .35)); }
+.doar-hint { font-size: 12.5px; color: var(--dsh-text-secondary, inherit); opacity: .85; }
+.doar-actions { display: flex; gap: 10px; }
+.doar-actions button { padding: 6px 14px; border-radius: 7px; border: 1px solid var(--dsh-border, rgba(128, 128, 128, .35)); background: var(--dsh-surface, transparent); color: inherit; cursor: pointer; }
+.doar-actions button:disabled { opacity: .45; cursor: default; }
+.doar-error { color: var(--dsh-danger, #c0392b); }
+.doar-ok { color: var(--dsh-success, #1e8e3e); }

@@ -24,7 +24,7 @@ dsh plugin --profile <profile> add \
   "git+https://github.com/westwall586/dsh-westwall-plugins.git#<commit>&path:/<分类目录>/<插件目录>"
 ```
 
-- `<commit>` 是 40 位提交 SHA；`<分类目录>` 是 `packages` 或 `knowledge-base`，`<插件目录>` 是包所在的目录名。
+- `<commit>` 是 40 位提交 SHA；`<分类目录>` 是 `packages`、`knowledge-base` 或 `development`，`<插件目录>` 是包所在的目录名。
 - 固定提交意味着内容可复现；升级时换成新的 SHA 重新安装。
 - 仓库是公开的，安装不需要登录 GitHub。
 
@@ -61,6 +61,7 @@ dsh plugin --profile <profile> add \
 | [友好表达](packages/friendly-expression/README.md) | 用可编辑的受控表达约束 Agent 的措辞与结构，并把 Mermaid 代码块渲染成可缩放的图 | **v0.1** · npm 安装 |
 | [Web Profiles](packages/web-profiles/README.md) | 在侧栏管理多个隔离的 DSH Web profile；关闭 Desktop 后已启动的实例继续运行，重开仍能控制 | **草稿** · 推荐本地安装 |
 | [知识库看板](knowledge-base/kb-kanban/README.md) | 在会话视图查看知识库概览、最近新增、随机回顾、活动与类型/领域分布，按关键词、类型、领域与日期搜索 wiki 笔记 | **草稿** · 推荐本地安装 |
+| [OAR 外部子代理](development/oar-orchestrator/README.md) | 用 OAR 把本机 Codex / Claude Code 接成可续接的外部子代理：主 Agent 可启动、续接、列举、中断并接收完成通知；与内置子代理风格一致 | **草稿** · 推荐本地安装 |
 
 ## 兼容性
 

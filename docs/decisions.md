@@ -7,7 +7,7 @@
 | 项 | 取值 |
 |---|---|
 | npm scope | `@westwall` |
-| 单插件包名 | `@westwall/dsh-<name>`，目录 `<分类目录>/<name>`（当前 `packages/` 与 `knowledge-base/`） |
+| 单插件包名 | `@westwall/dsh-<name>`，目录 `<分类目录>/<name>`（当前 `packages/`、`knowledge-base/` 与 `development/`） |
 | 根聚合包名 | `@westwall/dsh-plugins`（`private: true`，暂不发布） |
 | 插件 id | 小写、短、稳定；默认与目录名一致 |
 

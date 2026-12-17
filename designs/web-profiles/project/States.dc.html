@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>06 状态与异常速览</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Helvetica Neue',Arial,sans-serif;color:#0f1115;background:#fff;font-size:14px;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+.app{display:flex;min-height:100vh;align-items:stretch}
+.sidebar{width:248px;flex:none;display:flex;flex-direction:column;gap:16px;padding:16px 12px 12px;background:#f7f8fa;border-right:1px solid rgba(15,17,21,.08)}
+.sidebar-top{display:flex;align-items:center;padding:2px 4px 0}
+.brand{display:flex;align-items:center;gap:9px}
+.brand-mark{width:24px;height:24px;border-radius:7px;background:#0f1115;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.brand-text{font-size:13.5px;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+.brand-tag{font-size:10.5px;color:#61666b;border:1px solid rgba(15,17,21,.12);border-radius:5px;padding:1px 5px}
+.new-session{display:flex;align-items:center;gap:6px;height:38px;width:100%;padding:0 10px;border:1px solid rgba(15,17,21,.12);border-radius:10px;background:#fff;font-size:13px;font-weight:500}
+.new-session svg{width:16px;height:16px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav-row{display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:#3b424b;font-size:13px;font-weight:500;text-align:left}
+.nav-row svg{width:16px;height:16px;flex:none}
+.nav-row.active{background:#e9edf2;color:#0f1115;font-weight:600}
+.nav-row.active svg{color:#1f5fbf}
+.sidebar-label{padding:4px 8px 0;font-size:11px;font-weight:600;color:#6b7280}
+.ws{display:flex;align-items:center;gap:7px;padding:5px 8px;color:#3b424b;font-size:12.5px}
+.ws svg{width:15px;height:15px;flex:none;color:#61666b}
+.spacer{flex:1}
+.sidebar-foot{border-top:1px solid rgba(15,17,21,.08);padding-top:8px}
+.main{flex:1;min-width:0;display:flex;justify-content:center;padding:42px 48px 32px}
+.content{width:100%;max-width:1088px}
+.page-head{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;margin-bottom:24px}
+.page-title{margin:0;font-size:28px;line-height:1.2;letter-spacing:-.025em;font-weight:600}
+.page-sub{margin:0;color:#61666b;font-size:13px;line-height:1.55;max-width:620px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;border:1px solid transparent;background:transparent;font-size:12px;font-weight:600;line-height:1;white-space:nowrap;cursor:pointer}
+.btn svg{width:14px;height:14px;flex:none}
+.btn-primary{background:#0f1115;color:#fff;border-color:#0f1115}
+.btn-secondary{background:#fff;color:#0f1115;border-color:rgba(15,17,21,.14)}
+.btn[disabled]{opacity:.42;cursor:default}
+.btn-top{height:36px;padding:0 14px;border-radius:9px;font-size:13px}
+.icon-button{width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:1px solid transparent;background:transparent;border-radius:8px;color:#61666b}
+.icon-button svg{width:16px;height:16px}
+.summary{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:0 2px 12px;font-size:12px;color:#61666b}
+.summary-auto{margin-left:auto;color:#6b7280;font-size:12px}
+.dot{width:6px;height:6px;border-radius:50%;background:#a8afb8;flex:none}
+.dot-green{background:#22c55e}
+.dot-red{background:#ef4444}
+.spinner{display:inline-block;width:12px;height:12px;box-sizing:border-box;border:1.5px solid #cdd5e3;border-top-color:#2563eb;border-radius:50%;flex:none;animation:spin 1.3s linear infinite}
+.spinner.grey{border-top-color:#6b7280}
+@keyframes spin{to{transform:rotate(360deg)}}
+.list-card{border:1px solid rgba(15,17,21,.1);border-radius:16px;background:#fff;box-shadow:0 1px 2px rgba(15,17,21,.03);overflow:hidden}
+.list-head,.row{display:grid;grid-template-columns:170px 56px 170px minmax(0,1fr) 126px;column-gap:20px;align-items:center}
+.list-head{padding:10px 20px;background:#fafbfc;border-bottom:1px solid rgba(15,17,21,.08);color:#6b7280;font-size:11px;font-weight:600;letter-spacing:.01em}
+.row{padding:12px 20px}
+.row + .row{border-top:1px solid rgba(15,17,21,.06)}
+.name-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.row-name{font-size:14px;font-weight:600;letter-spacing:-.01em}
+.row-port{font-family:'SF Mono',Menlo,Consolas,monospace;font-size:11.5px;color:#61666b;font-variant-numeric:tabular-nums}
+.row-desc{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;color:#3b424b}
+.status-cell{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+.status{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#61666b;white-space:nowrap}
+.status-running{color:#166534}
+.status-starting{color:#1d4ed8}
+.status-error{color:#b42318}
+.status-stopping{color:#61666b}
+.status-sub{font-size:11px;line-height:1.4;color:#6b7280;white-space:nowrap}
+.status-sub.warn{color:#8a5a00}
+.status-sub.err{color:#b42318}
+.actions{display:flex;align-items:center;gap:2px;justify-self:end}
+.act{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:8px;background:transparent;color:#61666b;cursor:pointer}
+.act svg{width:16px;height:16px;flex:none}
+.act.is-primary{background:#0f1115;color:#fff}
+.act.is-primary:hover{background:#23262d}
+.act:hover{background:#f1f3f5}
+.act[disabled]{opacity:.3;cursor:default}
+.footnote{display:flex;align-items:flex-start;gap:7px;color:#6b7280;font-size:12px;line-height:1.5;margin:14px 2px 0}
+.footnote svg{width:14px;height:14px;flex:none;margin-top:2px}
+@media (max-width: 900px) {
+  .sidebar{display:none}
+  .main{padding:24px 20px}
+  .page-head{flex-wrap:wrap;gap:16px}
+  .list-head{display:none}
+  .row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:14px 16px}
+  .name-line{flex:1 1 100%}
+  .row-desc{flex:1 1 100%;white-space:normal;overflow:visible}
+  .actions{order:6;margin-left:auto}
+}
+@media (max-width: 620px) {
+  .main{padding:20px 14px}
+  .page-title{font-size:24px}
+}
+</style>
+</helmet>
+<div class="app">
+  <aside class="sidebar">
+    <div class="sidebar-top">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">D</span>
+        <span class="brand-text">DeepSeek Harness</span>
+        <span class="brand-tag">Desktop</span>
+      </div>
+    </div>
+    <button class="new-session" type="button">
+      <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <span>新建会话</span>
+    </button>
+    <nav class="nav" aria-label="主导航">
+      <button class="nav-row active" type="button" aria-current="page">
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2.2" y="2.7" width="11.6" height="10.6" rx="2" stroke="currentColor" stroke-width="1.3"/><path d="M2.2 6h11.6" stroke="currentColor" stroke-width="1.3"/><circle cx="4.6" cy="4.35" r=".65" fill="currentColor"/></svg>
+        <span>Web Profiles</span>
+      </button>
+      <button class="nav-row" type="button">
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2.5" y="2.5" width="4.4" height="4.4" rx="1" stroke="currentColor" stroke-width="1.3"/><rect x="9.1" y="2.5" width="4.4" height="4.4" rx="1" stroke="currentColor" stroke-width="1.3"/><rect x="2.5" y="9.1" width="4.4" height="4.4" rx="1" stroke="currentColor" stroke-width="1.3"/><rect x="9.1" y="9.1" width="4.4" height="4.4" rx="1" stroke="currentColor" stroke-width="1.3"/></svg>
+        <span>插件</span>
+      </button>
+    </nav>
+    <div>
+      <div class="sidebar-label">工作区</div>
+      <div class="ws"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.4 5.1c0-.7.6-1.2 1.2-1.2h2.8l1.2 1.3h4.8c.6 0 1.2.6 1.2 1.2v5.2c0 .7-.6 1.2-1.2 1.2H3.6c-.6 0-1.2-.5-1.2-1.2V5.1Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>dsh-westwall-plugins</div>
+      <div class="ws"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.4 5.1c0-.7.6-1.2 1.2-1.2h2.8l1.2 1.3h4.8c.6 0 1.2.6 1.2 1.2v5.2c0 .7-.6 1.2-1.2 1.2H3.6c-.6 0-1.2-.5-1.2-1.2V5.1Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>personal-notes</div>
+    </div>
+    <div class="spacer"></div>
+    <div class="sidebar-foot">
+      <button class="nav-row" type="button">
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="6" cy="4" r="1.5" fill="#fff" stroke="currentColor" stroke-width="1.3"/><circle cx="10" cy="8" r="1.5" fill="#fff" stroke="currentColor" stroke-width="1.3"/><circle cx="5.5" cy="12" r="1.5" fill="#fff" stroke="currentColor" stroke-width="1.3"/></svg>
+        <span>设置</span>
+      </button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="content">
+      <header class="page-head">
+        <div>
+          <h1 class="page-title">Web Profiles</h1>
+        </div>
+        <button class="btn btn-primary btn-top" type="button">
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          新建 Web Profile
+        </button>
+      </header>
+
+      <section class="list-card" aria-label="状态示例">
+        <div class="list-head">
+          <span>英文名</span>
+          <span>端口</span>
+          <span>状态</span>
+          <span>描述</span>
+          <span></span>
+        </div>
+
+        <div class="row">
+          <span class="name-line"><span class="row-name">drafts</span></span>
+          <span class="row-port">3086</span>
+          <div class="status-cell">
+            <span class="status status-starting"><span class="spinner" aria-hidden="true"></span>启动中</span>
+          </div>
+          <span class="row-desc">草稿与临时会话</span>
+          <div class="actions">
+            <button class="act is-primary" type="button" title="取消启动" aria-label="取消启动 drafts">
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="4.2" y="4.2" width="7.6" height="7.6" rx="1.4" stroke="currentColor" stroke-width="1.5"/></svg>
+            </button>
+            <button class="act" type="button" title="打开" aria-label="在浏览器打开 drafts" disabled>
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6.2 9.8 9.8 6.2M7 6.2h2.8V9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button class="act" type="button" title="复制命令" aria-label="复制 drafts 的启动命令" disabled>
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="5.2" y="5.2" width="7.8" height="7.8" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M3.4 10.4V4.1c0-.7.6-1.3 1.3-1.3h6.3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+            </button>
+            <button class="act" type="button" title="更多" aria-label="drafts 的更多操作">
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="3.4" r="1" fill="currentColor"/><circle cx="8" cy="8" r="1" fill="currentColor"/><circle cx="8" cy="12.6" r="1" fill="currentColor"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="row">
+          <span class="name-line"><span class="row-name">atlas</span></span>
+          <span class="row-port">3087</span>
+          <div class="status-cell">
+            <span class="status status-stopping"><span class="spinner grey" aria-hidden="true"></span>停止中</span>
+          </div>
+          <span class="row-desc">地图项目</span>
+          <div class="actions">
+            <button class="act" type="button" title="停止" aria-label="停止 atlas" disabled>
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="4.2" y="4.2" width="7.6" height="7.6" rx="1.4" stroke="currentColor" stroke-width="1.5"/></svg>
+            </button>
+            <button class="act" type="button" title="打开" aria-label="在浏览器打开 atlas" disabled>
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6.2 9.8 9.8 6.2M7 6.2h2.8V9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button class="act" type="button" title="复制命令" aria-label="复制 atlas 的启动命令" disabled>
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="5.2" y="5.2" width="7.8" height="7.8" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M3.4 10.4V4.1c0-.7.6-1.3 1.3-1.3h6.3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+            </button>
+            <button class="act" type="button" title="更多" aria-label="atlas 的更多操作">
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="3.4" r="1" fill="currentColor"/><circle cx="8" cy="8" r="1" fill="currentColor"/><circle cx="8" cy="12.6" r="1" fill="currentColor"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="row">
+          <span class="name-line"><span class="row-name">legacy</span></span>
+          <span class="row-port">3082</span>
+          <div class="status-cell">
+            <span class="status status-error"><span class="dot dot-red" aria-hidden="true"></span>异常</span>
+            <span class="status-sub err">端口已被占用</span>
+          </div>
+          <span class="row-desc">旧版插件环境</span>
+          <div class="actions">
+            <button class="act is-primary" type="button" title="重试启动" aria-label="重试启动 legacy">
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5.2 3.2v9.6L12.6 8 5.2 3.2Z" fill="currentColor"/></svg>
+            </button>
+            <button class="act" type="button" title="打开" aria-label="在浏览器打开 legacy" disabled>
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6.2 9.8 9.8 6.2M7 6.2h2.8V9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button class="act" type="button" title="复制命令" aria-label="复制 legacy 的启动命令">
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="5.2" y="5.2" width="7.8" height="7.8" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M3.4 10.4V4.1c0-.7.6-1.3 1.3-1.3h6.3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+            </button>
+            <button class="act" type="button" title="更多" aria-label="legacy 的更多操作">
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="3.4" r="1" fill="currentColor"/><circle cx="8" cy="8" r="1" fill="currentColor"/><circle cx="8" cy="12.6" r="1" fill="currentColor"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="row">
+          <span class="name-line"><span class="row-name">sandbox</span></span>
+          <span class="row-port">3086</span>
+          <div class="status-cell">
+            <span class="status status-error"><span class="dot dot-red" aria-hidden="true"></span>异常</span>
+            <span class="status-sub err">心跳中断，端口仍被占用</span>
+          </div>
+          <span class="row-desc">沙箱测试</span>
+          <div class="actions">
+            <button class="act is-primary" type="button" title="重试启动" aria-label="重试启动 sandbox">
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5.2 3.2v9.6L12.6 8 5.2 3.2Z" fill="currentColor"/></svg>
+            </button>
+            <button class="act" type="button" title="打开" aria-label="在浏览器打开 sandbox" disabled>
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6.2 9.8 9.8 6.2M7 6.2h2.8V9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button class="act" type="button" title="复制命令" aria-label="复制 sandbox 的启动命令">
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="5.2" y="5.2" width="7.8" height="7.8" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M3.4 10.4V4.1c0-.7.6-1.3 1.3-1.3h6.3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+            </button>
+            <button class="act" type="button" title="更多" aria-label="sandbox 的更多操作">
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="3.4" r="1" fill="currentColor"/><circle cx="8" cy="8" r="1" fill="currentColor"/><circle cx="8" cy="12.6" r="1" fill="currentColor"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="row">
+          <span class="name-line"><span class="row-name">notes</span></span>
+          <span class="row-port">3084</span>
+          <div class="status-cell">
+            <span class="status"><span class="dot" aria-hidden="true"></span>已停止</span>
+            <span class="status-sub warn">被未托管进程占用</span>
+          </div>
+          <span class="row-desc">笔记与摘录</span>
+          <div class="actions">
+            <button class="act is-primary" type="button" title="启动" aria-label="启动 notes">
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5.2 3.2v9.6L12.6 8 5.2 3.2Z" fill="currentColor"/></svg>
+            </button>
+            <button class="act" type="button" title="打开" aria-label="在浏览器打开 notes" disabled>
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6.2 9.8 9.8 6.2M7 6.2h2.8V9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button class="act" type="button" title="复制命令" aria-label="复制 notes 的启动命令">
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="5.2" y="5.2" width="7.8" height="7.8" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M3.4 10.4V4.1c0-.7.6-1.3 1.3-1.3h6.3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+            </button>
+            <button class="act" type="button" title="更多" aria-label="notes 的更多操作">
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="3.4" r="1" fill="currentColor"/><circle cx="8" cy="8" r="1" fill="currentColor"/><circle cx="8" cy="12.6" r="1" fill="currentColor"/></svg>
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

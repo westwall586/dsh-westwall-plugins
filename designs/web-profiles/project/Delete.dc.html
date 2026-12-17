@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>04 删除确认</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Helvetica Neue',Arial,sans-serif;color:#0f1115;background:#fff;font-size:14px;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+.app{display:flex;min-height:100vh;align-items:stretch}
+.is-behind{filter:blur(1.4px);opacity:.88}
+.sidebar{width:248px;flex:none;display:flex;flex-direction:column;gap:16px;padding:16px 12px 12px;background:#f7f8fa;border-right:1px solid rgba(15,17,21,.08)}
+.sidebar-top{display:flex;align-items:center;padding:2px 4px 0}
+.brand{display:flex;align-items:center;gap:9px}
+.brand-mark{width:24px;height:24px;border-radius:7px;background:#0f1115;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.brand-text{font-size:13.5px;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+.brand-tag{font-size:10.5px;color:#61666b;border:1px solid rgba(15,17,21,.12);border-radius:5px;padding:1px 5px}
+.new-session{display:flex;align-items:center;gap:6px;height:38px;width:100%;padding:0 10px;border:1px solid rgba(15,17,21,.12);border-radius:10px;background:#fff;font-size:13px;font-weight:500}
+.new-session svg{width:16px;height:16px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav-row{display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:#3b424b;font-size:13px;font-weight:500;text-align:left}
+.nav-row svg{width:16px;height:16px;flex:none}
+.nav-row.active{background:#e9edf2;color:#0f1115;font-weight:600}
+.nav-row.active svg{color:#1f5fbf}
+.nav-count{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;height:18px;min-width:20px;padding:0 6px;border:1px solid rgba(15,17,21,.12);border-radius:999px;background:#fff;color:#1f5fbf;font-size:11px;line-height:1}
+.sidebar-label{padding:4px 8px 0;font-size:11px;font-weight:600;color:#6b7280}
+.ws{display:flex;align-items:center;gap:7px;padding:5px 8px;color:#3b424b;font-size:12.5px}
+.ws svg{width:15px;height:15px;flex:none;color:#61666b}
+.spacer{flex:1}
+.sidebar-foot{border-top:1px solid rgba(15,17,21,.08);padding-top:8px}
+.main{flex:1;min-width:0;display:flex;justify-content:center;padding:42px 48px 32px}
+.content{width:100%;max-width:1088px}
+.page-head{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;margin-bottom:24px}
+.page-title{margin:0;font-size:28px;line-height:1.2;letter-spacing:-.025em;font-weight:600}
+.page-sub{margin:0;color:#61666b;font-size:13px;line-height:1.55;max-width:620px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;border:1px solid transparent;background:transparent;font-size:12px;font-weight:600;line-height:1;white-space:nowrap}
+.btn svg{width:14px;height:14px;flex:none}
+.btn-primary{background:#0f1115;color:#fff;border-color:#0f1115}
+.btn-secondary{background:#fff;color:#0f1115;border-color:rgba(15,17,21,.14)}
+.btn-danger{background:#b42318;color:#fff;border-color:#b42318}
+.btn-top{height:36px;padding:0 14px;border-radius:9px;font-size:13px}
+.summary{display:flex;align-items:center;gap:7px;margin:0 2px 12px;font-size:12px;color:#61666b}
+.summary-running{display:inline-flex;align-items:center;gap:6px;color:#166534;font-weight:600}
+.dot{width:6px;height:6px;border-radius:50%;background:#a8afb8;flex:none}
+.dot-green{background:#22c55e}
+.list-card{border:1px solid rgba(15,17,21,.1);border-radius:16px;background:#fff;overflow:hidden}
+.sk-row{display:flex;align-items:center;gap:14px;padding:17px 20px;border-top:1px solid rgba(15,17,21,.06)}
+.sk-row:first-child{border-top:0}
+.sk-icon{width:38px;height:38px;border-radius:10px;background:#f4f5f7;flex:none}
+.sk-icon.blue{background:#eef4ff}
+.sk-main{flex:1;display:flex;flex-direction:column;gap:7px}
+.sk-bar{height:10px;border-radius:4px;background:#e7eaee}
+.sk-bar.short{width:96px;height:8px}
+.sk-pill{width:68px;height:20px;border-radius:10px;background:#f1f3f5}
+.sk-btnpill{width:66px;height:32px;border-radius:8px;background:#e9edf2}
+.sk-btnpill.dark{background:#0f1115;opacity:.28}
+
+.scrim{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(15,17,21,.32)}
+.modal{width:min(500px,100%);background:#fff;border-radius:18px;box-shadow:0 24px 80px rgba(15,17,21,.28);padding:26px 28px 24px;border:1px solid rgba(255,255,255,.5)}
+.modal-top{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:4px}
+.modal h2{margin:0;font-size:19px;line-height:1.4;letter-spacing:-.01em;font-weight:600}
+.modal h2 .name{font-family:'SF Mono',Menlo,Consolas,monospace;font-size:17px;font-weight:600}
+.modal-meta{margin:6px 0 0;color:#61666b;font-size:12px}
+.close-btn{width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;padding:0;margin:-4px -8px 0 0;border:0;border-radius:8px;background:transparent;color:#61666b;flex:none}
+.close-btn svg{width:16px;height:16px}
+.danger-icon{width:40px;height:40px;border-radius:10px;background:#fef2f2;color:#b42318;display:flex;align-items:center;justify-content:center;margin-bottom:14px}
+.danger-icon svg{width:21px;height:21px}
+.modal-desc{margin:14px 0 16px;color:#3b424b;font-size:12.5px;line-height:1.65}
+.modal-desc code{font-family:'SF Mono',Menlo,Consolas,monospace;font-size:11.5px;background:#f4f5f7;border-radius:4px;padding:1px 4px;color:#0f1115}
+.danger-box{border:1px solid rgba(180,35,24,.2);background:#fffbfa;border-radius:10px;padding:12px 14px;margin-bottom:20px}
+.danger-box-title{font-size:12px;font-weight:600;color:#8f1d14;margin-bottom:4px}
+.danger-box p{margin:0;color:#5c3935;font-size:11.5px;line-height:1.6}
+.modal-foot{display:flex;align-items:center;justify-content:flex-end;gap:16px}
+.modal-note{font-size:11.5px;color:#6b7280;line-height:1.45}
+.modal-actions{display:flex;align-items:center;gap:8px;flex:none}
+.modal-actions .btn{height:34px;padding:0 14px;border-radius:8px;font-size:12.5px}
+</style>
+</helmet>
+<div class="app is-behind" inert aria-hidden="true">
+  <aside class="sidebar">
+    <div class="sidebar-top">
+      <div class="brand">
+        <span class="brand-mark">D</span>
+        <span class="brand-text">DeepSeek Harness</span>
+        <span class="brand-tag">Desktop</span>
+      </div>
+    </div>
+    <button class="new-session" type="button">
+      <svg viewBox="0 0 16 16" fill="none"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <span>新建会话</span>
+    </button>
+    <nav class="nav">
+      <button class="nav-row active" type="button">
+        <svg viewBox="0 0 16 16" fill="none"><rect x="2.2" y="2.7" width="11.6" height="10.6" rx="2" stroke="currentColor" stroke-width="1.3"/><path d="M2.2 6h11.6" stroke="currentColor" stroke-width="1.3"/><circle cx="4.6" cy="4.35" r=".65" fill="currentColor"/></svg>
+        Web Profiles
+        <span class="nav-count">2</span>
+      </button>
+      <button class="nav-row" type="button">
+        <svg viewBox="0 0 16 16" fill="none"><rect x="2.5" y="2.5" width="4.4" height="4.4" rx="1" stroke="currentColor" stroke-width="1.3"/><rect x="9.1" y="2.5" width="4.4" height="4.4" rx="1" stroke="currentColor" stroke-width="1.3"/><rect x="2.5" y="9.1" width="4.4" height="4.4" rx="1" stroke="currentColor" stroke-width="1.3"/><rect x="9.1" y="9.1" width="4.4" height="4.4" rx="1" stroke="currentColor" stroke-width="1.3"/></svg>
+        插件
+      </button>
+    </nav>
+    <div>
+      <div class="sidebar-label">工作区</div>
+      <div class="ws"><svg viewBox="0 0 16 16" fill="none"><path d="M2.4 5.1c0-.7.6-1.2 1.2-1.2h2.8l1.2 1.3h4.8c.6 0 1.2.6 1.2 1.2v5.2c0 .7-.6 1.2-1.2 1.2H3.6c-.6 0-1.2-.5-1.2-1.2V5.1Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>dsh-westwall-plugins</div>
+      <div class="ws"><svg viewBox="0 0 16 16" fill="none"><path d="M2.4 5.1c0-.7.6-1.2 1.2-1.2h2.8l1.2 1.3h4.8c.6 0 1.2.6 1.2 1.2v5.2c0 .7-.6 1.2-1.2 1.2H3.6c-.6 0-1.2-.5-1.2-1.2V5.1Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>personal-notes</div>
+    </div>
+    <div class="spacer"></div>
+    <div class="sidebar-foot">
+      <button class="nav-row" type="button">
+        <svg viewBox="0 0 16 16" fill="none"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="6" cy="4" r="1.5" fill="#fff" stroke="currentColor" stroke-width="1.3"/><circle cx="10" cy="8" r="1.5" fill="#fff" stroke="currentColor" stroke-width="1.3"/><circle cx="5.5" cy="12" r="1.5" fill="#fff" stroke="currentColor" stroke-width="1.3"/></svg>
+        设置
+      </button>
+    </div>
+  </aside>
+  <main class="main">
+    <div class="content">
+      <header class="page-head">
+        <div>
+          <h1 class="page-title">Web Profiles</h1>
+        </div>
+        <button class="btn btn-primary btn-top" type="button">新建 Web Profile</button>
+      </header>
+      <div class="list-card">
+        <div class="sk-row"><span class="sk-icon blue"></span><div class="sk-main"><div class="sk-bar" style="width:160px"></div><div class="sk-bar short"></div></div><span class="sk-pill"></span><span class="sk-btnpill dark"></span><span class="sk-btnpill"></span></div>
+        <div class="sk-row"><span class="sk-icon"></span><div class="sk-main"><div class="sk-bar" style="width:118px"></div><div class="sk-bar short"></div></div><span class="sk-pill"></span><span class="sk-btnpill dark"></span><span class="sk-btnpill"></span></div>
+        <div class="sk-row"><span class="sk-icon blue"></span><div class="sk-main"><div class="sk-bar" style="width:190px"></div><div class="sk-bar short"></div></div><span class="sk-pill"></span><span class="sk-btnpill dark"></span><span class="sk-btnpill"></span></div>
+        <div class="sk-row"><span class="sk-icon"></span><div class="sk-main"><div class="sk-bar" style="width:128px"></div><div class="sk-bar short"></div></div><span class="sk-pill"></span><span class="sk-btnpill dark"></span><span class="sk-btnpill"></span></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="scrim">
+  <section class="modal" role="alertdialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-desc">
+    <div class="modal-top">
+      <div>
+        <div class="danger-icon" aria-hidden="true">
+          <svg viewBox="0 0 20 20" fill="none"><path d="M10 2.8 18 17H2L10 2.8Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M10 7.8v4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="14.4" r=".9" fill="currentColor"/></svg>
+        </div>
+        <h2 id="delete-title">删除 Web Profile <span class="name">「work」</span>？</h2>
+        <p class="modal-meta">端口 3081 · 已停止</p>
+      </div>
+      <button class="close-btn" type="button" aria-label="关闭">
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+
+    <p class="modal-desc" id="delete-desc">将永久删除 <code>~/.dsh/profiles/work</code> 及其中的插件、配置与数据。此操作不可撤销。</p>
+
+    <div class="modal-foot">
+      <div class="modal-actions">
+        <button class="btn btn-secondary" type="button">取消</button>
+        <button class="btn btn-danger" type="button">删除 Profile</button>
+      </div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

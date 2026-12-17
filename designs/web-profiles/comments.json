@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "threads": [
+    {
+      "id": "c_de857471b1",
+      "anchor": "#dc-root > div:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-type(1) > section:nth-of-type(1) > div:nth-of-type(1) > dcfx1nbbla7:nth-of-type(1) > dct:nth-of-type(54) > dcefed243f708a703751860:nth-of-type(1)",
+      "label": "06 状态与异常速览 › shape \"drafts 端口 3086 启动中\"",
+      "detail": "States.dc.html: #53:1/1/0/1/0 shape \"drafts 端口 3086 启动中\"",
+      "location": {
+        "file": "project/States.dc.html",
+        "board": "States.dc.html"
+      },
+      "status": "open",
+      "createdAt": "2026-12-17T02:26:35.265Z",
+      "updatedAt": "2026-12-17T02:29:27.169Z",
+      "messages": [
+        {
+          "id": "m_47a3c6bcd5",
+          "author": {
+            "kind": "user",
+            "name": "johnxi"
+          },
+          "text": "这里做成列表吧。英文名、端口、状态、描述。 嗯，新建的时候，增加一个描述",
+          "at": "2026-12-17T02:26:35.265Z"
+        },
+        {
+          "id": "m_9b28e0bd7b",
+          "author": {
+            "kind": "agent",
+            "name": "agent"
+          },
+          "text": "已把列表改成带表头的四列：英文名、端口、状态、描述（状态列下可显示 PID、运行时长或异常原因）；新建模态框增加了「描述」字段，已有 Profile 可在「编辑」里修改描述。",
+          "at": "2026-12-17T02:29:27.169Z"
+        }
+      ],
+      "agent": {
+        "status": "replied",
+        "sentAt": "2026-12-17T02:26:35.265Z",
+        "deliveredAt": "2026-12-17T02:26:35.274Z",
+        "via": "wait",
+        "repliedAt": "2026-12-17T02:29:27.169Z"
+      }
+    }
+  ]
+}

@@ -6,6 +6,8 @@
 - 定稿线稿：`designs/kb-kanban` 画布的「C 细化 · 定稿」页（`Variant-PM.dc.html`、`C-Home-Square.dc.html`、`C-Popovers.dc.html`、`C-States.dc.html`、`Settings.dc.html`）。
 - 本文档取代 `knowledge-base/README.md` 中原有的设计草案。
 
+> 后续迭代：会话视图入口、日期筛选、随机回顾与可点击统计的行为见 [kb-kanban-session-view-requirements.md](kb-kanban-session-view-requirements.md)。与本文档冲突时以迭代文档为准。
+
 ## 1. 目标
 
 在 DSH 右侧栏提供一个知识库看板：打开即看到知识库概览、最近新增、活动热力图与类型分布；使用搜索框后，搜索结果替代看板。首期完成后，继续在同一插件内扩展统计、最近笔记等能力。

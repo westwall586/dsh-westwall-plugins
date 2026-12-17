@@ -60,7 +60,7 @@ dsh plugin --profile <profile> add \
 | [网页剪藏](packages/web-clipper/README.md) | 把侧栏浏览器当前页作为 Markdown 附件加进会话，并在可配置目录保存可读副本（桌面版） | **草稿** · 推荐本地安装 |
 | [友好表达](packages/friendly-expression/README.md) | 用可编辑的受控表达约束 Agent 的措辞与结构，并把 Mermaid 代码块渲染成可缩放的图 | **v0.1** · npm 安装 |
 | [Web Profiles](packages/web-profiles/README.md) | 在侧栏管理多个隔离的 DSH Web profile；关闭 Desktop 后已启动的实例继续运行，重开仍能控制 | **草稿** · 推荐本地安装 |
-| [知识库看板](knowledge-base/kb-kanban/README.md) | 右侧栏查看知识库概览、最近新增、活动与类型分布，按标题、别名、描述搜索 wiki 笔记 | **草稿** · 推荐本地安装 |
+| [知识库看板](knowledge-base/kb-kanban/README.md) | 在会话视图查看知识库概览、最近新增、随机回顾、活动与类型/领域分布，按关键词、类型、领域与日期搜索 wiki 笔记 | **草稿** · 推荐本地安装 |
 
 ## 兼容性
 

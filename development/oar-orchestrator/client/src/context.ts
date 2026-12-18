@@ -130,6 +130,12 @@ export interface TerminalViewState {
   readonly phase: 'idle' | 'loading' | 'creating' | 'connecting' | 'connected' | 'disconnected' | 'closing' | 'closed' | 'failed'
   readonly writable: boolean
   readonly error?: string
+  readonly render?: {
+    readonly revision: number
+    readonly frame:
+      | { readonly type: 'snapshot'; readonly screen: string }
+      | { readonly type: 'output'; readonly data: string }
+  }
 }
 
 export interface TerminalView {

@@ -19,34 +19,78 @@ function ready(state: ReturnType<TerminalView['state']['getSnapshot']>): boolean
   return state.writable && state.phase === 'connected'
 }
 
+/** The view is writable before a new shell has drawn its prompt. */
+const PROMPT_READY_MARKER = '\u001b[?2004h'
+const MARKER_SETTLE_MS = 80
+const FALLBACK_SETTLE_MS = 400
+const ANSI_CSI = /\u001b\[[0-?]*[ -/]*[@-~]/g
+const ANSI_OSC = /\u001b\][^\u0007]*(?:\u0007|\u001b\\)/g
+const ANSI_CHARSET = /\u001b[()][0-9A-Za-z]/g
+const CONTROL_CHARS = /[\u0000-\u0008\u000b-\u001f\u007f]/g
+const OBSERVE_TAIL = 128
+
+function hasVisibleText(text: string): boolean {
+  return text.replace(ANSI_CSI, '').replace(ANSI_OSC, '').replace(ANSI_CHARSET, '').replace(CONTROL_CHARS, '').trim().length > 0
+}
+
 async function waitForTerminal(view: TerminalView, timeoutMs: number): Promise<TerminalOpenResult> {
-  const snapshot = view.state.getSnapshot()
-  if (ready(snapshot)) return { ok: true }
-  if (snapshot.phase === 'failed') return { ok: false, problem: 'failed', ...(snapshot.error === undefined ? {} : { detail: snapshot.error }) }
   return new Promise(resolve => {
     let finished = false
     let timer: ReturnType<typeof setTimeout> | undefined
+    let settle: ReturnType<typeof setTimeout> | undefined
+    let tail = ''
+    let sawVisibleOutput = false
+    let sawPromptReady = false
     let off: () => void = () => {}
     const finish = (result: TerminalOpenResult): void => {
       if (finished) return
       finished = true
       if (timer !== undefined) clearTimeout(timer)
+      if (settle !== undefined) clearTimeout(settle)
       off()
       resolve(result)
     }
     timer = setTimeout(() => finish({ ok: false, problem: 'timeout' }), timeoutMs)
-    off = view.state.subscribe(() => {
+    const observe = (): void => {
+      if (finished) return
       const state = view.state.getSnapshot()
-      if (ready(state)) finish({ ok: true })
-      else if (state.phase === 'failed') {
+      if (state.phase === 'failed') {
         finish({ ok: false, problem: 'failed', ...(state.error === undefined ? {} : { detail: state.error }) })
+        return
       }
-    })
-    const state = view.state.getSnapshot()
-    if (ready(state)) finish({ ok: true })
-    else if (state.phase === 'failed') {
-      finish({ ok: false, problem: 'failed', ...(state.error === undefined ? {} : { detail: state.error }) })
+      if (state.phase !== 'connected' || state.render === undefined) {
+        tail = ''
+        sawVisibleOutput = false
+        sawPromptReady = false
+        if (settle !== undefined) {
+          clearTimeout(settle)
+          settle = undefined
+        }
+        return
+      }
+      const frame = state.render.frame
+      const text = frame.type === 'snapshot' ? frame.screen : frame.data
+      const combined = tail + text
+      tail = combined.slice(-OBSERVE_TAIL)
+      if (hasVisibleText(tail)) sawVisibleOutput = true
+      if (sawVisibleOutput && combined.includes(PROMPT_READY_MARKER)) sawPromptReady = true
+      if (!ready(state) || !sawVisibleOutput) {
+        if (settle !== undefined) {
+          clearTimeout(settle)
+          settle = undefined
+        }
+        return
+      }
+      if (settle !== undefined) clearTimeout(settle)
+      settle = setTimeout(() => {
+        settle = undefined
+        const current = view.state.getSnapshot()
+        if (ready(current)) finish({ ok: true })
+        else observe()
+      }, sawPromptReady ? MARKER_SETTLE_MS : FALLBACK_SETTLE_MS)
     }
+    off = view.state.subscribe(observe)
+    observe()
   })
 }
 

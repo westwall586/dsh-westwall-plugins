@@ -3,6 +3,7 @@
 import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Calendar } from './calendar.mjs';
 import {
+  ChannelIcon,
   CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -11,6 +12,7 @@ import {
   RefreshIcon,
   SelectIcon,
   SettingsIcon,
+  StarIcon,
   TrashIcon,
 } from './icons.mjs';
 import { createModelPicker } from './model-picker.mjs';
@@ -778,6 +780,7 @@ function LeftRail({ state, text, actions }) {
           'aria-pressed': state.channel === 'all',
           onClick: () => actions.selectChannel('all'),
         },
+          h(ChannelIcon, { id: 'all' }),
           h('span', { className: 'dl-channel-name' }, text('channel.all')),
           h('span', { className: 'dl-channel-count' }, String(allCount)),
         ),
@@ -791,11 +794,12 @@ function LeftRail({ state, text, actions }) {
           'aria-pressed': state.channel === source.id,
           onClick: () => actions.selectChannel(source.id),
         },
+          h(ChannelIcon, { id: source.id }),
+          h('span', { className: 'dl-channel-name' }, channelName(source, text)),
           h('span', {
             className: `dl-status-dot ${dotClass(source.status)}${source.status === 'error' ? ' dl-pulse' : ''}`,
             'aria-hidden': true,
           }),
-          h('span', { className: 'dl-channel-name' }, channelName(source, text)),
           h('span', { className: 'dl-channel-count' }, String(countOf(source.id))),
         )),
       ),
@@ -811,11 +815,12 @@ function LeftRail({ state, text, actions }) {
               'aria-pressed': state.channel === key,
               onClick: () => actions.selectChannel(key),
             },
+              h(ChannelIcon, { id: 'rss' }),
+              h('span', { className: 'dl-channel-name' }, channel.name),
               h('span', {
                 className: `dl-status-dot ${dotClass(channel.status)}${channel.status === 'error' ? ' dl-pulse' : ''}`,
                 'aria-hidden': true,
               }),
-              h('span', { className: 'dl-channel-name' }, channel.name),
               h('span', { className: 'dl-channel-count' }, String(countOf(key))),
             );
           }),
@@ -828,63 +833,67 @@ function LeftRail({ state, text, actions }) {
         className: 'dl-rail-link',
         onClick: actions.openSettings,
       },
-        h(SettingsIcon, { size: 12 }),
+        h(SettingsIcon, { size: 16 }),
         text('rail.settings'),
       ),
     ),
   );
 }
 
-function Topbar({ state, text, counts, actions }) {
+function Topbar({ state, text, actions }) {
   const isToday = state.date === state.today;
   const oldest = state.today ? oldestDayKey(state.today, state.retentionDays) : '';
   return h('header', { className: 'dl-topbar' },
-    h('button', {
-      type: 'button',
-      className: 'dl-icon-btn',
-      title: text('topbar.prevDay'),
-      'aria-label': text('topbar.prevDay'),
-      disabled: !oldest || state.date <= oldest,
-      onClick: actions.goPrev,
-    }, h(ChevronLeftIcon, { size: 14 })),
-    h('button', {
-      type: 'button',
-      className: 'dl-icon-btn',
-      title: text('topbar.nextDay'),
-      'aria-label': text('topbar.nextDay'),
-      disabled: state.date >= state.today,
-      onClick: actions.goNext,
-    }, h(ChevronRightIcon, { size: 14 })),
-    h('span', { className: 'dl-day-title' }, formatDateTitle(state.date, text)),
-    h('span', { className: 'dl-weekday' }, formatWeekday(state.date, text)),
-    isToday
-      ? h('span', { className: 'dl-today-pill' }, text('topbar.today'))
-      : h('button', {
+    h('div', { className: 'dl-date' },
+      h('time', { className: 'dl-day-title', dateTime: state.date }, formatDateTitle(state.date, text)),
+      h('span', { className: 'dl-weekday' }, formatWeekday(state.date, text)),
+    ),
+    h('div', { className: 'dl-day-nav' },
+      isToday
+        ? h('span', { className: 'dl-today-pill' }, text('topbar.today'))
+        : h('button', {
+          type: 'button',
+          className: 'dl-btn dl-btn--ghost',
+          onClick: actions.goToday,
+        }, text('topbar.today')),
+      h('button', {
         type: 'button',
-        className: 'dl-btn dl-btn--ghost',
-        style: { marginLeft: 4 },
-        onClick: actions.goToday,
-      }, text('topbar.today')),
-    h('span', { className: 'dl-spacer' }),
-    h('span', { className: 'dl-counts' }, counts.total > 0 ? countsLabel(counts.unread, counts.total, text) : ''),
+        className: 'dl-icon-btn',
+        title: text('topbar.prevDay'),
+        'aria-label': text('topbar.prevDay'),
+        disabled: !oldest || state.date <= oldest,
+        onClick: actions.goPrev,
+      }, h(ChevronLeftIcon, { size: 14 })),
+      h('button', {
+        type: 'button',
+        className: 'dl-icon-btn',
+        title: text('topbar.nextDay'),
+        'aria-label': text('topbar.nextDay'),
+        disabled: state.date >= state.today,
+        onClick: actions.goNext,
+      }, h(ChevronRightIcon, { size: 14 })),
+    ),
   );
 }
 
-function Filters({ state, unread, text, actions }) {
-  return h('div', { className: 'dl-filters' },
+function Filters({ state, total, unread, text, actions }) {
+  return h('div', {
+    className: 'dl-filters',
+    role: 'group',
+    'aria-label': countsLabel(unread, total, text),
+  },
     h('button', {
       type: 'button',
       className: 'dl-chip',
       'aria-pressed': state.filter === 'all',
       onClick: () => actions.selectFilter('all'),
-    }, text('filters.all')),
+    }, text('filters.all', { n: total })),
     h('button', {
       type: 'button',
       className: 'dl-chip',
       'aria-pressed': state.filter === 'unread',
       onClick: () => actions.selectFilter('unread'),
     }, text('filters.unread', { n: unread })),
-    h('span', { className: 'dl-spacer' }),
     state.selectMode
       ? h('div', { className: 'dl-bulk-bar' },
         h('span', { className: 'dl-bulk-count' }, text('bulk.selected', { n: state.selected.size })),
@@ -1034,7 +1043,6 @@ function SectionEmpty({ kind, section, busy, isToday, canBackfill, text, actions
 
 function SectionCard({
   section,
-  index,
   busy,
   translating,
   sourceStatus,
@@ -1101,13 +1109,10 @@ function SectionCard({
   const showDot = section.status !== 'notPublished';
   const degraded = showBrief && brief.detailStatus === 'degraded';
 
-  // A channel is a heading followed by its cards, not a container: each row is
-  // its own card on the page's ground, so no shared border turns the list into a
-  // table. The heading scrolls with the rows it names.
-  return h('div', { className: 'dl-group', style: { '--dl-i': index } },
+  return h('div', { className: 'dl-group' },
     h('div', { className: 'dl-card-head' },
-      h('span', { className: 'dl-ch-dot', 'aria-hidden': true }),
-      h('span', { className: 'dl-card-title' }, channelName(section.source, text)),
+      h(ChannelIcon, { id: isPooled ? 'rss' : section.source.id }),
+      h('h2', { className: 'dl-card-title' }, channelName(section.source, text)),
       manual ? h('span', { className: 'dl-card-pill' }, text('x.manual')) : null,
       h('span', { className: 'dl-card-count' }, String(section.count)),
       h('span', {
@@ -1339,6 +1344,7 @@ function ItemRow({
   // A built row has no item behind it, so its identity comes from the row.
   const id = item?.id ?? row.id ?? null;
   const classes = ['dl-row'];
+  if (fixedRow) classes.push('is-lead');
   if (row.read) classes.push('is-read');
   if (selectMode) classes.push('is-select');
   if (selected) classes.push('is-selected');
@@ -1372,7 +1378,12 @@ function ItemRow({
     selectMode
       ? h('span', { className: `dl-check${selected ? ' is-on' : ''}`, 'aria-hidden': true },
         selected ? h(CheckIcon, { size: 10 }) : null)
-      : h('span', { className: 'dl-unread-dot', 'aria-hidden': true }),
+      : fixedRow ? null : h('span', { className: 'dl-row-gutter' },
+        row.rank
+          ? h('span', { className: 'dl-rank', role: 'img', 'aria-label': text('gh.rank', { n: row.rank }) },
+            String(row.rank).padStart(2, '0'))
+          : h('span', { className: 'dl-unread-dot', 'aria-hidden': true }),
+      ),
     row.cover === ''
       ? null
       : h(RowCover, {
@@ -1415,7 +1426,12 @@ function ItemRow({
       // The actions share the meta line when there is one, and stand on the
       // next line beside a meta line that is absent.
       h('div', { className: 'dl-row-foot' },
-        row.meta ? h('span', { className: 'dl-row-meta-text', title: row.meta }, row.meta) : null,
+        row.meta ? h('span', { className: 'dl-row-meta-text', title: row.meta },
+          row.hasStars
+            ? h('span', { role: 'img', 'aria-label': text('gh.starsLabel') }, h(StarIcon, { className: 'dl-star', size: 13 }))
+            : null,
+          row.meta,
+        ) : null,
         selectMode ? null : h(RowActions, { row, item, text, actions, deleting })),
       deleteError
         ? h('div', { className: 'dl-row-delete-error', role: 'status' },
@@ -1455,8 +1471,8 @@ function RightRail({ state, text }) {
   const rssChannels = (state.sources?.rssChannels ?? []).filter(channel => channel.feedCount > 0);
 
   return h('aside', { className: 'dl-side' },
-    h('div', null,
-      h('div', { className: 'dl-side-label' }, text('side.today')),
+    h('div', { className: 'dl-progress' },
+      h('div', { className: 'dl-side-label' }, text('side.progress')),
       h('div', { className: 'dl-ring-wrap' },
         h('div', { className: 'dl-ring' },
           h('svg', { width: 72, height: 72, viewBox: '0 0 72 72', 'aria-hidden': true },
@@ -1475,8 +1491,8 @@ function RightRail({ state, text }) {
           h('div', { className: 'dl-ring-label' }, `${percent}%`),
         ),
         h('div', { className: 'dl-ring-note' },
-          h('b', { className: 'dl-ring-total' }, String(total)),
-          h('span', { className: 'dl-ring-sub' }, text('side.summary', { unread })),
+          h('b', { className: 'dl-ring-total' }, text('side.read', { read, total })),
+          h('span', { className: 'dl-ring-sub' }, text('side.unread', { unread })),
         ),
       ),
     ),
@@ -1760,10 +1776,9 @@ export function FeedUltraPanel({ ctx, api, text, ensureSettings, readingMemory }
           }, text('state.error.retry')),
         )
         : null,
-      ...visibleSections.map((section, index) => h(SectionCard, {
+      ...visibleSections.map(section => h(SectionCard, {
         key: sectionKey(section),
         section,
-        index,
         busy: busyOf(section),
         translating: translatingOf(section),
         sourceStatus: (state.sources?.sources ?? []).find(entry => entry.id === section.source.id) ?? null,
@@ -1785,16 +1800,20 @@ export function FeedUltraPanel({ ctx, api, text, ensureSettings, readingMemory }
   }
 
   return h('div', { className: 'dl-root', 'data-dl-scheme': scheme },
-    h(LeftRail, { state, text, actions }),
-    h('main', { className: 'dl-main' },
-      h(Topbar, { state, text, counts: { total, unread }, actions }),
-      h(Filters, { state, unread, text, actions }),
-      h('div', {
-        className: 'dl-body',
-        ref: bodyRef,
-        onScroll: event => readingMemory.rememberScroll(readingKey, event.currentTarget.scrollTop),
-      }, body),
+    h('div', { className: 'dl-reader' },
+      h(LeftRail, { state, text, actions }),
+      h('main', { className: 'dl-main' },
+        h('div', { className: 'dl-masthead' },
+          h(Topbar, { state, text, actions }),
+          h(Filters, { state, total, unread, text, actions }),
+        ),
+        h('div', {
+          className: 'dl-body',
+          ref: bodyRef,
+          onScroll: event => readingMemory.rememberScroll(readingKey, event.currentTarget.scrollTop),
+        }, body),
+      ),
+      h(RightRail, { state, text }),
     ),
-    h(RightRail, { state, text }),
   );
 }

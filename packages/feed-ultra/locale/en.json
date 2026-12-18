@@ -1,4 +1,5 @@
 {
+  "gh.rank": "Rank {n}",
   "gh.starsLabel": "Stars",
   "meta": {
     "title": "Feed Ultra",
@@ -63,7 +64,7 @@
   "weekdayShort.4": "Th",
   "weekdayShort.5": "Fr",
   "weekdayShort.6": "Sa",
-  "filters.all": "All",
+  "filters.all": "All {n}",
   "filters.unread": "Unread {n}",
   "filters.select": "Select",
   "bulk.selected": "{n} selected",
@@ -189,8 +190,9 @@
   "state.missing.sub": "You can backfill this day's brief.",
   "state.missing.backfill": "Backfill this issue",
   "state.missing.backfilling": "Backfilling…",
-  "side.today": "Today",
-  "side.summary": "items · {unread} unread",
+  "side.progress": "Reading progress",
+  "side.read": "{read} / {total} read",
+  "side.unread": "{unread} unread",
   "side.sources": "Source status",
   "date.title": "{month} {day}",
   "month.1": "Jan",

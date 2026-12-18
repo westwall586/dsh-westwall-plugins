@@ -589,9 +589,14 @@ export function rowOf(item, section, { now, uiLocale, t }) {
     : kind === 'brief'
       ? briefItemMeta(item, now, t)
       : itemMeta(item, now, t);
+  // Preserve the snapshot rank when a filter removes earlier rows.
+  const hasStars = kind === '' && isStarExtra(item.extra);
+  const rank = hasStars && Number.isSafeInteger(item.extra.rank) && item.extra.rank > 0 ? item.extra.rank : null;
   const originalUrl = kind === 'brief' ? extraString(item, 'originalUrl') : '';
   return {
     kind,
+    rank,
+    hasStars,
     title,
     description,
     cover: coverOf(item, isTweet),
@@ -613,6 +618,8 @@ export function briefRowOf(brief, section) {
   return {
     id: `brief:${section?.source?.id ?? 'channel'}`,
     kind: 'brief',
+    rank: null,
+    hasStars: false,
     title: { text: brief.episodeTitle, url: brief.webUrl },
     description: { text: brief.intro, title: '', lang: undefined, translated: false },
     cover: brief.cover,

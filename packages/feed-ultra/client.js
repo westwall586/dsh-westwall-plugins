@@ -35,6 +35,7 @@ var DshFeedUltraClient = (() => {
 
   // locale/en.json
   var en_default = {
+    "gh.rank": "Rank {n}",
     "gh.starsLabel": "Stars",
     meta: {
       title: "Feed Ultra",
@@ -99,7 +100,7 @@ var DshFeedUltraClient = (() => {
     "weekdayShort.4": "Th",
     "weekdayShort.5": "Fr",
     "weekdayShort.6": "Sa",
-    "filters.all": "All",
+    "filters.all": "All {n}",
     "filters.unread": "Unread {n}",
     "filters.select": "Select",
     "bulk.selected": "{n} selected",
@@ -225,8 +226,9 @@ var DshFeedUltraClient = (() => {
     "state.missing.sub": "You can backfill this day's brief.",
     "state.missing.backfill": "Backfill this issue",
     "state.missing.backfilling": "Backfilling…",
-    "side.today": "Today",
-    "side.summary": "items · {unread} unread",
+    "side.progress": "Reading progress",
+    "side.read": "{read} / {total} read",
+    "side.unread": "{unread} unread",
     "side.sources": "Source status",
     "date.title": "{month} {day}",
     "month.1": "Jan",
@@ -340,6 +342,7 @@ var DshFeedUltraClient = (() => {
 
   // locale/zh.json
   var zh_default = {
+    "gh.rank": "第 {n} 名",
     "gh.starsLabel": "星标",
     meta: {
       title: "资讯工作台",
@@ -404,7 +407,7 @@ var DshFeedUltraClient = (() => {
     "weekdayShort.4": "四",
     "weekdayShort.5": "五",
     "weekdayShort.6": "六",
-    "filters.all": "全部",
+    "filters.all": "全部 {n}",
     "filters.unread": "未读 {n}",
     "filters.select": "选择",
     "bulk.selected": "已选 {n}",
@@ -530,8 +533,9 @@ var DshFeedUltraClient = (() => {
     "state.missing.sub": "可以按日期补拉这一期。",
     "state.missing.backfill": "补拉这一期",
     "state.missing.backfilling": "正在补拉…",
-    "side.today": "今天",
-    "side.summary": "条 · {unread} 条未读",
+    "side.progress": "阅读进度",
+    "side.read": "已读 {read} / {total}",
+    "side.unread": "{unread} 条未读",
     "side.sources": "源状态",
     "date.title": "{month}{day}日",
     "month.1": "1月",
@@ -863,6 +867,14 @@ var DshFeedUltraClient = (() => {
       (0, import_react.createElement)("path", { key: "arc", d: "M13.5 8a5.5 5.5 0 1 1-1.9-4.2M13.5 2.5V6H10" })
     ]);
   }
+  function StarIcon({ size = 11, className }) {
+    return svg(size, { viewBox: "0 0 24 24", strokeWidth: 1.8, className }, [
+      (0, import_react.createElement)("path", {
+        key: "star",
+        d: "M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"
+      })
+    ]);
+  }
   function CheckIcon({ size = 13, className }) {
     return svg(size, { strokeWidth: 1.5, className }, [
       (0, import_react.createElement)("path", { key: "check", d: "M3 8.5 6.5 12 13 4.8" })
@@ -910,6 +922,20 @@ var DshFeedUltraClient = (() => {
     return svg(size, { strokeWidth: 1.5, className }, [
       (0, import_react.createElement)("rect", { key: "box", x: 2.5, y: 2.5, width: 7, height: 7, rx: 1.5 }),
       (0, import_react.createElement)("path", { key: "check", d: "M4.6 6 5.8 7.2 8 4.8M11 8.5h2.5M11 12h3" })
+    ]);
+  }
+  var CHANNEL_PATHS = /* @__PURE__ */ new Map([
+    ["all", "M2 2h4.5v4.5H2zM9.5 2H14v4.5H9.5zM2 9.5h4.5V14H2zM9.5 9.5H14V14H9.5z"],
+    ["github_trending", "M4 2v8m0 0a2 2 0 1 0 .01 0M12 2a2 2 0 1 0 .01 0M12 6c0 4-6 2-7 5"],
+    ["bestblogs_brief", "M2 2h10v10a2 2 0 0 0 2 2H4a2 2 0 0 1-2-2zM12 5h3v7q0 2-1 2M5 5h4M5 8h4M5 11h2"],
+    ["x_bookmarks", "M3.5 14V3A1.5 1.5 0 0 1 5 1.5h6A1.5 1.5 0 0 1 12.5 3v11L8 11z"],
+    ["rss", "M2.5 2.5a11 11 0 0 1 11 11M2.5 7a6.5 6.5 0 0 1 6.5 6.5M3 12a.8.8 0 1 0 .01 0"]
+  ]);
+  function ChannelIcon({ id }) {
+    const path = CHANNEL_PATHS.get(id);
+    if (!path) return (0, import_react.createElement)(PanelIcon, { className: "dl-channel-icon" });
+    return svg(16, { className: `dl-channel-icon dl-channel-icon--${id}`, strokeWidth: 1.45 }, [
+      (0, import_react.createElement)("path", { key: "channel", d: path })
     ]);
   }
 
@@ -1276,9 +1302,13 @@ var DshFeedUltraClient = (() => {
       tweetReads(item.extra, t),
       tweetDeleted(item) ? t("x.deletedTag") : ""
     ].filter(Boolean).join(" · ") : kind === "brief" ? briefItemMeta(item, now, t) : itemMeta(item, now, t);
+    const hasStars = kind === "" && isStarExtra(item.extra);
+    const rank = hasStars && Number.isSafeInteger(item.extra.rank) && item.extra.rank > 0 ? item.extra.rank : null;
     const originalUrl = kind === "brief" ? extraString(item, "originalUrl") : "";
     return {
       kind,
+      rank,
+      hasStars,
       title,
       description,
       cover: coverOf(item, isTweet),
@@ -1293,6 +1323,8 @@ var DshFeedUltraClient = (() => {
     return {
       id: `brief:${section?.source?.id ?? "channel"}`,
       kind: "brief",
+      rank: null,
+      hasStars: false,
       title: { text: brief.episodeTitle, url: brief.webUrl },
       description: { text: brief.intro, title: "", lang: void 0, translated: false },
       cover: brief.cover,
@@ -5142,6 +5174,7 @@ var DshFeedUltraClient = (() => {
               "aria-pressed": state.channel === "all",
               onClick: () => actions.selectChannel("all")
             },
+            h4(ChannelIcon, { id: "all" }),
             h4("span", { className: "dl-channel-name" }, text("channel.all")),
             h4("span", { className: "dl-channel-count" }, String(allCount))
           )
@@ -5159,11 +5192,12 @@ var DshFeedUltraClient = (() => {
               "aria-pressed": state.channel === source.id,
               onClick: () => actions.selectChannel(source.id)
             },
+            h4(ChannelIcon, { id: source.id }),
+            h4("span", { className: "dl-channel-name" }, channelName(source, text)),
             h4("span", {
               className: `dl-status-dot ${dotClass(source.status)}${source.status === "error" ? " dl-pulse" : ""}`,
               "aria-hidden": true
             }),
-            h4("span", { className: "dl-channel-name" }, channelName(source, text)),
             h4("span", { className: "dl-channel-count" }, String(countOf(source.id)))
           ))
         ),
@@ -5182,11 +5216,12 @@ var DshFeedUltraClient = (() => {
                 "aria-pressed": state.channel === key,
                 onClick: () => actions.selectChannel(key)
               },
+              h4(ChannelIcon, { id: "rss" }),
+              h4("span", { className: "dl-channel-name" }, channel.name),
               h4("span", {
                 className: `dl-status-dot ${dotClass(channel.status)}${channel.status === "error" ? " dl-pulse" : ""}`,
                 "aria-hidden": true
               }),
-              h4("span", { className: "dl-channel-name" }, channel.name),
               h4("span", { className: "dl-channel-count" }, String(countOf(key)))
             );
           })
@@ -5202,63 +5237,71 @@ var DshFeedUltraClient = (() => {
             className: "dl-rail-link",
             onClick: actions.openSettings
           },
-          h4(SettingsIcon, { size: 12 }),
+          h4(SettingsIcon, { size: 16 }),
           text("rail.settings")
         )
       )
     );
   }
-  function Topbar({ state, text, counts, actions }) {
+  function Topbar({ state, text, actions }) {
     const isToday = state.date === state.today;
     const oldest = state.today ? oldestDayKey(state.today, state.retentionDays) : "";
     return h4(
       "header",
       { className: "dl-topbar" },
-      h4("button", {
-        type: "button",
-        className: "dl-icon-btn",
-        title: text("topbar.prevDay"),
-        "aria-label": text("topbar.prevDay"),
-        disabled: !oldest || state.date <= oldest,
-        onClick: actions.goPrev
-      }, h4(ChevronLeftIcon, { size: 14 })),
-      h4("button", {
-        type: "button",
-        className: "dl-icon-btn",
-        title: text("topbar.nextDay"),
-        "aria-label": text("topbar.nextDay"),
-        disabled: state.date >= state.today,
-        onClick: actions.goNext
-      }, h4(ChevronRightIcon, { size: 14 })),
-      h4("span", { className: "dl-day-title" }, formatDateTitle(state.date, text)),
-      h4("span", { className: "dl-weekday" }, formatWeekday(state.date, text)),
-      isToday ? h4("span", { className: "dl-today-pill" }, text("topbar.today")) : h4("button", {
-        type: "button",
-        className: "dl-btn dl-btn--ghost",
-        style: { marginLeft: 4 },
-        onClick: actions.goToday
-      }, text("topbar.today")),
-      h4("span", { className: "dl-spacer" }),
-      h4("span", { className: "dl-counts" }, counts.total > 0 ? countsLabel(counts.unread, counts.total, text) : "")
+      h4(
+        "div",
+        { className: "dl-date" },
+        h4("time", { className: "dl-day-title", dateTime: state.date }, formatDateTitle(state.date, text)),
+        h4("span", { className: "dl-weekday" }, formatWeekday(state.date, text))
+      ),
+      h4(
+        "div",
+        { className: "dl-day-nav" },
+        isToday ? h4("span", { className: "dl-today-pill" }, text("topbar.today")) : h4("button", {
+          type: "button",
+          className: "dl-btn dl-btn--ghost",
+          onClick: actions.goToday
+        }, text("topbar.today")),
+        h4("button", {
+          type: "button",
+          className: "dl-icon-btn",
+          title: text("topbar.prevDay"),
+          "aria-label": text("topbar.prevDay"),
+          disabled: !oldest || state.date <= oldest,
+          onClick: actions.goPrev
+        }, h4(ChevronLeftIcon, { size: 14 })),
+        h4("button", {
+          type: "button",
+          className: "dl-icon-btn",
+          title: text("topbar.nextDay"),
+          "aria-label": text("topbar.nextDay"),
+          disabled: state.date >= state.today,
+          onClick: actions.goNext
+        }, h4(ChevronRightIcon, { size: 14 }))
+      )
     );
   }
-  function Filters({ state, unread, text, actions }) {
+  function Filters({ state, total, unread, text, actions }) {
     return h4(
       "div",
-      { className: "dl-filters" },
+      {
+        className: "dl-filters",
+        role: "group",
+        "aria-label": countsLabel(unread, total, text)
+      },
       h4("button", {
         type: "button",
         className: "dl-chip",
         "aria-pressed": state.filter === "all",
         onClick: () => actions.selectFilter("all")
-      }, text("filters.all")),
+      }, text("filters.all", { n: total })),
       h4("button", {
         type: "button",
         className: "dl-chip",
         "aria-pressed": state.filter === "unread",
         onClick: () => actions.selectFilter("unread")
       }, text("filters.unread", { n: unread })),
-      h4("span", { className: "dl-spacer" }),
       state.selectMode ? h4(
         "div",
         { className: "dl-bulk-bar" },
@@ -5387,7 +5430,6 @@ var DshFeedUltraClient = (() => {
   }
   function SectionCard({
     section,
-    index,
     busy,
     translating,
     sourceStatus,
@@ -5445,12 +5487,12 @@ var DshFeedUltraClient = (() => {
     const degraded = showBrief && brief.detailStatus === "degraded";
     return h4(
       "div",
-      { className: "dl-group", style: { "--dl-i": index } },
+      { className: "dl-group" },
       h4(
         "div",
         { className: "dl-card-head" },
-        h4("span", { className: "dl-ch-dot", "aria-hidden": true }),
-        h4("span", { className: "dl-card-title" }, channelName(section.source, text)),
+        h4(ChannelIcon, { id: isPooled ? "rss" : section.source.id }),
+        h4("h2", { className: "dl-card-title" }, channelName(section.source, text)),
         manual ? h4("span", { className: "dl-card-pill" }, text("x.manual")) : null,
         h4("span", { className: "dl-card-count" }, String(section.count)),
         h4(
@@ -5648,6 +5690,7 @@ var DshFeedUltraClient = (() => {
     const row = fixedRow ?? computed;
     const id = item?.id ?? row.id ?? null;
     const classes = ["dl-row"];
+    if (fixedRow) classes.push("is-lead");
     if (row.read) classes.push("is-read");
     if (selectMode) classes.push("is-select");
     if (selected) classes.push("is-selected");
@@ -5679,7 +5722,15 @@ var DshFeedUltraClient = (() => {
         "span",
         { className: `dl-check${selected ? " is-on" : ""}`, "aria-hidden": true },
         selected ? h4(CheckIcon, { size: 10 }) : null
-      ) : h4("span", { className: "dl-unread-dot", "aria-hidden": true }),
+      ) : fixedRow ? null : h4(
+        "span",
+        { className: "dl-row-gutter" },
+        row.rank ? h4(
+          "span",
+          { className: "dl-rank", role: "img", "aria-label": text("gh.rank", { n: row.rank }) },
+          String(row.rank).padStart(2, "0")
+        ) : h4("span", { className: "dl-unread-dot", "aria-hidden": true })
+      ),
       row.cover === "" ? null : h4(RowCover, {
         initial: row.title.text.trim().charAt(0),
         cover: row.cover,
@@ -5724,7 +5775,12 @@ var DshFeedUltraClient = (() => {
         h4(
           "div",
           { className: "dl-row-foot" },
-          row.meta ? h4("span", { className: "dl-row-meta-text", title: row.meta }, row.meta) : null,
+          row.meta ? h4(
+            "span",
+            { className: "dl-row-meta-text", title: row.meta },
+            row.hasStars ? h4("span", { role: "img", "aria-label": text("gh.starsLabel") }, h4(StarIcon, { className: "dl-star", size: 13 })) : null,
+            row.meta
+          ) : null,
           selectMode ? null : h4(RowActions, { row, item, text, actions, deleting })
         ),
         deleteError ? h4(
@@ -5767,8 +5823,8 @@ var DshFeedUltraClient = (() => {
       { className: "dl-side" },
       h4(
         "div",
-        null,
-        h4("div", { className: "dl-side-label" }, text("side.today")),
+        { className: "dl-progress" },
+        h4("div", { className: "dl-side-label" }, text("side.progress")),
         h4(
           "div",
           { className: "dl-ring-wrap" },
@@ -5795,8 +5851,8 @@ var DshFeedUltraClient = (() => {
           h4(
             "div",
             { className: "dl-ring-note" },
-            h4("b", { className: "dl-ring-total" }, String(total)),
-            h4("span", { className: "dl-ring-sub" }, text("side.summary", { unread }))
+            h4("b", { className: "dl-ring-total" }, text("side.read", { read, total })),
+            h4("span", { className: "dl-ring-sub" }, text("side.unread", { unread }))
           )
         )
       ),
@@ -6065,10 +6121,9 @@ var DshFeedUltraClient = (() => {
             onClick: actions.retryDay
           }, text("state.error.retry"))
         ) : null,
-        ...visibleSections.map((section, index) => h4(SectionCard, {
+        ...visibleSections.map((section) => h4(SectionCard, {
           key: sectionKey(section),
           section,
-          index,
           busy: busyOf(section),
           translating: translatingOf(section),
           sourceStatus: (state.sources?.sources ?? []).find((entry) => entry.id === section.source.id) ?? null,
@@ -6091,19 +6146,27 @@ var DshFeedUltraClient = (() => {
     return h4(
       "div",
       { className: "dl-root", "data-dl-scheme": scheme },
-      h4(LeftRail, { state, text, actions }),
       h4(
-        "main",
-        { className: "dl-main" },
-        h4(Topbar, { state, text, counts: { total, unread }, actions }),
-        h4(Filters, { state, unread, text, actions }),
-        h4("div", {
-          className: "dl-body",
-          ref: bodyRef,
-          onScroll: (event) => readingMemory.rememberScroll(readingKey, event.currentTarget.scrollTop)
-        }, body)
-      ),
-      h4(RightRail, { state, text })
+        "div",
+        { className: "dl-reader" },
+        h4(LeftRail, { state, text, actions }),
+        h4(
+          "main",
+          { className: "dl-main" },
+          h4(
+            "div",
+            { className: "dl-masthead" },
+            h4(Topbar, { state, text, actions }),
+            h4(Filters, { state, total, unread, text, actions })
+          ),
+          h4("div", {
+            className: "dl-body",
+            ref: bodyRef,
+            onScroll: (event) => readingMemory.rememberScroll(readingKey, event.currentTarget.scrollTop)
+          }, body)
+        ),
+        h4(RightRail, { state, text })
+      )
     );
   }
 
@@ -6119,38 +6182,39 @@ var DshFeedUltraClient = (() => {
   --dl-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', Helvetica, Arial, sans-serif;
   --dl-radius-sm: 8px;
   --dl-radius-md: 12px;
-  --dl-bg-base: #ffffff;
-  --dl-bg-page: #f5f5f5;
-  --dl-bg-rail: #f9fafb;
-  --dl-label-primary: #0f1115;
-  --dl-label-secondary: #4b5563;
-  --dl-label-tertiary: #6b7280;
-  --dl-label-caption: #adb2b8;
-  --dl-label-dimmed: #b7bec7;
-  --dl-border-hairline: rgba(0,0,0,.10);
-  --dl-border-strong: rgba(0,0,0,.16);
-  --dl-hover: rgba(38,49,72,.055);
-  --dl-active: #eef2f7;
-  --dl-business: #4176e6;
-  --dl-on-business: #ffffff;
-  --dl-link: #2d5bd1;
-  --dl-success: #22c55e;
-  --dl-warn: #f59e0b;
-  --dl-error: #ef4444;
-  --dl-contrast-fill: #0f1115;
+  --dl-bg-base: #fff;
+  --dl-bg-page: #fff;
+  --dl-bg-rail: #f6f8f7;
+  --dl-label-primary: #172823;
+  --dl-label-secondary: #40524e;
+  --dl-label-tertiary: #5d6e69;
+  --dl-label-caption: #687772;
+  --dl-label-dimmed: #a7b3af;
+  --dl-border-hairline: rgb(26 62 52 / 12%);
+  --dl-border-strong: rgb(26 62 52 / 24%);
+  --dl-hover: rgb(22 90 70 / 5%);
+  --dl-active: #def0e9;
+  --dl-business: #08735c;
+  --dl-on-business: #fff;
+  --dl-link: #00664f;
+  --dl-status-ok: #80868f;
+  --dl-success: #26966c;
+  --dl-warn: #aa590f;
+  --dl-error: #bf3939;
+  --dl-contrast-fill: #172823;
+  --dl-display: Georgia, 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+  --dl-measure: 920px;
+  --dl-inset: clamp(16px, 3cqi, 40px);
+
   --dl-hairline: 0.5px solid var(--dl-border-hairline);
   color-scheme: light;
   /* DSH publishes 字号大小 as --dsh-content-font-size on body, so the panel follows it
      by scaling every type size through one ratio. The divisor must carry its unit: a
      bare 14 leaves a length behind and Chrome drops the declaration. */
   --dl-font-ratio: calc(var(--dsh-content-font-size, 14px) / 14px);
-  /* Widths that carry text have to grow with it. Rail widths are published by the
-     breakpoint block; what follows is the minimum a rail needs to keep its own
-     labels whole at the current 字号. Rounded up, because a rail that is a pixel
-     short ellipsizes a channel name. */
   --dl-type-f: max(1, var(--dl-font-ratio));
-  --dl-rail-w: max(240px, calc(var(--dl-type-f) * 196px));
-  --dl-side-w: max(268px, calc(var(--dl-type-f) * 236px));
+  --dl-rail-w: max(240px, calc(var(--dl-type-f) * 220px));
+  --dl-side-w: max(264px, calc(var(--dl-type-f) * 238px));
 }
 
 .dl-root {
@@ -6167,9 +6231,7 @@ var DshFeedUltraClient = (() => {
   font-size: calc(var(--dl-font-ratio) * 13px);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  /* The panel's breakpoints are measured here. Both panel @container blocks name
-     this container, and the rows grid carries its own name, so a panel width
-     query never resolves against a row or against that grid. */
+  /* Respond to the space DSH gives the panel, independently of window width. */
   container-type: inline-size;
   container-name: dl-panel;
 }
@@ -6177,25 +6239,26 @@ var DshFeedUltraClient = (() => {
 .dl-root[data-dl-scheme="dark"],
 .dl-popover[data-dl-scheme="dark"] {
   color-scheme: dark;
-  --dl-bg-base: #151517;
-  --dl-bg-page: #141416;
-  --dl-bg-rail: #1b1b1c;
-  --dl-label-primary: #f2f3f5;
-  --dl-label-secondary: #c3c7cd;
-  --dl-label-tertiary: #9aa1a9;
-  --dl-label-caption: #8b9199;
-  --dl-label-dimmed: #5c6169;
-  --dl-border-hairline: rgba(255,255,255,.10);
-  --dl-border-strong: rgba(255,255,255,.18);
-  --dl-hover: rgba(255,255,255,.06);
-  --dl-active: rgba(255,255,255,.10);
-  --dl-business: #5f8cf5;
-  --dl-on-business: #0f1115;
-  --dl-link: #8ab4ff;
-  --dl-success: #2ecf70;
-  --dl-warn: #f5a524;
-  --dl-error: #f26a6a;
-  --dl-contrast-fill: #f2f3f5;
+  --dl-bg-base: #1b2120;
+  --dl-bg-page: #181e1d;
+  --dl-bg-rail: #141918;
+  --dl-label-primary: #edf4f1;
+  --dl-label-secondary: #c2cfca;
+  --dl-label-tertiary: #a0b2ac;
+  --dl-label-caption: #93a59f;
+  --dl-label-dimmed: #64746e;
+  --dl-border-hairline: rgb(220 255 245 / 12%);
+  --dl-border-strong: rgb(220 255 245 / 24%);
+  --dl-hover: rgb(186 255 229 / 6%);
+  --dl-active: #213e36;
+  --dl-business: #65d3b2;
+  --dl-on-business: #102720;
+  --dl-link: #83e6c8;
+  --dl-status-ok: #a2a8b0;
+  --dl-success: #59ca9a;
+  --dl-warn: #f4b867;
+  --dl-error: #ff9090;
+  --dl-contrast-fill: #edf4f1;
 }
 
 .dl-root *,
@@ -6220,32 +6283,46 @@ var DshFeedUltraClient = (() => {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px 12px 14px;
+  padding: 16px 12px 14px;
   background: var(--dl-bg-rail);
   border-right: var(--dl-hairline);
   overflow: hidden;
-  animation: dl-slide-left 0.4s var(--dl-ease) both;
 }
 
 .dl-rail-brand {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 2px 4px 6px;
+  gap: 10px;
+  padding: 4px 6px 12px;
 }
 
 .dl-brand-mark {
-  width: 18px;
-  height: 18px;
-  flex: 0 0 18px;
-  border-radius: 6px;
-  background: linear-gradient(145deg, var(--dl-business), var(--dl-link));
+  display: grid;
+  place-content: center;
+  gap: 3px;
+  width: 1.9em;
+  aspect-ratio: 1;
+  border-radius: 7px;
+  background: var(--dl-business);
+}
+
+.dl-brand-mark::before,
+.dl-brand-mark::after {
+  content: '';
+  width: 1em;
+  height: 3px;
+  background: var(--dl-on-business);
+  transform: skewX(-22deg);
+}
+
+.dl-brand-mark::after {
+  width: .65em;
 }
 
 .dl-brand-name {
-  font-size: 1.0000em;
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-size: 1.2em;
+  font-weight: 650;
+  letter-spacing: .025em;
 }
 
 .dl-rail-scroll {
@@ -6254,13 +6331,13 @@ var DshFeedUltraClient = (() => {
   overflow: auto;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 18px;
 }
 
 .dl-rail-label,
 .dl-side-label {
-  padding: 0 6px 4px;
-  font-size: 0.8077em;
+  padding: 0 8px 6px;
+  font-size: .875em;
   font-weight: 600;
   letter-spacing: 0.05em;
   color: var(--dl-label-tertiary);
@@ -6270,12 +6347,12 @@ var DshFeedUltraClient = (() => {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 6px 7px;
+  gap: 9px;
+  padding: 9px;
   border: 0;
   border-radius: var(--dl-radius-sm);
   background: transparent;
-  font-size: 0.9615em;
+  font-size: 1em;
   color: var(--dl-label-secondary);
   cursor: pointer;
   text-align: left;
@@ -6289,9 +6366,24 @@ var DshFeedUltraClient = (() => {
 
 .dl-channel[aria-pressed="true"] {
   background: var(--dl-active);
-  color: var(--dl-label-primary);
+  color: var(--dl-link);
   font-weight: 600;
 }
+
+.dl-channel[aria-pressed="true"] .dl-channel-count {
+  color: inherit;
+}
+
+.dl-channel-icon {
+  width: 1.2em;
+  height: 1.2em;
+  flex-shrink: 0;
+  color: var(--dl-business);
+}
+
+.dl-channel-icon--github_trending { color: var(--dl-label-primary); }
+.dl-channel-icon--x_bookmarks { color: var(--dl-label-secondary); }
+.dl-channel-icon--rss { color: var(--dl-warn); }
 
 .dl-channel-name {
   flex: 1;
@@ -6302,7 +6394,7 @@ var DshFeedUltraClient = (() => {
 }
 
 .dl-channel-count {
-  font-size: 0.8462em;
+  font-size: .9231em;
   color: var(--dl-label-tertiary);
   font-variant-numeric: tabular-nums;
 }
@@ -6310,15 +6402,16 @@ var DshFeedUltraClient = (() => {
 /* ---------- status dots ---------- */
 
 .dl-status-dot {
-  width: 5px;
-  height: 5px;
-  flex: 0 0 5px;
+  --dl-dot-size: calc(var(--dl-font-ratio) * 5px);
+  width: var(--dl-dot-size);
+  height: var(--dl-dot-size);
+  flex: 0 0 var(--dl-dot-size);
   border-radius: 999px;
   background: var(--dl-label-dimmed);
 }
 
 .dl-status-dot.dl-dot--ok {
-  background: var(--dl-success);
+  background: var(--dl-status-ok);
 }
 
 .dl-status-dot.dl-dot--warn {
@@ -6326,7 +6419,8 @@ var DshFeedUltraClient = (() => {
 }
 
 .dl-status-dot.dl-dot--idle {
-  background: var(--dl-label-dimmed);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--dl-status-ok);
 }
 
 .dl-status-dot.dl-pulse {
@@ -6342,142 +6436,120 @@ var DshFeedUltraClient = (() => {
   flex-direction: column;
   overflow: hidden;
   background: var(--dl-bg-page);
-  animation: dl-rise 0.45s var(--dl-ease) both;
+  min-height: 0;
+  container: dl-main / inline-size;
+}
+
+/* Align the date, filters and channel headings to the same reading measure. */
+.dl-masthead {
+  width: min(var(--dl-measure), 100% - 2 * var(--dl-inset));
+  margin-inline: auto;
+  border-bottom: 2px solid var(--dl-label-primary);
+  flex: 0 0 auto;
+}
+
+.dl-topbar,
+.dl-date,
+.dl-day-nav {
+  display: flex;
+  align-items: center;
 }
 
 .dl-topbar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 52px;
-  padding: 0 16px;
-  flex: 0 0 auto;
-  border-bottom: var(--dl-hairline);
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 20px 0 10px;
+}
+
+.dl-date {
+  align-items: baseline;
+  gap: 12px;
 }
 
 .dl-day-title {
-  font-size: 1.3846em;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  margin-left: 6px;
+  font-family: var(--dl-display);
+  font-size: 2.3em;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
 }
 
 .dl-weekday {
-  font-size: 0.9231em;
-  color: var(--dl-label-tertiary);
-}
-
-.dl-spacer {
-  margin-left: auto;
-}
-
-.dl-counts {
-  font-size: 0.8846em;
-  color: var(--dl-label-tertiary);
-  font-variant-numeric: tabular-nums;
-}
-
-.dl-today-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: calc(var(--dl-font-ratio) * 20px);
-  padding: 0 8px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--dl-business) 12%, transparent);
-  color: var(--dl-business);
-  font-size: 0.8077em;
-  font-weight: 600;
+  color: var(--dl-label-secondary);
+  font-weight: 500;
   white-space: nowrap;
 }
 
-/* A pill never shrinks below its label: the button form already wraps to the
-   next flex line when the bar runs out of room. */
-.dl-today-pill:is(button) {
-  flex: 0 0 auto;
+.dl-day-nav {
+  margin-left: auto;
+  gap: 4px;
 }
 
-.dl-today-pill::before {
-  content: '';
-  width: 4px;
-  height: 4px;
-  border-radius: 999px;
-  background: currentColor;
+.dl-day-nav .dl-icon-btn {
+  border: var(--dl-hairline);
+  color: var(--dl-label-primary);
+}
+
+.dl-spacer { margin-left: auto; }
+
+.dl-today-pill {
+  padding: 4px 10px;
+  margin-right: 4px;
+  border-radius: var(--dl-radius-sm);
+  background: var(--dl-active);
+  color: var(--dl-link);
+  font-size: .9231em;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .dl-body {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 12px 14px 40px;
+  padding: 20px var(--dl-inset) 40px;
 }
 
 /* ---------- channel groups ---------- */
 
-/* A channel is a heading, not a container. Wrapping its rows in one bordered
-   surface made the list read as a table: every row shared the box's edges and
-   the two columns met along a vertical seam. The group is now just the heading
-   plus a stack of cards on the page ground, and the cards carry their own
-   outline and hover lift. */
 .dl-group {
-  margin-bottom: 22px;
-  animation: dl-rise 0.5s var(--dl-ease) both;
-  animation-delay: calc(var(--dl-i, 0) * 45ms);
+  max-width: var(--dl-measure);
+  margin: 0 auto 32px;
 }
 
-.dl-group:last-child {
-  margin-bottom: 0;
-}
-
-/* One column, bounded so a very wide panel does not stretch a line past a
-   comfortable reading width. */
-.dl-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  max-width: 920px;
-  min-width: 0;
-}
-
-@container dl-panel (min-width: 960px) {
-  .dl-group {
-    max-width: 920px;
-    margin-inline: auto;
-  }
-}
+.dl-group:last-child { margin-bottom: 0; }
 
 .dl-card-head {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
-  padding: 0 2px 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--dl-border-strong);
 }
 
-.dl-ch-dot {
-  width: 7px;
-  height: 7px;
-  flex: 0 0 7px;
-  border-radius: 3px;
-  background: var(--dl-business);
+.dl-card-head .dl-channel-icon {
+  width: 1.55em;
+  height: 1.55em;
 }
 
 .dl-card-title {
-  font-size: 0.9231em;
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  margin: 0;
+  font-size: 1.23em;
+  font-weight: 650;
+  overflow-wrap: anywhere;
 }
 
 .dl-card-count {
-  height: calc(var(--dl-font-ratio) * 17px);
-  padding: 0 6px;
-  border-radius: 999px;
-  display: inline-grid;
-  place-items: center;
-  font-size: 0.8077em;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: .8846em;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  background: color-mix(in srgb, var(--dl-business) 12%, transparent);
-  color: var(--dl-business);
+  background: var(--dl-active);
+  color: var(--dl-link);
 }
 
 .dl-card-meta {
@@ -6500,11 +6572,13 @@ var DshFeedUltraClient = (() => {
   flex: 0 0 auto;
   font-size: 0.8462em;
   color: var(--dl-label-tertiary);
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
 
 .dl-translate-error {
+  flex-wrap: wrap;
   display: flex;
   align-items: baseline;
   gap: 6px;
@@ -6527,7 +6601,7 @@ var DshFeedUltraClient = (() => {
 }
 
 .dl-translate-error-hint {
-  flex: 0 0 auto;
+  max-width: 100%;
   color: var(--dl-label-tertiary);
 }
 
@@ -6537,10 +6611,7 @@ var DshFeedUltraClient = (() => {
 
 /* ---------- item rows ---------- */
 
-/* One card shape for every source, and one card per item: the row owns its
-   background, radius and shadow, so nothing outside it decides where it ends.
-   \`min-width: 0\` keeps a long unbroken title from widening the column, and the
-   row keeps its natural height rather than matching a neighbour. */
+
 /* A channel's leading card may carry a short keyword list; it uses the same
    pill material as an attachment, so one tag style covers the list.
    One line, never more: tags that do not fit fade out at the edge rather than
@@ -6577,20 +6648,27 @@ var DshFeedUltraClient = (() => {
   cursor: default;
 }
 
+/* Ruled rows share one reading surface. Keep the gutter fixed in selection mode. */
 .dl-row {
   display: flex;
   align-items: flex-start;
   min-width: 0;
-  gap: 16px;
-  padding: 15px 17px;
-  border-radius: var(--dl-radius-md);
-  background: var(--dl-bg-base);
-  box-shadow:
-    0 0 0 0.5px var(--dl-border-hairline),
-    0 1px 2px color-mix(in srgb, var(--dl-label-primary) 5%, transparent);
-  cursor: default;
+  gap: 14px;
+  padding: 14px 6px;
+  border-bottom: var(--dl-hairline);
   user-select: text;
-  transition: box-shadow 0.18s var(--dl-ease), background-color 0.15s;
+  transition: background-color .15s;
+}
+
+.dl-row.is-lead {
+  padding: 18px 12px;
+  background: color-mix(in srgb, var(--dl-active) 50%, transparent);
+}
+
+.dl-row.is-lead .dl-row-title {
+  font-family: var(--dl-display);
+  font-size: 1.46em;
+  font-weight: 700;
 }
 
 .dl-row.is-select {
@@ -6598,14 +6676,7 @@ var DshFeedUltraClient = (() => {
   user-select: none;
 }
 
-/* The lift on hover is what separates the cards from the ground; it replaces
-   the row separator the shared container used to draw. */
-.dl-row:hover {
-  background: color-mix(in srgb, var(--dl-label-primary) 2%, var(--dl-bg-base));
-  box-shadow:
-    0 0 0 0.5px var(--dl-border-strong),
-    0 6px 18px color-mix(in srgb, var(--dl-label-primary) 10%, transparent);
-}
+.dl-row:hover { background: var(--dl-hover); }
 
 .dl-row:focus-visible {
   outline: 2px solid var(--dl-business);
@@ -6617,20 +6688,27 @@ var DshFeedUltraClient = (() => {
   min-width: 0;
 }
 
-.dl-unread-dot {
-  width: 5px;
-  height: 5px;
-  flex: 0 0 5px;
-  margin-top: 6px;
-  border-radius: 999px;
-  background: var(--dl-business);
-  animation: dl-dot-in 0.45s var(--dl-ease) both;
+.dl-row-gutter {
+  flex: 0 0 1.6em;
+  display: grid;
+  justify-items: center;
 }
 
-.dl-row.is-read .dl-unread-dot {
-  background: transparent;
-  animation: none;
+.dl-rank {
+  font: bold 1.45em/1.2 var(--dl-display);
+  font-variant-numeric: tabular-nums;
+  color: var(--dl-business);
 }
+
+.dl-unread-dot {
+  width: calc(var(--dl-font-ratio) * 6px);
+  aspect-ratio: 1;
+  margin-top: .65em;
+  border-radius: 50%;
+  background: var(--dl-business);
+}
+
+.dl-row.is-read .dl-unread-dot { visibility: hidden; }
 
 .dl-row-title {
   display: -webkit-box;
@@ -6638,15 +6716,15 @@ var DshFeedUltraClient = (() => {
   -webkit-box-orient: vertical;
   overflow: hidden;
   overflow-wrap: anywhere;
-  font-size: 1.0769em;
-  line-height: 1.5385em;
-  font-weight: 500;
+  font-size: 1.23em;
+  line-height: 1.45;
+  font-weight: 600;
   transition: color 0.2s var(--dl-ease);
 }
 
 .dl-row.is-read .dl-row-title {
-  color: var(--dl-label-caption);
-  font-weight: 400;
+  color: var(--dl-label-secondary);
+  font-weight: 500;
 }
 
 .dl-title-link {
@@ -6674,10 +6752,10 @@ var DshFeedUltraClient = (() => {
 /* The description is the one clamped slot: three lines until the reader asks for
    the rest, and the text may break anywhere so an unbroken URL never widens it. */
 .dl-row-desc {
-  margin-top: 1px;
-  font-size: 0.9231em;
-  line-height: 1.3077em;
-  color: var(--dl-label-tertiary);
+  margin-top: 4px;
+  font-size: 1.0385em;
+  line-height: 1.6;
+  color: var(--dl-label-secondary);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -6689,8 +6767,9 @@ var DshFeedUltraClient = (() => {
   overflow: hidden;
 }
 
+.dl-row.is-read .dl-rank,
 .dl-row.is-read .dl-row-desc {
-  color: var(--dl-label-caption);
+  color: var(--dl-label-tertiary);
 }
 
 .dl-row-more {
@@ -6734,13 +6813,18 @@ var DshFeedUltraClient = (() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.8462em;
+  font-size: .9231em;
   color: var(--dl-label-tertiary);
   font-variant-numeric: tabular-nums;
 }
 
-.dl-row.is-read .dl-row-meta-text {
-  color: var(--dl-label-caption);
+.dl-star {
+  width: 1.08em;
+  height: 1.08em;
+  vertical-align: -.13em;
+  margin-right: 4px;
+  color: var(--dl-warn);
+  fill: color-mix(in srgb, currentColor 15%, transparent);
 }
 
 /* ---------- brief header and rows ---------- */
@@ -6749,17 +6833,15 @@ var DshFeedUltraClient = (() => {
   flex: 0 0 auto;
   font-size: 0.8462em;
   color: var(--dl-warn);
-  white-space: nowrap;
+  max-width: 100%;
 }
 
-/* A single column leaves room for a cover worth looking at: 200x112 holds a
-   16:9 crop without crowding the text beside it. The narrow-panel query below
-   shrinks it back so a sidebar-width panel keeps its text column. */
 .dl-row-cover {
+  order: 1;
   position: relative;
-  flex: 0 0 176px;
-  width: 176px;
-  height: 99px;
+  flex: 0 0 min(26%, 176px);
+  aspect-ratio: 16 / 9;
+
   margin-top: 1px;
   border-radius: var(--dl-radius-sm);
   overflow: hidden;
@@ -6861,7 +6943,7 @@ var DshFeedUltraClient = (() => {
 
 /* The row actions are always on screen, at the right of the foot line; they are
    never hover-only, so a touch panel and a keyboard reach them the same way. */
-.dl-icon-btn--danger {
+.dl-acts .dl-icon-btn--danger:hover {
   color: var(--dl-error);
 }
 
@@ -6878,28 +6960,42 @@ var DshFeedUltraClient = (() => {
   flex: 0 0 var(--dl-side-w, 268px);
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  padding: 16px 14px 20px;
+  gap: 26px;
+  padding: 20px 14px;
   background: var(--dl-bg-rail);
   border-left: var(--dl-hairline);
   overflow: auto;
-  animation: dl-slide-right 0.45s var(--dl-ease) both;
+}
+
+.dl-progress {
+  padding: 14px;
+  border: var(--dl-hairline);
+  border-radius: var(--dl-radius-md);
+  background: var(--dl-bg-base);
+}
+
+.dl-progress .dl-side-label {
+  padding: 0 0 10px;
+  color: var(--dl-label-secondary);
 }
 
 .dl-ring-wrap {
   display: flex;
   align-items: center;
   gap: 14px;
+  flex-wrap: wrap;
 }
 
 .dl-ring {
   position: relative;
-  width: 72px;
-  height: 72px;
-  flex: 0 0 72px;
+  flex: 0 0 5.6em;
+  aspect-ratio: 1;
 }
 
 .dl-ring svg {
+  display: block;
+  width: 100%;
+  height: 100%;
   transform: rotate(-90deg);
 }
 
@@ -6937,7 +7033,7 @@ var DshFeedUltraClient = (() => {
 }
 
 .dl-ring-sub {
-  font-size: 0.8462em;
+  font-size: 1em;
   color: var(--dl-label-tertiary);
 }
 
@@ -6945,8 +7041,8 @@ var DshFeedUltraClient = (() => {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 6px 4px;
-  font-size: 0.9231em;
+  padding: 10px 8px;
+  font-size: 1em;
   border-radius: var(--dl-radius-sm);
   transition: background-color 0.15s;
 }
@@ -6982,10 +7078,7 @@ var DshFeedUltraClient = (() => {
 }
 
 .dl-side-source .dl-ch-dot {
-  width: 6px;
-  height: 6px;
-  flex: 0 0 6px;
-  border-radius: 2px;
+  --dl-dot-size: calc(var(--dl-font-ratio) * 6px);
 }
 
 .dl-side-name {
@@ -7125,6 +7218,7 @@ var DshFeedUltraClient = (() => {
 }
 
 .dl-icon-btn {
+  padding: 0;
   width: calc(var(--dl-font-ratio) * 26px);
   height: calc(var(--dl-font-ratio) * 26px);
   display: grid;
@@ -7135,6 +7229,18 @@ var DshFeedUltraClient = (() => {
   color: var(--dl-label-tertiary);
   cursor: pointer;
   transition: background-color 0.15s, color 0.15s, transform 0.12s var(--dl-ease);
+}
+
+.dl-icon-btn > svg {
+  width: 52%;
+  height: 52%;
+}
+
+.dl-rail-link > svg,
+.dl-chip--select > svg {
+  width: 1.1em;
+  height: 1.1em;
+  flex-shrink: 0;
 }
 
 .dl-icon-btn:hover {
@@ -7184,7 +7290,7 @@ var DshFeedUltraClient = (() => {
 }
 
 .dl-cal-month {
-  font-size: 0.8846em;
+  font-size: 1em;
   font-weight: 600;
   color: var(--dl-label-secondary);
   font-variant-numeric: tabular-nums;
@@ -7262,7 +7368,7 @@ var DshFeedUltraClient = (() => {
   border-radius: var(--dl-radius-sm);
   background: transparent;
   color: var(--dl-label-primary);
-  font-size: 0.8462em;
+  font-size: .9231em;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition: background-color 0.15s, color 0.15s, transform 0.15s var(--dl-ease);
@@ -7291,7 +7397,7 @@ var DshFeedUltraClient = (() => {
   background: var(--dl-business);
   color: var(--dl-on-business);
   font-weight: 600;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--dl-business) 42%, transparent);
+  box-shadow: 0 2px 5px color-mix(in srgb, var(--dl-business) 18%, transparent);
   animation: dl-pop 0.24s var(--dl-ease) both;
 }
 
@@ -7339,7 +7445,8 @@ var DshFeedUltraClient = (() => {
 }
 
 .dl-rail-block--all {
-  margin-bottom: 2px;
+  padding-top: 14px;
+  border-top: var(--dl-hairline);
 }
 
 .dl-rail-foot {
@@ -7353,7 +7460,7 @@ var DshFeedUltraClient = (() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 7px;
+  padding: 9px;
   border: 0;
   border-radius: var(--dl-radius-sm);
   background: transparent;
@@ -7386,54 +7493,51 @@ var DshFeedUltraClient = (() => {
 .dl-filters {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
-  height: 40px;
-  padding: 0 16px;
-  flex: 0 0 auto;
-  border-bottom: var(--dl-hairline);
+  padding: 0 0 10px;
 }
 
 .dl-chip {
-  height: calc(var(--dl-font-ratio) * 24px);
+  min-height: 2.2em;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 0 9px;
+  padding: 0 10px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--dl-radius-sm);
   background: transparent;
   color: var(--dl-label-secondary);
-  font-size: 0.8846em;
+  font-size: .9615em;
   cursor: pointer;
   font-variant-numeric: tabular-nums;
-  transition: background-color 0.15s, color 0.15s;
+  transition: background-color .15s, color .15s;
 }
 
-.dl-chip:hover {
-  background: var(--dl-hover);
-}
+.dl-chip:hover { background: var(--dl-hover); }
 
 .dl-chip[aria-pressed="true"] {
-  background: var(--dl-active);
-  color: var(--dl-label-primary);
-  font-weight: 500;
+  background: var(--dl-business);
+  color: var(--dl-on-business);
+  font-weight: 600;
 }
 
 .dl-chip--select {
   margin-left: auto;
+  border: var(--dl-hairline);
 }
 
 .dl-bulk-bar {
   margin-left: auto;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
-  height: calc(var(--dl-font-ratio) * 26px);
-  padding: 0 4px 0 10px;
-  border-radius: 999px;
+  padding: 4px 4px 4px 10px;
+  border-radius: var(--dl-radius-sm);
   background: var(--dl-active);
   color: var(--dl-label-primary);
-  animation: dl-rise 0.2s var(--dl-ease) both;
+  animation: dl-rise .2s var(--dl-ease) both;
 }
 
 .dl-bulk-count {
@@ -7442,9 +7546,11 @@ var DshFeedUltraClient = (() => {
 }
 
 .dl-check {
-  width: 14px;
-  height: 14px;
-  flex: 0 0 14px;
+  --dl-check-size: calc(var(--dl-font-ratio) * 14px);
+  width: var(--dl-check-size);
+  height: var(--dl-check-size);
+  flex: 0 0 var(--dl-check-size);
+  margin: .35em calc((1.6em - var(--dl-check-size)) / 2) 0;
   display: grid;
   place-items: center;
   border: 1px solid var(--dl-border-strong);
@@ -7453,24 +7559,35 @@ var DshFeedUltraClient = (() => {
   color: var(--dl-on-business);
 }
 
+.dl-check > svg {
+  width: 85%;
+  height: 85%;
+}
+
 .dl-check.is-on {
   border-color: transparent;
   background: var(--dl-business);
 }
 
-/* A selected card keeps its own surface, so the tint sits over the card fill
-   rather than letting the page ground show through. */
 .dl-row.is-selected {
-  background: color-mix(in srgb, var(--dl-business) 8%, var(--dl-bg-base));
-  box-shadow: 0 0 0 1px var(--dl-business);
+  background: var(--dl-active);
+  box-shadow: inset 3px 0 var(--dl-business);
 }
 
 /* ---------- settings ---------- */
 
-.dl-body--settings {
-  padding: 20px 22px 40px;
+.dl-set-shell .dl-topbar {
+  padding: 20px var(--dl-inset) 0;
 }
 
+.dl-set-shell .dl-day-title {
+  font-family: var(--dl-font);
+  font-size: 1.6em;
+}
+
+.dl-body--settings { padding-top: 16px; }
+
+.dl-reader,
 .dl-set-shell {
   display: flex;
   flex: 1;
@@ -7489,7 +7606,7 @@ var DshFeedUltraClient = (() => {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  padding: 6px 7px;
+  padding: 9px;
   border: 0;
   border-radius: var(--dl-radius-sm);
   background: transparent;
@@ -7506,7 +7623,7 @@ var DshFeedUltraClient = (() => {
 
 .dl-set-nav-item[aria-current="page"] {
   background: var(--dl-active);
-  color: var(--dl-label-primary);
+  color: var(--dl-link);
 }
 
 .dl-set-nav-label {
@@ -8218,39 +8335,6 @@ var DshFeedUltraClient = (() => {
   }
 }
 
-@keyframes dl-slide-left {
-  from {
-    opacity: 0;
-    transform: translateX(-8px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes dl-slide-right {
-  from {
-    opacity: 0;
-    transform: translateX(8px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes dl-dot-in {
-  from {
-    transform: scale(0);
-    opacity: 0;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
-}
-
 @keyframes dl-pop {
   0% {
     transform: scale(0.86);
@@ -8280,70 +8364,87 @@ var DshFeedUltraClient = (() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dl-root *,
-  .dl-root *::before,
-  .dl-root *::after {
+  :is(.dl-root, .dl-popover),
+  :is(.dl-root, .dl-popover) *,
+  :is(.dl-root, .dl-popover) *::before,
+  :is(.dl-root, .dl-popover) *::after {
     animation: none !important;
     transition: none !important;
   }
 }
 
-/* ---------- panel width ----------
-   The panel is not the window. Inside the desktop app it shares the width with
-   the host's own sidebar, so every breakpoint here answers to the panel's own
-   width, and all of them name \`dl-panel\` so only \`.dl-root\` can answer.
-
-   The two rails give room back before they are hidden. Widths are custom
-   properties rather than literals so this block is the single place that says
-   how wide a rail is at each step. */
-
-@container dl-panel (min-width: 1560px) {
-  .dl-root {
-    --dl-rail-w: 264px;
-    --dl-side-w: 300px;
-  }
-}
-
-/* Below here the right rail is hidden. Hiding it sooner than "no longer needed"
-   is worse than keeping it: the centre keeps the same 920px reading measure
-   either way, so the only thing that changes is which number shows 492px. At
-   920 the panel paid 268px of rail for 412px of cards — a 264px title column
-   next to a 176px cover. It is hidden until the centre can afford both. */
+/* The panel controls rail visibility. The reading column controls its own rows. */
 @container dl-panel (max-width: 1279px) {
-  .dl-side {
-    display: none;
-  }
+  .dl-side { display: none; }
 }
 
 @container dl-panel (max-width: 1080px) {
-  .dl-root {
-    --dl-rail-w: 208px;
-  }
+  .dl-rail { --dl-rail-w: min(34cqi, max(218px, 16em)); }
 }
 
-@container dl-panel (max-width: 900px) {
+@container dl-main (max-width: 660px) {
   .dl-set-row {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 8px;
   }
+
+  .dl-row { gap: 10px; }
+  .dl-card-meta { max-width: 100%; }
 }
 
+@container dl-main (max-width: 480px) {
+  .dl-topbar { padding-top: 12px; }
+  .dl-day-title { font-size: 1.7em; }
+  .dl-row { padding-inline: 0; }
+  .dl-row-foot { flex-wrap: wrap; }
+  .dl-row-meta-text { flex-basis: 7em; }
+  .dl-row-title { font-size: 1.12em; }
+  .dl-row.is-lead .dl-row-title { font-size: 1.22em; }
+  .dl-row-cover { flex-basis: 21%; }
+  .dl-section-empty, .dl-section-error { flex-wrap: wrap; }
+}
+
+/* Reuse the channel buttons as a horizontally scrollable strip. Settings
+   remain outside the strip so the entry is reachable at any scroll position. */
 @container dl-panel (max-width: 680px) {
+  .dl-reader { flex-direction: column; }
+  .dl-set-shell .dl-rail,
+  .dl-reader .dl-cal,
+  .dl-reader .dl-rail-brand,
+  .dl-reader .dl-rail-label { display: none; }
+
+  .dl-set-tabs { display: flex; }
+  .dl-set-tab--back {
+    position: sticky;
+    right: 0;
+    background: var(--dl-bg-page);
+    border-left: var(--dl-hairline);
+    border-radius: 0;
+  }
+
   .dl-rail {
-    display: none;
+    width: 100%;
+    flex: 0 0 auto;
+    flex-direction: row;
+    padding: 8px;
+    border: 0;
+    border-bottom: var(--dl-hairline);
   }
 
-  /* With the rail gone the panel has one job, and the date has to be somewhere
-     the day switcher is not. */
-  .dl-set-tabs {
-    display: flex;
+  .dl-rail-scroll,
+  .dl-rail-block {
+    flex-direction: row;
+    gap: 4px;
+    padding: 0;
+    border: 0;
   }
 
-  .dl-row-cover {
-    flex: 0 0 112px;
-    width: 112px;
-    height: 63px;
-  }
+  .dl-rail-scroll { min-width: 0; }
+  .dl-channel:focus-visible { outline-offset: -2px; }
+  .dl-rail-block { flex-shrink: 0; }
+  .dl-channel { width: auto; max-width: 60cqi; }
+  .dl-rail-foot { padding: 0; border: 0; }
+  .dl-rail-link { height: 100%; }
 }
 
 /* RSS settings page */
@@ -8380,6 +8481,10 @@ var DshFeedUltraClient = (() => {
   border: var(--dl-hairline);
   border-radius: var(--dl-radius-md);
   background: var(--dl-bg-base);
+}
+
+.dl-rss-add:focus-within {
+  border-color: var(--dl-business);
 }
 
 .dl-rss-add-icon {
@@ -8627,10 +8732,12 @@ var DshFeedUltraClient = (() => {
 
 .dl-rss-main {
   min-width: 0;
+  container: dl-library / inline-size;
 }
 
 .dl-rss-main-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   min-height: 28px;
@@ -8638,6 +8745,7 @@ var DshFeedUltraClient = (() => {
 }
 
 .dl-rss-main-title {
+  overflow-wrap: anywhere;
   font-size: 0.9231em;
   font-weight: 600;
   color: var(--dl-label-primary);
@@ -8762,7 +8870,7 @@ var DshFeedUltraClient = (() => {
 }
 
 .dl-rss-note-text.is-empty {
-  color: var(--dl-label-dimmed);
+  color: var(--dl-label-caption);
 }
 
 .dl-rss-note-input {
@@ -8780,6 +8888,7 @@ var DshFeedUltraClient = (() => {
 
 .dl-rss-row-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
   gap: 2px;
@@ -8810,6 +8919,7 @@ var DshFeedUltraClient = (() => {
 
 .dl-rss-pager {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -8925,9 +9035,31 @@ var DshFeedUltraClient = (() => {
   margin-top: 10px;
 }
 
-@media (max-width: 900px) {
+@container dl-main (max-width: 900px) {
   .dl-rss-split {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container dl-library (max-width: 36em) {
+  .dl-rss-search { flex-basis: 100%; }
+  .dl-rss-thead { display: none; }
+  .dl-rss-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    padding-block: 12px;
+  }
+  .dl-rss-note { padding-left: 12px; }
+}
+
+@container dl-main (max-width: 32em) {
+  .dl-rss-add { flex-wrap: wrap; }
+  .dl-rss-add-input { flex-basis: 70%; }
+  .dl-rss-add-target {
+    margin-left: auto;
+    max-width: 60%;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 
@@ -9213,7 +9345,6 @@ var DshFeedUltraClient = (() => {
   line-height: 1.5;
   color: var(--dl-label-tertiary);
 }
-
 
 /* Same rule as the tags: one line, the overflow fades out, the actions stay put. */
 .dl-row-attachments {

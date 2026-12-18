@@ -114,3 +114,20 @@ export function SelectIcon({ size = 12, className }) {
     createElement('path', { key: 'check', d: 'M4.6 6 5.8 7.2 8 4.8M11 8.5h2.5M11 12h3' }),
   ]);
 }
+
+// The same glyph identifies a channel in navigation and in the reading column.
+const CHANNEL_PATHS = new Map([
+  ['all', 'M2 2h4.5v4.5H2zM9.5 2H14v4.5H9.5zM2 9.5h4.5V14H2zM9.5 9.5H14V14H9.5z'],
+  ['github_trending', 'M4 2v8m0 0a2 2 0 1 0 .01 0M12 2a2 2 0 1 0 .01 0M12 6c0 4-6 2-7 5'],
+  ['bestblogs_brief', 'M2 2h10v10a2 2 0 0 0 2 2H4a2 2 0 0 1-2-2zM12 5h3v7q0 2-1 2M5 5h4M5 8h4M5 11h2'],
+  ['x_bookmarks', 'M3.5 14V3A1.5 1.5 0 0 1 5 1.5h6A1.5 1.5 0 0 1 12.5 3v11L8 11z'],
+  ['rss', 'M2.5 2.5a11 11 0 0 1 11 11M2.5 7a6.5 6.5 0 0 1 6.5 6.5M3 12a.8.8 0 1 0 .01 0'],
+]);
+
+export function ChannelIcon({ id }) {
+  const path = CHANNEL_PATHS.get(id);
+  if (!path) return createElement(PanelIcon, { className: 'dl-channel-icon' });
+  return svg(16, { className: `dl-channel-icon dl-channel-icon--${id}`, strokeWidth: 1.45 }, [
+    createElement('path', { key: 'channel', d: path }),
+  ]);
+}

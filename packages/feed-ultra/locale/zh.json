@@ -1,4 +1,5 @@
 {
+  "gh.rank": "第 {n} 名",
   "gh.starsLabel": "星标",
   "meta": {
     "title": "资讯工作台",
@@ -63,7 +64,7 @@
   "weekdayShort.4": "四",
   "weekdayShort.5": "五",
   "weekdayShort.6": "六",
-  "filters.all": "全部",
+  "filters.all": "全部 {n}",
   "filters.unread": "未读 {n}",
   "filters.select": "选择",
   "bulk.selected": "已选 {n}",
@@ -189,8 +190,9 @@
   "state.missing.sub": "可以按日期补拉这一期。",
   "state.missing.backfill": "补拉这一期",
   "state.missing.backfilling": "正在补拉…",
-  "side.today": "今天",
-  "side.summary": "条 · {unread} 条未读",
+  "side.progress": "阅读进度",
+  "side.read": "已读 {read} / {total}",
+  "side.unread": "{unread} 条未读",
   "side.sources": "源状态",
   "date.title": "{month}{day}日",
   "month.1": "1月",

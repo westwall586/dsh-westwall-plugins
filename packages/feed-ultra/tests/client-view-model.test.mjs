@@ -228,6 +228,16 @@ test('GitHub item meta shows total stars and language, dropping the daily delta'
   assert.equal(itemMeta({ ...base, read: true }, now, t), '8.2k · TypeScript · 已读');
 });
 
+test('rank and star glyph follow repository data even when earlier rows are filtered out', () => {
+  const section = { source: { id: 'github_trending' } };
+  const shape = extra => rowOf({ title: 'a/b', extra }, section, { now: new Date(), uiLocale: 'en', t });
+  assert.equal(shape({ rank: 7, stars: 0 }).rank, 7);
+  assert.equal(shape({ rank: 7, stars: 0 }).hasStars, true);
+  assert.equal(shape({ rank: -1, stars: 1 }).rank, null);
+  assert.equal(shape({ rank: 1 }).rank, null);
+  assert.equal(shape({ rank: 1 }).hasStars, false);
+});
+
 test('non-GitHub rows use host and time, then the read marker', () => {
   const now = new Date('2026-11-10T12:00:00');
   const item = {

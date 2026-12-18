@@ -75,6 +75,12 @@
   "viewer.cli.copyFailed": "复制失败，请手动选择命令",
   "viewer.cli.filled": "已在终端中填好命令，按 Enter 执行",
   "viewer.cli.failed": "未能打开终端：{message}",
+  "viewer.cli.error.openFailed": "无法打开终端。",
+  "viewer.cli.error.noTab": "没有找到刚打开的终端标签。",
+  "viewer.cli.error.unavailable": "终端服务暂时不可用。",
+  "viewer.cli.error.timeout": "终端没有在预期时间内准备好。",
+  "viewer.cli.error.failed": "终端启动失败。",
+  "viewer.cli.error.notWritable": "终端暂时不能接收输入，请重试。",
   "viewer.cli.hint": "“在终端打开”会在右侧栏填入命令，不会按 Enter。",
   "viewer.cli.running": "子代理正在运行，本轮结束后可打开原生 CLI。"
 }

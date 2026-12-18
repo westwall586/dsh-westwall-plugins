@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { appendFile, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { TranscriptLog } from '../src/transcript.ts'
@@ -50,6 +50,23 @@ test('transcript journal replays what exists, then delivers live entries', async
   log.append('h1', 'seg-2', frame('s1', 1, 'ignored'))
   await log.entries('h1')
   assert.equal(received.length, 1)
+})
+
+test('a partial trailing line does not swallow the record appended after a restart', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-oar-transcript-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const directory = join(dir, 'transcripts')
+  const first = new TranscriptLog(directory)
+  first.append('h1', 'seg-1', frame('s1', 0, 'before crash'))
+  assert.equal((await first.entries('h1')).length, 1)
+  await appendFile(join(directory, 'h1.jsonl'), '{"segment":"seg-1","record":{')
+
+  const afterRestart = new TranscriptLog(directory)
+  assert.equal((await afterRestart.entries('h1')).length, 1)
+  afterRestart.append('h1', 'seg-1', frame('s1', 1, 'after crash'))
+  assert.equal((await afterRestart.entries('h1')).length, 2)
+  const readAgain = new TranscriptLog(directory)
+  assert.deepEqual((await readAgain.entries('h1')).map(entry => entry.record.seq), [0, 1])
 })
 
 type WatchTree = { watchTree(sessionId: string): AsyncGenerator<HandleTreeEvent> }
@@ -168,4 +185,42 @@ test('watchTranscript still opens for a handle that has no journal and exposes t
   assert.equal(snapshot.entries.length, 0)
   assert.equal(snapshot.handle.lastOutcomeText, 'previous answer')
   await stream.return(undefined)
+})
+
+test('resuming a handle wakes watchers before the native session is reopened', async (t) => {
+  const b = await boot()
+  t.after(() => b.dispose())
+  const start = b.ctx.tools.get('subagent_oar_codex')!
+  await start.execute({ description: 'inspect', prompt: 'work' }, {
+    agent: b.root, signal: new AbortController().signal, callId: 'c1',
+  } as never)
+  b.port.last().finish({ kind: 'completed' }, 'done')
+  await waitFor(() => b.ctx.oarOrchestrator!.allRecords()[0]?.phase === 'idle')
+  const record = b.ctx.oarOrchestrator!.allRecords()[0]!
+  const seen: string[] = []
+  const off = b.ctx.oarOrchestrator!.onChanged(() => {
+    seen.push(b.ctx.oarOrchestrator!.getRecord(record.handleId)!.phase)
+  })
+  t.after(off)
+
+  let releaseOpen: (() => void) | undefined
+  const openGate = new Promise<void>(resolve => { releaseOpen = resolve })
+  let opened: (() => void) | undefined
+  const openStarted = new Promise<void>(resolve => { opened = resolve })
+  const original = b.port.open.bind(b.port)
+  b.port.open = async (request) => {
+    opened?.()
+    await openGate
+    return original(request)
+  }
+  const send = b.ctx.tools.get('send_message', b.root)!
+  const pending = send.execute({ agent: 'codex-1', message: 'again' }, {
+    agent: b.root, signal: new AbortController().signal, callId: 'c2',
+  } as never)
+  await openStarted
+  assert.equal(b.ctx.oarOrchestrator!.getRecord(record.handleId)?.phase, 'running')
+  assert.equal(seen.includes('running'), true, 'watchers must wake before port.open completes')
+  releaseOpen?.()
+  await pending
+  assert.ok(b.ctx.oarOrchestrator!.getRecord(record.handleId)?.active?.startedAt !== undefined)
 })

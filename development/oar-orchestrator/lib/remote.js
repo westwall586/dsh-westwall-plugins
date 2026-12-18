@@ -138,10 +138,18 @@ export class OarRuntimeRemote extends TypertRemoteService {
         });
         const onAbort = () => poke();
         signal?.addEventListener('abort', onAbort, { once: true });
-        const watch = await transcripts.openWatch(handleId, entry => {
-            queued.push(entry);
-            poke();
-        });
+        let watch;
+        try {
+            watch = await transcripts.openWatch(handleId, entry => {
+                queued.push(entry);
+                poke();
+            });
+        }
+        catch (error) {
+            offChanged();
+            signal?.removeEventListener('abort', onAbort);
+            throw error;
+        }
         try {
             const initial = detailOf(engine.getRecord(handleId) ?? record);
             let sentHandle = JSON.stringify(initial);

@@ -7,7 +7,7 @@ import type { HandleSummary, LiveRuntimeApi } from './api.ts'
 import { HandleRegistry, TranscriptRegistry } from './live.ts'
 import { BrandMark, useColorScheme } from './brand.tsx'
 import {
-  activityStatus, activityTime, handleRunning, runtimeLabel, tabLabel, toolRuntime,
+  activityStatus, activityTime, runtimeLabel, tabLabel, toolRuntime,
 } from './presentation.ts'
 import { createViewerComponents } from './viewer.tsx'
 

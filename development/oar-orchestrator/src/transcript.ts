@@ -38,6 +38,7 @@ export class TranscriptLog {
   private readonly loading = new Map<string, Promise<TranscriptEntry[]>>()
   private readonly tails = new Map<string, Promise<void>>()
   private readonly listeners = new Map<string, Set<TranscriptListener>>()
+  private readonly unterminated = new Set<string>()
 
   constructor(directory: string) {
     this.directory = directory
@@ -59,6 +60,10 @@ export class TranscriptLog {
       } catch (error: unknown) {
         if (!isMissing(error)) console.warn('[oar-orchestrator] transcript read failed:', error)
       }
+      // A crash can leave a complete record without its newline, or a partial
+      // record without one. The next append starts on a fresh line so it can
+      // never be glued onto that leftover.
+      if (text.length > 0 && !text.endsWith('\n')) this.unterminated.add(handleId)
       const entries: TranscriptEntry[] = []
       for (const line of text.split('\n')) {
         if (line.trim().length === 0) continue
@@ -104,7 +109,8 @@ export class TranscriptLog {
       this.notify(handleId, entry)
       try {
         await mkdir(this.directory, { recursive: true, mode: 0o700 })
-        await appendFile(this.pathFor(handleId), `${JSON.stringify(entry)}\n`, { encoding: 'utf8', mode: 0o600 })
+        const prefix = this.unterminated.delete(handleId) ? '\n' : ''
+        await appendFile(this.pathFor(handleId), `${prefix}${JSON.stringify(entry)}\n`, { encoding: 'utf8', mode: 0o600 })
       } catch (error: unknown) {
         console.warn('[oar-orchestrator] transcript write failed:', error)
       }

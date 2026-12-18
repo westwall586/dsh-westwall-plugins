@@ -20,6 +20,7 @@ export declare class TranscriptLog {
     private readonly loading;
     private readonly tails;
     private readonly listeners;
+    private readonly unterminated;
     constructor(directory: string);
     private pathFor;
     private load;

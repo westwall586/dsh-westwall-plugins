@@ -1,7 +1,7 @@
 /** Remote surface for settings, external-handle summaries, and their recorded transcripts. */
 import type { Context } from '@deepseek-ai/cordis'
 import { TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
-import type { TranscriptEntry } from './transcript.ts'
+import type { TranscriptEntry, TranscriptWatch } from './transcript.ts'
 import { published } from './state.ts'
 import type { ExternalRecord, RuntimeId } from './types.ts'
 
@@ -193,10 +193,17 @@ export class OarRuntimeRemote extends TypertRemoteService {
     })
     const onAbort = (): void => poke()
     signal?.addEventListener('abort', onAbort, { once: true })
-    const watch = await transcripts.openWatch(handleId, entry => {
-      queued.push(entry)
-      poke()
-    })
+    let watch: TranscriptWatch
+    try {
+      watch = await transcripts.openWatch(handleId, entry => {
+        queued.push(entry)
+        poke()
+      })
+    } catch (error: unknown) {
+      offChanged()
+      signal?.removeEventListener('abort', onAbort)
+      throw error
+    }
     try {
       const initial = detailOf(engine.getRecord(handleId) ?? record)
       let sentHandle = JSON.stringify(initial)

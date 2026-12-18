@@ -75,6 +75,12 @@
   "viewer.cli.copyFailed": "Copy failed; select the command manually",
   "viewer.cli.filled": "The command is in the terminal. Press Enter to run it.",
   "viewer.cli.failed": "Could not open the terminal: {message}",
+  "viewer.cli.error.openFailed": "Could not open the terminal.",
+  "viewer.cli.error.noTab": "The new terminal tab was not found.",
+  "viewer.cli.error.unavailable": "The terminal service is temporarily unavailable.",
+  "viewer.cli.error.timeout": "The terminal did not become ready in time.",
+  "viewer.cli.error.failed": "The terminal failed to start.",
+  "viewer.cli.error.notWritable": "The terminal cannot accept input right now. Try again.",
   "viewer.cli.hint": "Open in terminal fills the command in the right sidebar without pressing Enter.",
   "viewer.cli.running": "The subagent is running. Open the native CLI after this turn ends."
 }

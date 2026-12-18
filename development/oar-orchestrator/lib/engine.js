@@ -523,6 +523,7 @@ export class OrchestratorEngine {
             const next = withPhase(current, 'running', this.now());
             await this.store.put(next);
             this.records.set(handleId, next);
+            this.emitChanged(record.rootSessionId);
         });
         let session = this.sessions.get(handleId);
         let inputId;
@@ -581,6 +582,7 @@ export class OrchestratorEngine {
                 }
                 this.records.set(handleId, next);
                 await this.store.put(next).catch(() => undefined);
+                this.emitChanged(record.rootSessionId);
             }
             if (session !== undefined) {
                 await session.dispose().catch(() => undefined);

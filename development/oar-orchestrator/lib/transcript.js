@@ -22,6 +22,7 @@ export class TranscriptLog {
     loading = new Map();
     tails = new Map();
     listeners = new Map();
+    unterminated = new Set();
     constructor(directory) {
         this.directory = directory;
     }
@@ -44,6 +45,11 @@ export class TranscriptLog {
                 if (!isMissing(error))
                     console.warn('[oar-orchestrator] transcript read failed:', error);
             }
+            // A crash can leave a complete record without its newline, or a partial
+            // record without one. The next append starts on a fresh line so it can
+            // never be glued onto that leftover.
+            if (text.length > 0 && !text.endsWith('\n'))
+                this.unterminated.add(handleId);
             const entries = [];
             for (const line of text.split('\n')) {
                 if (line.trim().length === 0)
@@ -93,7 +99,8 @@ export class TranscriptLog {
             this.notify(handleId, entry);
             try {
                 await mkdir(this.directory, { recursive: true, mode: 0o700 });
-                await appendFile(this.pathFor(handleId), `${JSON.stringify(entry)}\n`, { encoding: 'utf8', mode: 0o600 });
+                const prefix = this.unterminated.delete(handleId) ? '\n' : '';
+                await appendFile(this.pathFor(handleId), `${prefix}${JSON.stringify(entry)}\n`, { encoding: 'utf8', mode: 0o600 });
             }
             catch (error) {
                 console.warn('[oar-orchestrator] transcript write failed:', error);

@@ -251,15 +251,19 @@ function ViewerInner({ handleId, sessionId, ctx, transcripts, t }: ViewerInnerPr
     setBusy(true)
     setFeedback(undefined)
     void openTerminalWithCommand(ctx, sessionId, command).then(
-      error => {
+      result => {
         setBusy(false)
-        setFeedback(error === undefined
-          ? { kind: 'ok', text: t('viewer.cli.filled') }
-          : { kind: 'error', text: t('viewer.cli.failed', { message: error }) })
+        if (result.ok) {
+          setFeedback({ kind: 'ok', text: t('viewer.cli.filled') })
+          return
+        }
+        if (result.detail !== undefined) console.warn('[dsh-oar-orchestrator] terminal open failed:', result.detail)
+        setFeedback({ kind: 'error', text: t(`viewer.cli.error.${result.problem}`) })
       },
       (error: unknown) => {
         setBusy(false)
-        setFeedback({ kind: 'error', text: t('viewer.cli.failed', { message: error instanceof Error ? error.message : String(error) }) })
+        console.warn('[dsh-oar-orchestrator] terminal open failed:', error)
+        setFeedback({ kind: 'error', text: t('viewer.cli.error.unavailable') })
       },
     )
   }

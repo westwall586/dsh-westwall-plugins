@@ -9,43 +9,56 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-async function waitForTerminal(view: TerminalView, timeoutMs: number): Promise<string | undefined> {
+export type TerminalOpenProblem = 'open-failed' | 'no-tab' | 'unavailable' | 'timeout' | 'failed' | 'not-writable'
+
+export type TerminalOpenResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly problem: TerminalOpenProblem; readonly detail?: string }
+
+function ready(state: ReturnType<TerminalView['state']['getSnapshot']>): boolean {
+  return state.writable && state.phase === 'connected'
+}
+
+async function waitForTerminal(view: TerminalView, timeoutMs: number): Promise<TerminalOpenResult> {
   const snapshot = view.state.getSnapshot()
-  const ready = (state: typeof snapshot): boolean => state.writable && state.phase === 'connected'
-  if (ready(snapshot)) return undefined
-  if (snapshot.phase === 'failed') return snapshot.error ?? '终端启动失败。'
+  if (ready(snapshot)) return { ok: true }
+  if (snapshot.phase === 'failed') return { ok: false, problem: 'failed', ...(snapshot.error === undefined ? {} : { detail: snapshot.error }) }
   return new Promise(resolve => {
     let finished = false
     let timer: ReturnType<typeof setTimeout> | undefined
     let off: () => void = () => {}
-    const finish = (error: string | undefined): void => {
+    const finish = (result: TerminalOpenResult): void => {
       if (finished) return
       finished = true
       if (timer !== undefined) clearTimeout(timer)
       off()
-      resolve(error)
+      resolve(result)
     }
-    timer = setTimeout(() => finish('终端没有在预期时间内准备好。'), timeoutMs)
+    timer = setTimeout(() => finish({ ok: false, problem: 'timeout' }), timeoutMs)
     off = view.state.subscribe(() => {
       const state = view.state.getSnapshot()
-      if (ready(state)) finish(undefined)
-      else if (state.phase === 'failed') finish(state.error ?? '终端启动失败。')
+      if (ready(state)) finish({ ok: true })
+      else if (state.phase === 'failed') {
+        finish({ ok: false, problem: 'failed', ...(state.error === undefined ? {} : { detail: state.error }) })
+      }
     })
     const state = view.state.getSnapshot()
-    if (ready(state)) finish(undefined)
-    else if (state.phase === 'failed') finish(state.error ?? '终端启动失败。')
+    if (ready(state)) finish({ ok: true })
+    else if (state.phase === 'failed') {
+      finish({ ok: false, problem: 'failed', ...(state.error === undefined ? {} : { detail: state.error }) })
+    }
   })
 }
 
 /**
- * Type the command but do not press Enter. Returns an error message, or
- * undefined once the text has been written to the terminal.
+ * Type the command but do not press Enter. A failure carries a stable code;
+ * the caller owns its language and may log the optional detail.
  */
 export async function openTerminalWithCommand(
   ctx: Pick<ClientContext, 'sidebarRight' | 'webTerminals'>,
   sessionId: string,
   command: string,
-): Promise<string | undefined> {
+): Promise<TerminalOpenResult> {
   const sidebar = ctx.sidebarRight
   const terminals = ctx.webTerminals
   const before = new Set(sidebar.openTabs.getSnapshot().filter(tab => tab.sessionId === sessionId).map(tab => tab.tabId))
@@ -53,7 +66,7 @@ export async function openTerminalWithCommand(
     if (typeof sidebar.openTabIn === 'function') sidebar.openTabIn(sessionId, 'terminal', {})
     else sidebar.openTab('terminal', {})
   } catch (error: unknown) {
-    return errorText(error)
+    return { ok: false, problem: 'open-failed', detail: errorText(error) }
   }
   const deadline = Date.now() + 5000
   let opened: { readonly tabId: string; readonly contentId: string } | undefined
@@ -63,15 +76,18 @@ export async function openTerminalWithCommand(
     if (opened !== undefined) break
     await wait(20)
   }
-  if (opened === undefined) return '已打开终端入口，但没有找到新的终端标签。'
+  if (opened === undefined) return { ok: false, problem: 'no-tab' }
   let view: TerminalView
   try {
     view = terminals.view(sessionId, opened.tabId, opened.contentId)
   } catch (error: unknown) {
-    return errorText(error)
+    return { ok: false, problem: 'unavailable', detail: errorText(error) }
   }
   const notReady = await waitForTerminal(view, 20_000)
-  if (notReady !== undefined) return notReady
+  if (!notReady.ok) return notReady
+  // TerminalView.write silently drops input when the attachment lost input
+  // control between the readiness notification and this call.
+  if (!ready(view.state.getSnapshot())) return { ok: false, problem: 'not-writable' }
   view.write(command)
-  return undefined
+  return { ok: true }
 }

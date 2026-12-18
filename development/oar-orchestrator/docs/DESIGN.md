@@ -54,6 +54,8 @@
 
 按主笔记的测试分层，真实 Codex/Claude 的 CLI 验收是人工/显式层；默认 `pnpm test` 不调用真实模型或 CLI。
 
+2026-12-18 维护者 Desktop 实测（创造模式，`agentPreset: cordis`）：Codex 启动、完成通知、`send_message` 续接同一原生会话完成第二轮；Claude Code 启动 → `interrupt_agent` → `send_message` 续接同一原生会话返回评审。四条结算通知均 `delivered`，原生会话 ID 与 OAR 记录一致。实测中 Codex 的 `turn_ended` 不带逐输入 ID，对应输入按设计记为 `unknown`（不重试）；Claude 的 prompt 记为 `consumed`，运行中 steer 无证据记 `unknown`。
+
 ## 已知限制（与主笔记一致）
 
 - 单 Host / 单 profile；不跨 DSH 退出继续执行；无 DSH Session 身份。

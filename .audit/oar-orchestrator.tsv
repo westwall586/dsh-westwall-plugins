@@ -26,3 +26,7 @@ ts	phase	decision	why	evidence	result
 2026-12-17T10:36:46Z	review	同模型独立评审已做；跨模型评审无法做（list_subagent_models 无 provider）	没有不同模型家族可调用，不编造替代	list_subagent_models → []	documented gap
 2026-12-17T10:37:48Z	merge	合入 main（ff-only ba1dc14）并推送 origin/main	仓库规则：自测绿后 ff-only 合入并推送	git merge --ff-only oar-orchestrator; git push origin main	merged and pushed
 2026-12-17T10:37:48Z	cleanup	删除已合并 worktree .agents/worktrees/oar-orchestrator 与分支	仓库规则：当轮清理；已确认合并且分支为 -d 安全删除	git worktree remove; git branch -d	clean
+2026-12-18T01:24:57Z	verify	用户配好 Claude Code 后重跑真实 Claude CLI 端到端：启动、完成通知、send_message 续接同一原生会话，通过	用户反馈 Claude Code 已配置，要求重做端到端验证	OAR_REAL_CLI=1 node --test --test-name-pattern=Claude test/real-cli.test.ts；14.0s pass；随后完整 real-cli.test.ts 中 Codex 33.1s、Claude 12.0s 均 pass	VERIFIED
+2026-12-18T01:24:57Z	decision	真实 Claude CLI e2e 固化为第二个 opt-in 测试；设计文档同步说明	e2e 可重复执行，避免只留一次性验证	commit 564e969	test and docs updated
+2026-12-18T01:24:57Z	decision	OAR 保持普通 npm 依赖、不做内联；跨模型开发过程日志审计按用户意见忽略	维护者确认插件安装时自动安装 OAR 即可；跨模型审计属于开发过程	用户回复	accepted; no action
+2026-12-18T01:24:57Z	merge	合入 main（ff-only 564e969）并推送；删除 worktree 与分支	仓库规则：自测绿后 ff-only 合入并推送、当轮清理	git merge --ff-only feat/oar-claude-real-e2e; git push origin main; git worktree remove; git branch -d	merged and pushed; clean

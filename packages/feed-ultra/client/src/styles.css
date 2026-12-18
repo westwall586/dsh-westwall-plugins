@@ -208,6 +208,15 @@
   color: var(--dl-business);
 }
 
+img.dl-channel-icon {
+  display: block;
+  object-fit: contain;
+}
+
+.dl-channel-icon--bestblogs_brief {
+  border-radius: 3px;
+}
+
 .dl-channel-icon--github_trending { color: var(--dl-label-primary); }
 .dl-channel-icon--x_bookmarks { color: var(--dl-label-secondary); }
 .dl-channel-icon--rss { color: var(--dl-warn); }

@@ -20,7 +20,7 @@ const result = await build({
   globalName: GLOBAL_NAME,
   platform: 'browser',
   target: ['es2022'],
-  loader: { '.css': 'text' },
+  loader: { '.css': 'text', '.webp': 'dataurl' },
   external: ['react'],
   legalComments: 'inline',
   write: false,

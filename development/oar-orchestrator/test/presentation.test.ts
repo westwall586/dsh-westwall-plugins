@@ -52,6 +52,9 @@ test('built client carries the activity, tool-view, viewer, and remote stream en
     'watchTranscript',
     'claude --resume',
     'codex resume',
+    'doar-round',
+    'doar-md',
+    'noopener noreferrer',
   ]) {
     assert.ok(js.includes(marker), `client.js is missing ${marker}`)
   }

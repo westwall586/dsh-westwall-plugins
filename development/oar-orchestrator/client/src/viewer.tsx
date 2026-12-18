@@ -1,4 +1,4 @@
-/** Read-only OAR transcript tab: live turn steps plus the native CLI entry point. */
+/** Read-only OAR transcript tab: foldable rounds, live reasoning, and the native CLI entry point. */
 import * as React from 'react'
 import type {
   ConversationInput, SessionView, ViewMessage, ViewNotice, ViewPart, ViewSection, ViewTurn, ViewActivity,
@@ -6,9 +6,14 @@ import type {
 import type { ClientContext, Translate } from './context.ts'
 import type { TranscriptRegistry, TranscriptSnapshot } from './live.ts'
 import type { HandleDetail } from './api.ts'
-import { BrandMark, useColorScheme } from './brand.tsx'
-import { activityStatus, handleRunning, resumeCommandFor, runtimeLabel } from './presentation.ts'
-import { openTerminalWithCommand } from './terminal-open.ts'
+import { BrandMark, useColorScheme, type ColorScheme } from './brand.tsx'
+import { activityStatus, handleRunning, resumeCommandFor, runtimeLabel, type RuntimeId } from './presentation.ts'
+import { openTerminalWithCommand, type TerminalOpenProblem } from './terminal-open.ts'
+import { markdownToHtml } from './markdown.ts'
+import {
+  effectiveOpen, groupRounds, isLongInput, reasoningOpenByDefault, reasoningPartKey, roundExcerpt,
+  roundStatus, type RoundStatus, type ToggleOverrides, type TranscriptRound,
+} from './rounds.ts'
 
 interface ViewerParams {
   readonly handleId?: unknown
@@ -74,6 +79,48 @@ function noticeText(notice: ViewNotice, t: Translate): string {
   }
 }
 
+function Chevron(): React.ReactElement {
+  return (
+    <svg className="doar-chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+      <path d="m4.2 2.4 3.6 3.6-3.6 3.6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function TerminalIcon(): React.ReactElement {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <rect x="2" y="3" width="12" height="10" rx="2" stroke="currentColor" strokeWidth="1.3" />
+      <path d="m5 6.4 1.8 1.6L5 9.6M8.4 10h2.4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function SendIcon(): React.ReactElement {
+  return (
+    <svg viewBox="0 0 12 12" fill="none" aria-hidden="true">
+      <path d="M3 9 9 3M4 3h5v5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function CopyIcon(): React.ReactElement {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <rect x="5.2" y="5.2" width="7.6" height="7.6" rx="1.4" stroke="currentColor" strokeWidth="1.3" />
+      <path d="M3.5 10.4V4.2c0-.7.5-1.2 1.2-1.2h6.2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function CheckIcon(): React.ReactElement {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="m3.5 8.5 2.8 2.8 6.2-6.2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
 function ToolOutput({ content }: { readonly content: unknown }): React.ReactElement | null {
   if (!Array.isArray(content) || content.length === 0) return null
   return (
@@ -99,19 +146,60 @@ const TOOL_RESULT_LABEL: Readonly<Record<string, string>> = {
   ended: 'ended',
 }
 
-function ViewPartBlock({ part, t }: { readonly part: ViewPart; readonly t: Translate }): React.ReactElement | null {
+interface RoundContext {
+  readonly t: Translate
+  readonly round: TranscriptRound
+  readonly defaultReasoningOpen: boolean
+  readonly liveReasoning: boolean
+  readonly reasoningOverrides: ToggleOverrides
+  readonly onToggleReasoning: (key: string, current: boolean) => void
+}
+
+interface PartBlockProps {
+  readonly part: ViewPart
+  readonly messageIndex: number
+  readonly sectionIndex: number
+  readonly partIndex: number
+  readonly context: RoundContext
+}
+
+const MarkdownBlock = React.memo(function MarkdownBlock({ source }: { readonly source: string }): React.ReactElement {
+  const html = React.useMemo(() => markdownToHtml(source), [source])
+  return <div className="doar-md" dangerouslySetInnerHTML={{ __html: html }} />
+})
+
+function ViewPartBlock({ part, messageIndex, sectionIndex, partIndex, context }: PartBlockProps): React.ReactElement | null {
+  const { t } = context
   if (part.kind === 'text') {
-    return <div className="doar-text">{part.text}</div>
+    return <MarkdownBlock source={part.text} />
   }
   if (part.kind === 'reasoning') {
     const content = part.content
     const text = content.kind === 'text' ? content.text : content.kind === 'redacted' ? t('viewer.reasoning.hidden') : ''
     if (text.length === 0) return null
+    const key = reasoningPartKey(context.round.id, messageIndex, sectionIndex, partIndex)
+    const open = effectiveOpen(context.defaultReasoningOpen, key, context.reasoningOverrides)
+    const live = context.liveReasoning && open
     return (
-      <details className="doar-reasoning">
-        <summary>{t('viewer.reasoning')}</summary>
-        <pre>{text}</pre>
-      </details>
+      <div className={`doar-reasoning${open ? ' doar-reasoning--open' : ''}`}>
+        <button
+          type="button"
+          className="doar-reasoning-head"
+          aria-expanded={open}
+          onClick={() => context.onToggleReasoning(key, open)}
+        >
+          <Chevron />
+          <span className="doar-reasoning-label">{t('viewer.reasoning')}</span>
+          <span className="doar-reasoning-count">{t('viewer.reasoning.chars', { count: text.length.toLocaleString() })}</span>
+          <span className="doar-reasoning-state">
+            {open ? t('viewer.reasoning.expanded') : t('viewer.reasoning.collapsed')}
+          </span>
+          {live
+            ? <span className="doar-reasoning-live"><span className="doar-pulse" aria-hidden="true" />{t('viewer.reasoning.live')}</span>
+            : null}
+        </button>
+        {open ? <pre className="doar-reasoning-text">{text}</pre> : null}
+      </div>
     )
   }
   if (part.kind === 'tool') {
@@ -138,11 +226,25 @@ function ViewPartBlock({ part, t }: { readonly part: ViewPart; readonly t: Trans
   return null
 }
 
-function ViewSectionBlock({ section, t }: { readonly section: ViewSection; readonly t: Translate }): React.ReactElement {
+function ViewSectionBlock({ section, messageIndex, sectionIndex, context }: {
+  readonly section: ViewSection
+  readonly messageIndex: number
+  readonly sectionIndex: number
+  readonly context: RoundContext
+}): React.ReactElement {
   return (
     <div className="doar-section">
       {section.agentPath.length > 0 ? <div className="doar-section-agent">{section.agentPath.join('/')}</div> : null}
-      {section.parts.map((part, index) => <ViewPartBlock key={index} part={part} t={t} />)}
+      {section.parts.map((part, index) => (
+        <ViewPartBlock
+          key={index}
+          part={part}
+          messageIndex={messageIndex}
+          sectionIndex={sectionIndex}
+          partIndex={index}
+          context={context}
+        />
+      ))}
     </div>
   )
 }
@@ -154,51 +256,169 @@ function outcomeText(outcome: ViewTurn['outcome'], t: Translate): string {
   return `${t('viewer.outcome.failed')} · ${outcome.failure}`
 }
 
-function ViewTurnBlock({ turn, number, t }: { readonly turn: ViewTurn; readonly number: number; readonly t: Translate }): React.ReactElement {
-  const outcome = outcomeText(turn.outcome, t)
+function ViewTurnBlock({ turn, runtime, scheme, messageIndex, context }: {
+  readonly turn: ViewTurn
+  readonly runtime: RuntimeId
+  readonly scheme: ColorScheme
+  readonly messageIndex: number
+  readonly context: RoundContext
+}): React.ReactElement {
+  const outcome = outcomeText(turn.outcome, context.t)
   return (
     <div className="doar-turn">
-      <div className="doar-turn-number">{t('viewer.turn', { number: String(number) })}</div>
+      <div className="doar-agent-head">
+        <BrandMark runtime={runtime} scheme={scheme} className="doar-agent-brand" />
+        <span className="doar-agent-name">{runtimeLabel(runtime)}</span>
+        <span className="doar-agent-tag">{context.t('viewer.reply')}</span>
+      </div>
       <div className="doar-turn-sections">
-        {turn.sections.map((section, index) => <ViewSectionBlock key={index} section={section} t={t} />)}
+        {turn.sections.map((section, index) => (
+          <ViewSectionBlock key={index} section={section} messageIndex={messageIndex} sectionIndex={index} context={context} />
+        ))}
       </div>
       {outcome.length > 0 ? <div className="doar-outcome">{outcome}</div> : null}
     </div>
   )
 }
 
-function ViewActivityBlock({ activity, t }: { readonly activity: ViewActivity; readonly t: Translate }): React.ReactElement {
+function ViewActivityBlock({ activity, messageIndex, context }: {
+  readonly activity: ViewActivity
+  readonly messageIndex: number
+  readonly context: RoundContext
+}): React.ReactElement {
   return (
     <div className="doar-turn doar-activity">
-      {activity.sections.map((section, index) => <ViewSectionBlock key={index} section={section} t={t} />)}
+      {activity.sections.map((section, index) => (
+        <ViewSectionBlock key={index} section={section} messageIndex={messageIndex} sectionIndex={index} context={context} />
+      ))}
     </div>
   )
 }
 
-function InputBlock({ input, t }: { readonly input: ConversationInput; readonly t: Translate }): React.ReactElement {
-  const state = input.state === 'accepted' ? undefined : <span className="doar-input-state">{input.state}</span>
+function SentMessage({ input, runtime, t }: {
+  readonly input: ConversationInput
+  readonly runtime: RuntimeId
+  readonly t: Translate
+}): React.ReactElement {
+  const [expanded, setExpanded] = React.useState(false)
+  const long = isLongInput(input.input)
   return (
-    <div className="doar-input">
-      <div className="doar-role">{t('viewer.role.prompt')} {state}</div>
-      <div className="doar-text">{input.input}</div>
+    <div className="doar-sent">
+      <div className="doar-sent-head">
+        <span className="doar-sent-glyph" aria-hidden="true"><SendIcon /></span>
+        <span className="doar-sent-label">{t('viewer.sent.label')}</span>
+        <span className="doar-sent-to">{t('viewer.sent.to', { runtime: runtimeLabel(runtime) })}</span>
+        {input.state === 'accepted' ? null : <span className="doar-input-state">{input.state}</span>}
+      </div>
+      <div className={`doar-sent-text${long && !expanded ? ' is-clamped' : ''}`}>{input.input}</div>
+      {long
+        ? (
+          <button
+            type="button"
+            className="doar-sent-toggle"
+            aria-expanded={expanded}
+            onClick={() => setExpanded(value => !value)}
+          >
+            {expanded ? t('viewer.sent.collapse') : t('viewer.sent.expand')}
+          </button>
+        )
+        : null}
     </div>
   )
 }
 
-function Transcript({ view, t }: { readonly view: SessionView; readonly t: Translate }): React.ReactElement {
-  let turns = 0
+function RoundStatusBadge({ status, t }: { readonly status: RoundStatus; readonly t: Translate }): React.ReactElement {
+  return (
+    <span className={`doar-round-status doar-round-status--${status}`}>
+      {t(`viewer.status.${status}`)}
+    </span>
+  )
+}
+
+interface TranscriptProps {
+  readonly view: SessionView
+  readonly runtime: RuntimeId
+  readonly scheme: ColorScheme
+  readonly running: boolean
+  readonly t: Translate
+  readonly roundOverrides: ToggleOverrides
+  readonly reasoningOverrides: ToggleOverrides
+  readonly onToggleRound: (key: string, current: boolean) => void
+  readonly onToggleReasoning: (key: string, current: boolean) => void
+}
+
+function Transcript({
+  view, runtime, scheme, running, t, roundOverrides, reasoningOverrides, onToggleRound, onToggleReasoning,
+}: TranscriptProps): React.ReactElement {
+  const rounds = React.useMemo(() => groupRounds(view.messages), [view.messages])
+  const latestIndex = rounds.length - 1
   return (
     <div className="doar-transcript">
-      {view.messages.map((message: ViewMessage, index: number) => {
-        if (message.kind === 'input') return <InputBlock key={`${message.kind}-${message.id}-${index}`} input={message.input} t={t} />
-        if (message.kind === 'turn') {
-          turns += 1
-          return <ViewTurnBlock key={`turn-${message.id}-${index}`} turn={message} number={turns} t={t} />
+      {rounds.map((round, index) => {
+        const isLatest = index === latestIndex
+        const open = effectiveOpen(isLatest, round.id, roundOverrides)
+        const status = roundStatus(round, isLatest, running)
+        const excerpt = roundExcerpt(round)
+        const defaultReasoningOpen = reasoningOpenByDefault(round, isLatest, running)
+        const context: RoundContext = {
+          t,
+          round,
+          defaultReasoningOpen,
+          liveReasoning: defaultReasoningOpen,
+          reasoningOverrides,
+          onToggleReasoning,
         }
-        if (message.kind === 'activity') {
-          return <ViewActivityBlock key={`activity-${message.id}-${index}`} activity={message} t={t} />
-        }
-        return <div key={`notice-${message.id}-${index}`} className="doar-notice">{noticeText(message.notice, t)}</div>
+        return (
+          <section key={round.id} className={`doar-round${open ? ' doar-round--open' : ''}`}>
+            <button
+              type="button"
+              className="doar-round-head"
+              aria-expanded={open}
+              onClick={() => onToggleRound(round.id, open)}
+            >
+              <span className="doar-round-top">
+                <Chevron />
+                <span className="doar-round-title">{t('viewer.round', { number: String(round.number) })}</span>
+                {status === undefined ? null : <RoundStatusBadge status={status} t={t} />}
+              </span>
+              {open || excerpt.length === 0 ? null : <span className="doar-round-excerpt">{excerpt}</span>}
+            </button>
+            {open
+              ? (
+                <div className="doar-round-body">
+                  {round.messages.map((message: ViewMessage, messageIndex: number) => {
+                    if (message.kind === 'input') {
+                      return <SentMessage key={`input-${message.id}`} input={message.input} runtime={runtime} t={t} />
+                    }
+                    if (message.kind === 'turn') {
+                      return (
+                        <ViewTurnBlock
+                          key={`turn-${message.id}`}
+                          turn={message}
+                          runtime={runtime}
+                          scheme={scheme}
+                          messageIndex={messageIndex}
+                          context={context}
+                        />
+                      )
+                    }
+                    if (message.kind === 'activity') {
+                      return (
+                        <ViewActivityBlock
+                          key={`activity-${message.id}`}
+                          activity={message}
+                          messageIndex={messageIndex}
+                          context={context}
+                        />
+                      )
+                    }
+                    return <div key={`notice-${message.id}`} className="doar-notice">{noticeText(message.notice, t)}</div>
+                  })}
+                </div>
+              )
+              : null}
+          </section>
+        )
       })}
     </div>
   )
@@ -210,6 +430,15 @@ function statusText(status: ReturnType<typeof activityStatus>, t: Translate): st
 
 function metaLine(handle: HandleDetail): string {
   return `${runtimeLabel(handle.runtime)} · ${handle.path}`
+}
+
+const TERMINAL_ERROR_KEYS: Readonly<Record<TerminalOpenProblem, string>> = {
+  'open-failed': 'viewer.cli.error.openFailed',
+  'no-tab': 'viewer.cli.error.noTab',
+  unavailable: 'viewer.cli.error.unavailable',
+  timeout: 'viewer.cli.error.timeout',
+  failed: 'viewer.cli.error.failed',
+  'not-writable': 'viewer.cli.error.notWritable',
 }
 
 interface ViewerInnerProps {
@@ -226,6 +455,21 @@ function ViewerInner({ handleId, sessionId, ctx, transcripts, t }: ViewerInnerPr
   const scheme = useColorScheme(ctx)
   const [busy, setBusy] = React.useState(false)
   const [feedback, setFeedback] = React.useState<{ readonly kind: 'ok' | 'error'; readonly text: string } | undefined>(undefined)
+  const [copied, setCopied] = React.useState(false)
+  const copyTimer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const [roundOverrides, setRoundOverrides] = React.useState<ToggleOverrides>({})
+  const [reasoningOverrides, setReasoningOverrides] = React.useState<ToggleOverrides>({})
+
+  React.useEffect(() => () => {
+    if (copyTimer.current !== undefined) clearTimeout(copyTimer.current)
+  }, [])
+
+  const toggleRound = React.useCallback((key: string, current: boolean): void => {
+    setRoundOverrides(previous => ({ ...previous, [key]: !current }))
+  }, [])
+  const toggleReasoning = React.useCallback((key: string, current: boolean): void => {
+    setReasoningOverrides(previous => ({ ...previous, [key]: !current }))
+  }, [])
 
   const handle = snapshot.handle
   const view = snapshot.view
@@ -240,10 +484,30 @@ function ViewerInner({ handleId, sessionId, ctx, transcripts, t }: ViewerInnerPr
   }
 
   const copyCommand = (): void => {
-    if (command === undefined || typeof navigator === 'undefined' || navigator.clipboard === undefined) return
-    void navigator.clipboard.writeText(command).then(
-      () => setFeedback({ kind: 'ok', text: t('viewer.cli.copied') }),
-      () => setFeedback({ kind: 'error', text: t('viewer.cli.copyFailed') }),
+    if (command === undefined) return
+    setFeedback(undefined)
+    if (copyTimer.current !== undefined) {
+      clearTimeout(copyTimer.current)
+      copyTimer.current = undefined
+    }
+    setCopied(false)
+    const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard
+    if (clipboard === undefined) {
+      setFeedback({ kind: 'error', text: t('viewer.cli.copyFailed') })
+      return
+    }
+    void clipboard.writeText(command).then(
+      () => {
+        setCopied(true)
+        copyTimer.current = setTimeout(() => {
+          setCopied(false)
+          copyTimer.current = undefined
+        }, 1500)
+      },
+      () => {
+        setCopied(false)
+        setFeedback({ kind: 'error', text: t('viewer.cli.copyFailed') })
+      },
     )
   }
   const openTerminal = (): void => {
@@ -258,7 +522,7 @@ function ViewerInner({ handleId, sessionId, ctx, transcripts, t }: ViewerInnerPr
           return
         }
         if (result.detail !== undefined) console.warn('[dsh-oar-orchestrator] terminal open failed:', result.detail)
-        setFeedback({ kind: 'error', text: t(`viewer.cli.error.${result.problem}`) })
+        setFeedback({ kind: 'error', text: t(TERMINAL_ERROR_KEYS[result.problem]) })
       },
       (error: unknown) => {
         setBusy(false)
@@ -269,6 +533,12 @@ function ViewerInner({ handleId, sessionId, ctx, transcripts, t }: ViewerInnerPr
   }
 
   const heading = handle.description.length > 0 ? handle.description : handle.path
+  const noteError = feedback?.kind === 'error' ? feedback.text : undefined
+  const noteText = noteError !== undefined
+    ? noteError
+    : running
+      ? t('viewer.cli.running')
+      : feedback?.text ?? t('viewer.cli.hint')
   return (
     <div className="doar-viewer">
       <header className="doar-viewer-head">
@@ -276,35 +546,68 @@ function ViewerInner({ handleId, sessionId, ctx, transcripts, t }: ViewerInnerPr
           <BrandMark runtime={handle.runtime} scheme={scheme} className="doar-viewer-brand" />
           <div className="doar-viewer-title-text">
             <div className="doar-viewer-name">{heading}</div>
-            <div className="doar-viewer-meta">
-              <span>{metaLine(handle)}</span>
-              <span className={`doar-status doar-status--${activityStatus(handle)}`}>{statusText(activityStatus(handle), t)}</span>
-              <span className="doar-readonly">{t('viewer.readonly')}</span>
-            </div>
+            <div className="doar-viewer-meta">{metaLine(handle)}</div>
           </div>
         </div>
+        <span className={`doar-status doar-status--${activityStatus(handle)}`}>{statusText(activityStatus(handle), t)}</span>
       </header>
 
       {command === undefined ? null : (
         <section className="doar-cli">
           <div className="doar-cli-head">
-            <span className="doar-cli-title">{t('viewer.cli.title')}</span>
-            <div className="doar-cli-actions">
-              <button type="button" onClick={copyCommand}>{t('viewer.cli.copy')}</button>
-              <button type="button" onClick={openTerminal} disabled={busy || running}>
-                {busy ? t('viewer.cli.opening') : t('viewer.cli.open')}
-              </button>
-            </div>
+            <span className="doar-cli-title"><TerminalIcon /><span>{t('viewer.cli.title')}</span></span>
+            <button
+              type="button"
+              className="doar-cli-open"
+              onClick={openTerminal}
+              disabled={busy || running}
+              title={t('viewer.cli.open')}
+              aria-label={busy ? t('viewer.cli.opening') : t('viewer.cli.open')}
+            >
+              <TerminalIcon />
+              <span>{busy ? t('viewer.cli.opening') : t('viewer.cli.openShort')}</span>
+            </button>
           </div>
-          <code className="doar-cli-command">{command}</code>
-          <div className="doar-cli-hint">{running ? t('viewer.cli.running') : t('viewer.cli.hint')}</div>
-          {feedback === undefined ? null : <div className={feedback.kind === 'error' ? 'doar-error' : 'doar-ok'}>{feedback.text}</div>}
+          <div className="doar-cli-command-row">
+            <code className="doar-cli-command" title={command}>{command}</code>
+            <button
+              type="button"
+              className={`doar-cli-copy${copied ? ' is-copied' : ''}`}
+              onClick={copyCommand}
+              aria-label={copied ? t('viewer.cli.copiedAria') : t('viewer.cli.copy')}
+            >
+              {copied ? <CheckIcon /> : <CopyIcon />}
+              <span>{copied ? t('viewer.cli.copied') : t('viewer.cli.copyShort')}</span>
+            </button>
+            <span className="doar-sr-only" role="status" aria-live="polite">
+              {copied ? t('viewer.cli.copied') : ''}
+            </span>
+          </div>
+          <div
+            className={`doar-cli-note${noteError !== undefined ? ' doar-cli-note--error' : ''}${feedback?.kind === 'ok' && !running ? ' doar-cli-note--ok' : ''}`}
+            role="status"
+            aria-live="polite"
+          >
+            {noteText}
+          </div>
         </section>
       )}
 
       <div className="doar-viewer-body">
         {view !== undefined && view.messages.length > 0
-          ? <Transcript view={view} t={t} />
+          ? (
+            <Transcript
+              view={view}
+              runtime={handle.runtime}
+              scheme={scheme}
+              running={running}
+              t={t}
+              roundOverrides={roundOverrides}
+              reasoningOverrides={reasoningOverrides}
+              onToggleRound={toggleRound}
+              onToggleReasoning={toggleReasoning}
+            />
+          )
           : (
             <div className="doar-empty">
               <p>{t('viewer.empty')}</p>

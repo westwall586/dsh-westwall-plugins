@@ -105,9 +105,11 @@
     "@deepseek-ai/dsh-working-directory": "0.3.0-rc.3",
     "@deepseek-ai/dsh-working-directory-context": "0.3.0-rc.3",
     "@deepseek-ai/schemastery": "^3.20.1",
+    "@types/markdown-it": "^14.1.2",
     "@types/node": "^24.0.0",
     "@types/react": "~19.3.0",
     "esbuild": "^0.25.0",
+    "markdown-it": "14.1.0",
     "typescript": "~5.9.3"
   },
   "dependencies": {

@@ -30,7 +30,10 @@
 | `src/remote.ts` | `oarRuntime` Remote：`status` / `refresh`，以及 `watchTree` / `watchTranscript` 两条实时流 |
 | `client/src/live.ts` | 客户端句柄列表与 transcript 的 live store；按需开关 Remote 流 |
 | `client/src/visibility.tsx` | 会话面板的「外部子代理」activity、条目图标、启动工具回执卡、查看器注册 |
-| `client/src/viewer.tsx` | 右侧栏只读查看器：OAR SessionView 渲染、轮次/工具折叠、CLI 入口与反馈 |
+| `client/src/viewer.tsx` | 右侧栏只读查看器：可折叠轮次、发送消息、Markdown 回复、受控推理与工具折叠、CLI 入口与反馈 |
+| `client/src/rounds.ts` | 纯函数：轮次分组、状态与摘录、答案检测、推理默认展开和手动覆盖规则 |
+| `client/src/markdown.ts` | markdown-it 安全渲染：禁用 HTML、仅放行 http/https/mailto 链接、外链新标签 |
+| `client/src/styles.css` | 查看器、设置与入口样式；查看器使用宿主主题令牌并保留 fallback |
 | `client/src/presentation.ts` | 状态、时间、标签与恢复命令的纯函数 |
 | `client/src/terminal-open.ts` | 新建右侧栏终端，等可写后仅写入恢复命令，不按 Enter |
 | `client/src/brand.tsx` | OAR 运行时品牌图标的主题适配 |
@@ -56,6 +59,11 @@
 - **折叠**：客户端直接引入浏览器安全的 `@botiverse/oar/observe`（`initialSessionView` + `reduceSessionView`），按 segment 重放原始记录，再按 DSH 的 `client.js` 构建；不在 Host 侧另做一份 UI DTO。文本流用 40ms 的合并通知，避免每个 token 一次重绘。
 - **入口**：客户端注册 `sessionPanelActivities` 的 `oar-external-subagents`（order 210，原生 Subagents 是 200）。条目状态映射为 DSH 的 activity status；自定义 `conversation.session.panel.activity.item.status` 画运行时 logo 和小状态点，`conversation.session.panel.activity.icon` 画 header island 图标。两个启动工具注册 `tool.call.toolview`，在回执卡上读结果 `meta.name`（没有时读文本）找句柄并提供「查看会话」。点击任一入口用 `sidebarRight.openContent('oar-external-viewer', { handleId, sessionId, label }, { key: handleId })` 打开或聚焦标签。
 - **只读查看器**：`sidebarRightTabs` 注册页类型 `oar-external-viewer`；`sidebar.right.pane.tab` 与 `.title` 用同一个定义 id 注册。标签按 sessionId 的浏览器级布局保留，内容标签刷新后关闭。正文没有输入框；不通过它发送消息或改写记录。
+- **轮次折叠**：`groupRounds` 让每条 `input` 开启新一轮，之后的 turn / activity / notice 依次归入当前轮；开头的非 input 消息单独成轮。轮次从 1 顺序编号，用 input 或首条消息的 id 生成稳定轮次 id。最新一轮默认展开、历史轮默认收起，收起时整行是带 `aria-expanded` 的 `<button>`。展开/收起是查看器挂载期间的内存覆盖（按轮次 id），不写入持久化状态；新轮到达时，没有手动覆盖的轮次回到默认（新的最新轮展开，其余收起），有覆盖的轮次保持选择。轮次头状态取该轮最后一个 turn 的结局（completed → done、aborted → canceled、failed → failed），或最新轮仍在运行且无结局时的 running，其余不显示状态。
+- **发送的消息与回复**：展开轮里的 input 渲染成独立的「发送的消息」块，标签旁显示 `发给 <runtimeLabel>` 和未 accepted 的输入状态；内容是纯文本、保留空白，超过门槛（字符数或行数）时用 CSS line-clamp 收起到约四行并可展开/收起全文。每个 turn 显示运行时 BrandMark、runtime 标签与「回复」，随后按原顺序渲染 section 与 part，保留 section 的 agentPath 标签；同一轮可有多个 turn，activity 与 notice 也原样保留。
+- **受控推理**：推理 part 改为按钮加正文的受控 disclosure，头部显示「思考过程」、字符数、已收起/已展开，运行中展开时显示脉冲点与「思考中」。默认只在最新一轮、句柄运行，且该轮最后一个 turn 和 turn 之外的 activity 都没有非空回答文本时展开；当前 turn 的回答文本或结局出现后自动收起。用户点过对应 part 后，挂载期间以内存覆盖为准（key 含轮次 id、消息索引、section 索引与 part 索引）。正文仍是等宽的 `<pre>` 文本。
+- **Markdown**：文本 part 通过 memo 组件调用 `markdownToHtml` 并写入 `dangerouslySetInnerHTML`。`markdown-it@14.1.0` 与 `@types/markdown-it` 是 devDependency，由 `tools/build-client.mjs` 的 esbuild 打进 `client.js`，不是运行期依赖。实例使用 `html:false`、`linkify:true`、`typographer:false` 并关闭 image 规则，覆盖 `validateLink` 只放行 http/https/mailto，并为生成的链接加 `target="_blank" rel="noopener noreferrer"`，因此回复里的远程图片不会自动发起请求。样式限定在 `.doar-md` 下，覆盖标题、段落、列表、粗体、行内 code、code block、引用、表格、链接与 hr；查看器使用 `--dsw-alias-*` 主题令牌与 fallback，进出场动画尊重 `prefers-reduced-motion`。
+- **命令区**：第一行是带终端图标的「原生 CLI」标签与独立的「打开」按钮（`title` 为「在终端打开」，`aria-label` 默认「在终端打开」、打开中「正在打开…」，运行中或打开中禁用；命令区窄于 560px 时只留图标）；第二行是单行省略的命令（`title={command}`）与行尾「复制」按钮（`aria-label` 默认「复制完整命令」、成功时「已复制完整命令」，成功后约 1.5 秒显示「已复制」并由隐藏的 `role=status` 区域播报，定时器在卸载时清理）。复制始终使用完整命令字符串。说明、复制失败和终端错误共用一条 `role=status` 的 note：默认为「在右侧栏终端填入命令，不按 Enter。」，运行中为「运行中，结束后可在终端打开。」。`openTerminalWithCommand` 仍只把命令填进右侧栏终端，不按 Enter。
 - **原生 CLI**：`resumeCommandFor` 用句柄保存的 cwd 与 nativeSessionId 生成 `cd … && claude --resume …` / `cd … && codex resume …`。命令的 `cd` 必要，因为两个 CLI 都按目录索引会话，而句柄的 cwd 可能和当前 DSH 会话不同。终端入口调用 `sidebarRight.openTabIn(sessionId, 'terminal')`（没有时退回 `openTab`），从 `openTabs` 找到新标签，经 `webTerminals.view(...)` 等 `writable && connected` 后 `view.write(command)`，不写回车；运行中的句柄禁用此按钮。复制走 `navigator.clipboard`。
 - **数据范围**：日志只保存 OAR 说过的原始记录，可能包含工具输入输出和可读推理。它只在 DSH home 的本地文件里，不进 `subagent_external` 存储，不发给模型；用户可删除单个句柄的 jsonl。没有自动 TTL。
 
@@ -68,6 +76,8 @@
 - `test/settings.test.ts`：启用开关与探测状态对启动工具的影响。
 - `test/transcript.test.ts`：日志分段持久化/重载、快照后实时追加、`watchTree` 的运行→完成、`watchTranscript` 的续接新 segment。
 - `test/presentation.test.ts`：恢复命令、状态/时间映射、构建后的客户端带有各个入口与流方法。
+- `test/rounds.test.ts`：轮次分组与编号、摘录、轮次状态、回答与结局检测、推理默认展开、手动覆盖语义与长输入门槛。
+- `test/markdown.test.ts`：标题/列表/粗体/行内 code、原始 HTML 转义、危险链不发锚点、安全链接的 `target`/`rel`、裸链接与段落。
 
 - `test/real-cli.test.ts`：默认跳过。设 `OAR_REAL_CLI=1` 后，用真实 OAR 与真实 Codex / Claude Code CLI 各跑一遍启动、完成通知、`send_message` 续接同一原生会话。
 

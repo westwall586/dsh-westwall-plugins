@@ -138,7 +138,8 @@
     "@deepseek-ai/dsh-typert-protocol": ">=0.3.0-rc.3 <0.4.0",
     "@deepseek-ai/schemastery": "^3.20.0",
     "@deepseek-ai/dsh-error": ">=0.3.0-rc.3 <0.4.0",
-    "@deepseek-ai/dsh-subprocess": ">=0.3.0-rc.3 <0.4.0"
+    "@deepseek-ai/dsh-subprocess": ">=0.3.0-rc.3 <0.4.0",
+    "@deepseek-ai/dsh-home-paths": ">=0.3.0-rc.3 <0.4.0"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh": {

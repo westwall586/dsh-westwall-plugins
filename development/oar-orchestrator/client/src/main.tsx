@@ -3,9 +3,10 @@ import * as React from 'react'
 import en from '../../locale/en.json'
 import zh from '../../locale/zh.json'
 import CSS from './styles.css'
-import { CLIENT_CONTRIBUTION, createRuntimeApi } from './api.ts'
+import { CLIENT_CONTRIBUTION, createRuntimeApi, type LiveRuntimeApi } from './api.ts'
 import type { ClientContext, Translate } from './context.ts'
 import { createSettingsPage, type RuntimeApi } from './settings.tsx'
+import { registerVisibility } from './visibility.tsx'
 
 const NS = 'oar-orchestrator'
 const ENTRY_ID = 'oar-orchestrator'
@@ -52,7 +53,7 @@ function SettingsIcon(): React.ReactElement {
 }
 
 export default {
-  inject: ['slots', 'locale', 'remote'],
+  inject: ['slots', 'locale', 'remote', 'sessionPanelActivities', 'sidebarRight', 'sidebarRightTabs', 'webTerminals', 'theme'],
   async apply(ctx: ClientContext): Promise<void> {
     ctx.effect(() => ctx.locale.register(NS, {
       zh: uiDictionary(zh),
@@ -71,22 +72,31 @@ export default {
       return () => style.remove()
     }, 'oar-orchestrator styles')
 
-    let remote: RuntimeApi | undefined
+    let remote: LiveRuntimeApi | undefined
+    let runtimeApi: RuntimeApi | undefined
     try {
       if (ctx.remote) {
         await ctx.remote.$mount(CLIENT_CONTRIBUTION)
         const namespace = await mountNamespace(ctx, 'remote.oarRuntime', MOUNT_TIMEOUT_MS)
         remote = createRuntimeApi(namespace)
+        runtimeApi = remote
       }
     } catch (error) {
       console.warn('[dsh-oar-orchestrator] oarRuntime remote did not mount:', error)
+    }
+    if (remote !== undefined) {
+      try {
+        registerVisibility(ctx, remote, t)
+      } catch (error: unknown) {
+        console.warn('[dsh-oar-orchestrator] external subagent UI did not register:', error)
+      }
     }
 
     ctx.inject(['configForms'], (scoped) => {
       const forms = scoped.configForms
       if (forms === undefined) return
       const form = forms.get(ENTRY_ID)
-      const Page = createSettingsPage({ form, remote })
+      const Page = createSettingsPage({ form, remote: runtimeApi })
 
       const register = (): (() => void) => {
         const offSection = scoped.slots.inject(SECTION_SLOT, () => scoped.slots.register({

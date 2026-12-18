@@ -9,12 +9,13 @@ import type {} from '@deepseek-ai/dsh-working-directory'
 import { OarSubagentError, type SubagentErrorCode } from './errors.ts'
 import { createSettlementNotice } from './notify.ts'
 import { mapOarOutcome, settlementSummary, truncateDiagnostic } from './outcome.ts'
-import type { OarAdmission, OarInstallation, OarPort, OarSession, OarTurnOutcome, OarWaitResult } from './oar/types.ts'
+import type { OarAdmission, OarInstallation, OarPort, OarSession, OarTurnOutcome, OarWaitResult, RawEvent } from './oar/types.ts'
 import {
   activeCount, childPath, clearActive, engagedRecords, isReservedName, isValidName, nextDefaultName,
   published, unsettledInputs, updateInput, updateRecord, validateRequestedName, withInput, withPhase,
 } from './state.ts'
 import type { RecordStore } from './store.ts'
+import type { TranscriptLog } from './transcript.ts'
 import type {
   ActiveTurn, ExternalRecord, InputRecord, LastOutcome, Notice, PolicySnapshot, RuntimeId, StopReason,
 } from './types.ts'
@@ -23,6 +24,7 @@ export interface EngineOptions {
   readonly ctx: Context
   readonly store: RecordStore
   readonly port: OarPort
+  readonly transcripts?: TranscriptLog
   readonly now?: () => number
   readonly newId?: () => string
 }
@@ -96,6 +98,8 @@ export class OrchestratorEngine {
   private readonly pendingOutcomes = new Map<string, OarTurnOutcome>()
   private readonly locks = new Map<string, Promise<unknown>>()
   private readonly engagedListeners = new Set<(rootSessionId: string) => void>()
+  private readonly changeListeners = new Set<(rootSessionId: string) => void>()
+  readonly transcripts: TranscriptLog | undefined
   private availabilityRefresh: (() => Promise<void>) | undefined
   private closing = false
   /** Latest installation probe result per runtime; read by the settings page. */
@@ -106,6 +110,7 @@ export class OrchestratorEngine {
     this.ctx = options.ctx
     this.store = options.store
     this.port = options.port
+    this.transcripts = options.transcripts
     this.now = options.now ?? (() => Date.now())
     this.newId = options.newId ?? (() => crypto.randomUUID())
   }
@@ -144,12 +149,44 @@ export class OrchestratorEngine {
     return () => this.engagedListeners.delete(listener)
   }
 
+  /** Wake live UI watchers after a handle's visible state changed. */
+  onChanged(listener: (rootSessionId: string) => void): () => void {
+    this.changeListeners.add(listener)
+    return () => this.changeListeners.delete(listener)
+  }
+
+  private emitChanged(rootSessionId: string): void {
+    for (const listener of [...this.changeListeners]) {
+      try { listener(rootSessionId) } catch { /* A UI observer never changes engine state. */ }
+    }
+  }
+
+  private recordSink(handleId: string): (record: RawEvent) => void {
+    const transcripts = this.transcripts
+    if (transcripts === undefined) return () => {}
+    const segment = this.newId()
+    return record => transcripts.append(handleId, segment, record)
+  }
+
   hasPublishedHandle(rootSessionId: string): boolean {
     return this.recordsForRoot(rootSessionId).some(record => published(record))
   }
 
   recordsForRoot(rootSessionId: string): ExternalRecord[] {
     return [...this.records.values()].filter(record => record.rootSessionId === rootSessionId)
+  }
+
+  /**
+   * Handles a Session panel or start receipt should show. A root shows its
+   * whole tree; a local child shows the whole tree once it has created an
+   * external handle of its own.
+   */
+  recordsForView(sessionId: string): ExternalRecord[] {
+    const all = [...this.records.values()]
+    const direct = all.filter(record => record.rootSessionId === sessionId || record.creatorSessionId === sessionId)
+    const roots = new Set(direct.map(record => record.rootSessionId))
+    if (roots.size === 0) return []
+    return all.filter(record => roots.has(record.rootSessionId))
   }
 
   getRecord(handleId: string): ExternalRecord | undefined {
@@ -275,7 +312,9 @@ export class OrchestratorEngine {
     try {
       if (this.closing) throw new OarSubagentError('the orchestrator plugin is shutting down', 'SUBAGENT_SESSION_UNAVAILABLE')
       input.signal.throwIfAborted()
-      session = await this.port.open({ runtime: record.runtime, cwd: record.cwd, policy: record.policy })
+      session = await this.port.open({
+        runtime: record.runtime, cwd: record.cwd, policy: record.policy, onRecord: this.recordSink(handleId),
+      })
       if (this.closing) throw new OarSubagentError('the orchestrator plugin is shutting down', 'SUBAGENT_SESSION_UNAVAILABLE')
       input.signal.throwIfAborted()
       let next = updateRecord(this.records.get(handleId)!, this.now(), { nativeSessionId: session.id })
@@ -305,6 +344,7 @@ export class OrchestratorEngine {
       this.sessions.set(handleId, session)
       this.watchTurn(handleId, session, admitted.seq, inputId)
       this.emitEngaged(root.id)
+      this.emitChanged(root.id)
       return { handleId, name: next.name, path: next.path }
     } catch (error: unknown) {
       const current = this.records.get(handleId)
@@ -414,6 +454,7 @@ export class OrchestratorEngine {
       await session.dispose().catch(() => undefined)
     }
     await this.deliverNotice(handleId, next)
+    this.emitChanged(next.rootSessionId)
     return this.records.get(handleId) ?? next
   }
 
@@ -519,6 +560,7 @@ export class OrchestratorEngine {
       next = updateInput(next, inputId, this.now(), { state: 'accepted', seq: admitted.seq, landed: 'steer' })
       this.records.set(handleId, next)
       await this.store.put(next)
+      this.emitChanged(record.rootSessionId)
       // A steer joins the active turn. The turn-start watcher settles the
       // whole turn, so no second wait is registered for this input.
       return { messageId: inputId }
@@ -544,7 +586,10 @@ export class OrchestratorEngine {
     let accepted = false
     try {
       if (session === undefined) {
-        session = await this.port.open({ runtime: record.runtime, cwd: record.cwd, policy: record.policy, resume: record.nativeSessionId })
+        session = await this.port.open({
+          runtime: record.runtime, cwd: record.cwd, policy: record.policy,
+          resume: record.nativeSessionId, onRecord: this.recordSink(handleId),
+        })
         if (this.closing) throw new OarSubagentError('the orchestrator plugin is shutting down', 'SUBAGENT_SESSION_UNAVAILABLE')
         this.sessions.set(handleId, session)
       }
@@ -571,6 +616,7 @@ export class OrchestratorEngine {
       this.records.set(handleId, next)
       await this.store.put(next)
       this.watchTurn(handleId, session, admitted.seq, inputId)
+      this.emitChanged(record.rootSessionId)
       return { messageId: inputId }
     } catch (error: unknown) {
       const current = this.records.get(handleId)
@@ -699,6 +745,7 @@ export class OrchestratorEngine {
       this.records.set(handleId, updateRecord(next, now, settled))
       await this.store.put(this.records.get(handleId)!).catch(() => undefined)
     }
+    await this.transcripts?.flush().catch(() => undefined)
     await this.store.close?.()
   }
 

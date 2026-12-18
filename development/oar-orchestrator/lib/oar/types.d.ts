@@ -1,5 +1,7 @@
 /** Narrow seam over OAR's session API so the state machine can be tested without real CLIs. */
 import type { PolicySnapshot, RuntimeId } from '../types.ts';
+import type { RawEvent } from '@botiverse/oar';
+export type { RawEvent };
 export interface OarInstallation {
     readonly kind: 'available' | 'not_found' | 'unsupported';
     readonly version?: string;
@@ -43,6 +45,8 @@ export interface OarOpenRequest {
     readonly cwd: string;
     readonly policy: PolicySnapshot;
     readonly resume?: string;
+    /** Every record this opened native stream produces, including a fresh resume's seq-zero segment. */
+    readonly onRecord?: (record: RawEvent) => void;
 }
 /** One opened or resumed native OAR session. */
 export interface OarSession {

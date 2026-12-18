@@ -3,11 +3,13 @@ import type { Context } from '@deepseek-ai/cordis';
 import type { Agent } from '@deepseek-ai/dsh-agent';
 import type { OarInstallation, OarPort } from './oar/types.ts';
 import type { RecordStore } from './store.ts';
+import type { TranscriptLog } from './transcript.ts';
 import type { ExternalRecord, PolicySnapshot, RuntimeId } from './types.ts';
 export interface EngineOptions {
     readonly ctx: Context;
     readonly store: RecordStore;
     readonly port: OarPort;
+    readonly transcripts?: TranscriptLog;
     readonly now?: () => number;
     readonly newId?: () => string;
 }
@@ -47,6 +49,8 @@ export declare class OrchestratorEngine {
     private readonly pendingOutcomes;
     private readonly locks;
     private readonly engagedListeners;
+    private readonly changeListeners;
+    readonly transcripts: TranscriptLog | undefined;
     private availabilityRefresh;
     private closing;
     /** Latest installation probe result per runtime; read by the settings page. */
@@ -57,8 +61,18 @@ export declare class OrchestratorEngine {
     init(): Promise<void>;
     /** Observe rows published by this plugin, so the mount layer can install controls. */
     onTreeEngaged(listener: (rootSessionId: string) => void): () => void;
+    /** Wake live UI watchers after a handle's visible state changed. */
+    onChanged(listener: (rootSessionId: string) => void): () => void;
+    private emitChanged;
+    private recordSink;
     hasPublishedHandle(rootSessionId: string): boolean;
     recordsForRoot(rootSessionId: string): ExternalRecord[];
+    /**
+     * Handles a Session panel or start receipt should show. A root shows its
+     * whole tree; a local child shows the whole tree once it has created an
+     * external handle of its own.
+     */
+    recordsForView(sessionId: string): ExternalRecord[];
     getRecord(handleId: string): ExternalRecord | undefined;
     allRecords(): readonly ExternalRecord[];
     private emitEngaged;

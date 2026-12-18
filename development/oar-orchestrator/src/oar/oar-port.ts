@@ -7,6 +7,7 @@ import {
   UnsupportedOptionError,
   type ControlOutcome,
   type InstallationSnapshot,
+  type RawEvent,
   type Runtime,
   type Session,
   type SessionOptions,
@@ -114,9 +115,10 @@ class ProductionOarSession implements OarSession {
   private parts: TextPart[] = []
   private readonly terminals = new Map<string, 'consumed' | 'dropped'>()
   private readonly unsubscribe: () => void
+  private readonly unsubscribeRaw: (() => void) | undefined
   private disposed = false
 
-  constructor(session: Session, runtime: RuntimeId) {
+  constructor(session: Session, runtime: RuntimeId, onRecord?: (record: RawEvent) => void) {
     this.session = session
     this.runtime = runtime
     this.id = session.id
@@ -146,6 +148,11 @@ class ProductionOarSession implements OarSession {
         for (const inputId of event.inputIds ?? []) this.terminals.set(inputId, 'consumed')
       }
     })
+    // Start from seq -1: records produced while the runtime opened are part of
+    // this stream and must not be lost before the sink is attached.
+    this.unsubscribeRaw = onRecord === undefined
+      ? undefined
+      : session.rawEvents(onRecord, { sessionId: session.id, afterSeq: -1 })
   }
 
   private appendText(event: { readonly text: string; readonly messageId?: string; readonly phase?: string }): void {
@@ -216,6 +223,7 @@ class ProductionOarSession implements OarSession {
     if (this.disposed) return
     this.disposed = true
     this.unsubscribe()
+    this.unsubscribeRaw?.()
     await this.session.dispose()
   }
 }
@@ -285,7 +293,7 @@ export class OarRuntimePort implements OarPort {
     }
     try {
       const session = await runtime.session(installation, buildSessionOptions(request))
-      return new ProductionOarSession(session, request.runtime)
+      return new ProductionOarSession(session, request.runtime, request.onRecord)
     } catch (error: unknown) {
       if (error instanceof SessionNotFoundError) {
         throw new OarSubagentError(`native session ${request.resume ?? ''} was not found`, 'SUBAGENT_SESSION_UNAVAILABLE', { cause: error })

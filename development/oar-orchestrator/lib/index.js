@@ -1,10 +1,12 @@
 import z from '@deepseek-ai/schemastery';
+import { dshPath } from '@deepseek-ai/dsh-home-paths';
 import { OrchestratorEngine } from "./engine.js";
 import { ControlMounts } from "./mount.js";
 import { OarRuntimePort } from "./oar/oar-port.js";
 import { OarRuntimeRemote } from "./remote.js";
 import { openDomainStore } from "./store.js";
 import { createStartTool } from "./tools.js";
+import { TranscriptLog } from "./transcript.js";
 import { makePolicy } from "./state.js";
 const PREFIX = '[dsh-oar-orchestrator]';
 export const name = 'oar-orchestrator';
@@ -36,7 +38,8 @@ function runtimeEnabled(runtime, config) {
         : readValue(config.claudeEnabled, true);
 }
 export async function apply(ctx, config) {
-    await applyWithDeps(ctx, config);
+    const transcripts = new TranscriptLog(dshPath('state', 'oar-orchestrator', 'transcripts'));
+    await applyWithDeps(ctx, config, { transcripts });
 }
 /** Test seam: the same plugin with an injected OarPort instead of real CLIs. */
 export async function applyWithDeps(ctx, config, deps = {}) {
@@ -46,7 +49,10 @@ export async function applyWithDeps(ctx, config, deps = {}) {
     }
     const store = await openDomainStore(facility);
     const port = deps.port ?? new OarRuntimePort();
-    const engine = new OrchestratorEngine({ ctx, store, port });
+    const engine = new OrchestratorEngine({
+        ctx, store, port,
+        ...(deps.transcripts === undefined ? {} : { transcripts: deps.transcripts }),
+    });
     ctx.provide('oarOrchestrator', engine);
     await engine.init();
     const mounts = new ControlMounts(ctx, engine);

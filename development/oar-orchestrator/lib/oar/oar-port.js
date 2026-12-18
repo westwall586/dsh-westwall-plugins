@@ -92,8 +92,9 @@ class ProductionOarSession {
     parts = [];
     terminals = new Map();
     unsubscribe;
+    unsubscribeRaw;
     disposed = false;
-    constructor(session, runtime) {
+    constructor(session, runtime, onRecord) {
         this.session = session;
         this.runtime = runtime;
         this.id = session.id;
@@ -128,6 +129,11 @@ class ProductionOarSession {
                     this.terminals.set(inputId, 'consumed');
             }
         });
+        // Start from seq -1: records produced while the runtime opened are part of
+        // this stream and must not be lost before the sink is attached.
+        this.unsubscribeRaw = onRecord === undefined
+            ? undefined
+            : session.rawEvents(onRecord, { sessionId: session.id, afterSeq: -1 });
     }
     appendText(event) {
         const index = event.messageId === undefined
@@ -192,6 +198,7 @@ class ProductionOarSession {
             return;
         this.disposed = true;
         this.unsubscribe();
+        this.unsubscribeRaw?.();
         await this.session.dispose();
     }
 }
@@ -264,7 +271,7 @@ export class OarRuntimePort {
         }
         try {
             const session = await runtime.session(installation, buildSessionOptions(request));
-            return new ProductionOarSession(session, request.runtime);
+            return new ProductionOarSession(session, request.runtime, request.onRecord);
         }
         catch (error) {
             if (error instanceof SessionNotFoundError) {

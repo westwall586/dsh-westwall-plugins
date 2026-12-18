@@ -23,6 +23,8 @@ import * as SubagentSpawn from '@deepseek-ai/dsh-subagent-spawn-in-process'
 import * as ToolControl from '@deepseek-ai/dsh-tool-subagent-control'
 import * as ToolSubagent from '@deepseek-ai/dsh-tool-subagent'
 import { applyWithDeps, Config } from '../src/index.ts'
+import { TranscriptLog } from '../src/transcript.ts'
+import type { RawEvent } from '../src/oar/types.ts'
 import type {
   OarAdmission, OarInputTerminal, OarInstallation, OarOpenRequest, OarPort, OarSession, OarTurnOutcome, OarWaitResult,
 } from '../src/oar/types.ts'
@@ -98,10 +100,17 @@ export class FakeOarSession implements OarSession {
   private settledOutput: string | undefined
   /** Test fault injection: the next prompt call throws this. */
   failNextPrompt: Error | undefined
+  private readonly recordSink: ((record: RawEvent) => void) | undefined
 
-  constructor(id: string, runtime: RuntimeId) {
+  constructor(id: string, runtime: RuntimeId, recordSink?: (record: RawEvent) => void) {
     this.id = id
     this.runtime = runtime
+    this.recordSink = recordSink
+  }
+
+  /** Emit one raw OAR record as if the real adapter observed it. */
+  emitRaw(record: RawEvent): void {
+    this.recordSink?.(record)
   }
 
   async prompt(text: string, inputId: string): Promise<OarAdmission> {
@@ -193,7 +202,7 @@ export class FakeOarPort implements OarPort {
   async open(request: OarOpenRequest): Promise<OarSession> {
     void request
     this.openCount += 1
-    const session = new FakeOarSession(request.resume ?? `native-${this.openCount}`, request.runtime)
+    const session = new FakeOarSession(request.resume ?? `native-${this.openCount}`, request.runtime, request.onRecord)
     if (this.nextPromptError !== undefined) {
       session.failNextPrompt = this.nextPromptError
       this.nextPromptError = undefined
@@ -233,6 +242,7 @@ export interface Booted {
   readonly adapter: ScriptedAdapter
   readonly port: FakeOarPort
   readonly rootDir: string
+  readonly transcripts: TranscriptLog
   root: Agent
   pluginFiber?: { dispose(): Promise<void> | void }
   dispose(): Promise<void>
@@ -244,10 +254,12 @@ export async function boot(options: BootOptions = {}): Promise<Booted> {
   const rootDir = await mkdtemp(join(tmpdir(), 'dsh-oar-orchestrator-'))
   const ctx = new Context()
   const adapter = new ScriptedAdapter([])
+  const transcripts = new TranscriptLog(join(rootDir, 'transcripts'))
   const booted: Booted = {
     ctx,
     adapter,
     port,
+    transcripts,
     rootDir,
     harness: undefined as unknown as AgentLoopTestHarness,
     root: undefined as unknown as Agent,
@@ -281,7 +293,7 @@ export async function boot(options: BootOptions = {}): Promise<Booted> {
   const plugin = {
     name: 'oar-orchestrator-test',
     inject: ['tools', 'agents', 'subagents', 'systemPrompt', 'workingDirectory', 'storageDomain'],
-    apply: (pluginCtx: Context, config: never) => applyWithDeps(pluginCtx, config, { port }),
+    apply: (pluginCtx: Context, config: never) => applyWithDeps(pluginCtx, config, { port, transcripts }),
   }
   await ctx.plugin(plugin as never, merged as never)
   return booted

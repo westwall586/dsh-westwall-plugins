@@ -1,0 +1,136 @@
+/** Append-only per-handle OAR record journals and live watchers. */
+import { appendFile, mkdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+function isEntry(value) {
+    if (value === null || typeof value !== 'object')
+        return false;
+    const entry = value;
+    return typeof entry.segment === 'string' && entry.segment.length > 0
+        && entry.record !== null && typeof entry.record === 'object';
+}
+function isMissing(error) {
+    return typeof error === 'object' && error !== null && error.code === 'ENOENT';
+}
+/**
+ * Records are grouped by the OAR session that produced them. A handle keeps
+ * every segment across restarts; its file is JSON Lines so a partial last line
+ * is ignored when the next process reads it.
+ */
+export class TranscriptLog {
+    directory;
+    loaded = new Map();
+    loading = new Map();
+    tails = new Map();
+    listeners = new Map();
+    constructor(directory) {
+        this.directory = directory;
+    }
+    pathFor(handleId) {
+        return join(this.directory, `${encodeURIComponent(handleId)}.jsonl`);
+    }
+    async load(handleId) {
+        const cached = this.loaded.get(handleId);
+        if (cached !== undefined)
+            return cached;
+        const inFlight = this.loading.get(handleId);
+        if (inFlight !== undefined)
+            return inFlight;
+        const loading = (async () => {
+            let text = '';
+            try {
+                text = await readFile(this.pathFor(handleId), 'utf8');
+            }
+            catch (error) {
+                if (!isMissing(error))
+                    console.warn('[oar-orchestrator] transcript read failed:', error);
+            }
+            const entries = [];
+            for (const line of text.split('\n')) {
+                if (line.trim().length === 0)
+                    continue;
+                try {
+                    const parsed = JSON.parse(line);
+                    if (isEntry(parsed))
+                        entries.push(parsed);
+                }
+                catch {
+                    // A partially written last line is the usual cause; later lines are still independent.
+                }
+            }
+            this.loaded.set(handleId, entries);
+            this.loading.delete(handleId);
+            return entries;
+        })();
+        this.loading.set(handleId, loading);
+        try {
+            return await loading;
+        }
+        catch (error) {
+            this.loading.delete(handleId);
+            throw error;
+        }
+    }
+    /** Serialize work per handle so a snapshot and a subscription never interleave with an append. */
+    enqueue(handleId, task) {
+        const previous = this.tails.get(handleId) ?? Promise.resolve();
+        const result = previous.catch(() => undefined).then(async () => task(await this.load(handleId)));
+        this.tails.set(handleId, result.then(() => undefined, () => undefined));
+        return result;
+    }
+    notify(handleId, entry) {
+        for (const listener of [...(this.listeners.get(handleId) ?? [])]) {
+            try {
+                listener(entry);
+            }
+            catch { /* A watcher never breaks journaling. */ }
+        }
+    }
+    /** Append one record. Persistence failures are logged; the stream keeps running. */
+    append(handleId, segment, record) {
+        const entry = { segment, record };
+        void this.enqueue(handleId, async (entries) => {
+            entries.push(entry);
+            this.notify(handleId, entry);
+            try {
+                await mkdir(this.directory, { recursive: true, mode: 0o700 });
+                await appendFile(this.pathFor(handleId), `${JSON.stringify(entry)}\n`, { encoding: 'utf8', mode: 0o600 });
+            }
+            catch (error) {
+                console.warn('[oar-orchestrator] transcript write failed:', error);
+            }
+        }).catch((error) => {
+            console.warn('[oar-orchestrator] transcript append failed:', error);
+        });
+    }
+    async entries(handleId) {
+        return this.enqueue(handleId, entries => [...entries]);
+    }
+    /** Let every queued append finish before the plugin hands the runtime back. */
+    async flush() {
+        await Promise.all([...this.tails.values()].map(tail => tail.catch(() => undefined)));
+    }
+    /** Read everything already recorded, then receive every later entry in order. */
+    openWatch(handleId, onEntry) {
+        return this.enqueue(handleId, entries => {
+            let listeners = this.listeners.get(handleId);
+            if (listeners === undefined) {
+                listeners = new Set();
+                this.listeners.set(handleId, listeners);
+            }
+            listeners.add(onEntry);
+            let closed = false;
+            return {
+                entries: [...entries],
+                close: () => {
+                    if (closed)
+                        return;
+                    closed = true;
+                    listeners.delete(onEntry);
+                    if (listeners.size === 0)
+                        this.listeners.delete(handleId);
+                },
+            };
+        });
+    }
+}
+//# sourceMappingURL=transcript.js.map

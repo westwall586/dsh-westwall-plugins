@@ -22,12 +22,19 @@
 | `src/store.ts` | `storageDomain` 域 `subagent_external` v1（per-record，zod） |
 | `src/oar/types.ts` | OarPort / OarSession 窄接口（可替换测试替身） |
 | `src/oar/oar-port.ts` | 真实 OAR 适配：安装探测、open/resume、事件折叠、env 清洗、SessionOptions 快照重放 |
+| `src/transcript.ts` | 每句柄的 OAR 原始记录日志（JSONL，分段）；加载、追加、实时订阅 |
 | `src/engine.ts` | 状态机：起新句柄、续接、串行队列、每树锁、结算、通知、出错/重启回落 |
 | `src/tools.ts` | 五个模型可见工具的 schema / 渲染 / execute |
 | `src/mount.ts` | 按树挂载控制工具：根 `agent/created`、本地子代理 `subagent/start`、`step/end`、idle |
 | `src/index.ts` | Host 插件入口：Config（volatile）、探测刷新、启停工具、生命周期 |
-| `src/remote.ts` | 设置页使用的 `oarRuntime` Remote：`status` / `refresh` |
-| `client/` | 浏览器半体：`settings.section` 页面；读取 configForms、显示探测结果 |
+| `src/remote.ts` | `oarRuntime` Remote：`status` / `refresh`，以及 `watchTree` / `watchTranscript` 两条实时流 |
+| `client/src/live.ts` | 客户端句柄列表与 transcript 的 live store；按需开关 Remote 流 |
+| `client/src/visibility.tsx` | 会话面板的「外部子代理」activity、条目图标、启动工具回执卡、查看器注册 |
+| `client/src/viewer.tsx` | 右侧栏只读查看器：OAR SessionView 渲染、轮次/工具折叠、CLI 入口与反馈 |
+| `client/src/presentation.ts` | 状态、时间、标签与恢复命令的纯函数 |
+| `client/src/terminal-open.ts` | 新建右侧栏终端，等可写后仅写入恢复命令，不按 Enter |
+| `client/src/brand.tsx` | OAR 运行时品牌图标的主题适配 |
+| `client/` 其余部分 | 浏览器半体入口与 `settings.section` 页面；读取 configForms、显示探测结果 |
 
 ## 关键机制
 
@@ -42,6 +49,16 @@
 - **输出**：OAR `text_delta` 按 `messageId` 折叠；Codex 取最后一个非空 `final_answer`，其次 `partial_answer`，其次无 phase，排除 commentary；Claude 取最后一个非空消息。
 - **持久化**：`subagent_external` 域 v1，per-record，zod 严格校验；只存映射、名字、cwd、权限快照、状态和最后结果，不存原生 transcript。
 
+## 可视化与实时查看
+
+- **录制**：每次 `OarPort.open`（新启动，或 `send_message` 的空闲续接）都分配新的 segment UUID。OAR 适配器在 `rawEvents(onRecord, { sessionId, afterSeq: -1 })` 上接收该次打开的全部原始记录；记录按 `{ segment, record }` 逐行追加到一个句柄一个文件，位置是 `dshPath('state', 'oar-orchestrator', 'transcripts')/<handleId>.jsonl`。目录 0700、文件 0600。OAR 在 resume 时让 `seq` 从 0 重新开始，因此 segment 也作为 `reduceSessionView` 的 `streamId`，不同打开的序号域互不冲突。旧句柄没有这个日志。
+- **实时**：`oarRuntime.watchTranscript(handleId)` 先返回日志快照，再推送 `records` 和 `handle` 事件。日志追加用每句柄 Promise 链串行，订阅和快照在同一个队列任务里完成，避免漏事件或重复；推送依靠 OAR 的实时记录和 `engine.onChanged`，不是轮询。`watchTree(sessionId)` 在句柄状态变化时推送去重后的句柄摘要，`recordsForView` 对根会话给出整棵树的句柄，对创建过外部句柄的本地子会话给出该树的句柄。
+- **折叠**：客户端直接引入浏览器安全的 `@botiverse/oar/observe`（`initialSessionView` + `reduceSessionView`），按 segment 重放原始记录，再按 DSH 的 `client.js` 构建；不在 Host 侧另做一份 UI DTO。文本流用 40ms 的合并通知，避免每个 token 一次重绘。
+- **入口**：客户端注册 `sessionPanelActivities` 的 `oar-external-subagents`（order 210，原生 Subagents 是 200）。条目状态映射为 DSH 的 activity status；自定义 `conversation.session.panel.activity.item.status` 画运行时 logo 和小状态点，`conversation.session.panel.activity.icon` 画 header island 图标。两个启动工具注册 `tool.call.toolview`，在回执卡上读结果 `meta.name`（没有时读文本）找句柄并提供「查看会话」。点击任一入口用 `sidebarRight.openContent('oar-external-viewer', { handleId, sessionId, label }, { key: handleId })` 打开或聚焦标签。
+- **只读查看器**：`sidebarRightTabs` 注册页类型 `oar-external-viewer`；`sidebar.right.pane.tab` 与 `.title` 用同一个定义 id 注册。标签按 sessionId 的浏览器级布局保留，内容标签刷新后关闭。正文没有输入框；不通过它发送消息或改写记录。
+- **原生 CLI**：`resumeCommandFor` 用句柄保存的 cwd 与 nativeSessionId 生成 `cd … && claude --resume …` / `cd … && codex resume …`。命令的 `cd` 必要，因为两个 CLI 都按目录索引会话，而句柄的 cwd 可能和当前 DSH 会话不同。终端入口调用 `sidebarRight.openTabIn(sessionId, 'terminal')`（没有时退回 `openTab`），从 `openTabs` 找到新标签，经 `webTerminals.view(...)` 等 `writable && connected` 后 `view.write(command)`，不写回车；运行中的句柄禁用此按钮。复制走 `navigator.clipboard`。
+- **数据范围**：日志只保存 OAR 说过的原始记录，可能包含工具输入输出和可读推理。它只在 DSH home 的本地文件里，不进 `subagent_external` 存储，不发给模型；用户可删除单个句柄的 jsonl。没有自动 TTL。
+
 ## 测试
 
 - `test/outcome.test.ts`：纯映射、折叠、名字、容量和策略。
@@ -49,6 +66,8 @@
 - `test/safepoint.test.ts`：步骤捕获与 `step/end` 安全点、同批本地调用不破坏、通知、steer 与空闲 resume。
 - `test/ptc.test.ts`：真实 PTC root（fake PtcRuntime）下 `getAll` 只有 `run_code`、控制工具作为 `tools.*` 绑定下一步可用。
 - `test/settings.test.ts`：启用开关与探测状态对启动工具的影响。
+- `test/transcript.test.ts`：日志分段持久化/重载、快照后实时追加、`watchTree` 的运行→完成、`watchTranscript` 的续接新 segment。
+- `test/presentation.test.ts`：恢复命令、状态/时间映射、构建后的客户端带有各个入口与流方法。
 
 - `test/real-cli.test.ts`：默认跳过。设 `OAR_REAL_CLI=1` 后，用真实 OAR 与真实 Codex / Claude Code CLI 各跑一遍启动、完成通知、`send_message` 续接同一原生会话。
 
@@ -63,6 +82,10 @@
 - `rootSessionId` 在 `clear` / `compact` 下是否变化未核实；依赖 DSH 的 `step/end`、`subagent/start` 时序，升级必须重跑组合测试。
 - engaged 树里自定义 preset 的 `tools.restrict` 不会隐藏插件写在 agent 作用域的控制工具。
 - 与官方 bundle 共存时模型可能选到官方一次性工具；靠名字、描述、自有 guidance 与指南区分。
+- 查看器只显示启用后由本插件启动或续接的 OAR 轮次；没有解析 Codex/Claude 的原生会话文件，所以更早的句柄只显示元数据与最近结果。原生 CLI 中的新活动也不会出现在查看器里。
+- 查看器每次订阅会把该句柄的全部记录交给 SessionView 重放；很长的句柄可能初始加载较慢。Remote 流断开时查看器显示错误，重新打开标签会重新订阅。
+- 只有根会话和创建过外部句柄的本地子会话能列出该树的句柄；没有句柄的中间本地子会话看不到外部子代理区。
+- 恢复命令按 POSIX shell 引用规则生成；尚未在 Windows 上验证。
 
 ## 开发命令
 

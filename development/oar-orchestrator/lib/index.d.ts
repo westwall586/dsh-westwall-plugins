@@ -3,6 +3,7 @@ import type { Context, Volatile } from '@deepseek-ai/cordis';
 import z from '@deepseek-ai/schemastery';
 import { OrchestratorEngine } from './engine.ts';
 import type { OarPort } from './oar/types.ts';
+import { TranscriptLog } from './transcript.ts';
 import type { ClaudePermissionMode, CodexPermissionMode } from './types.ts';
 export declare const name = "oar-orchestrator";
 /** Ambient service handle for diagnostics and tests. */
@@ -37,4 +38,5 @@ export declare function apply(ctx: Context, config: Config): Promise<void>;
 /** Test seam: the same plugin with an injected OarPort instead of real CLIs. */
 export declare function applyWithDeps(ctx: Context, config: Config, deps?: {
     readonly port?: OarPort;
+    readonly transcripts?: TranscriptLog;
 }): Promise<void>;

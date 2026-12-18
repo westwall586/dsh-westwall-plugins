@@ -13,3 +13,83 @@
 .doar-actions button:disabled { opacity: .45; cursor: default; }
 .doar-error { color: var(--dsh-danger, #c0392b); }
 .doar-ok { color: var(--dsh-success, #1e8e3e); }
+
+.doar-brand { width: 16px; height: 16px; display: inline-block; flex: none; vertical-align: middle; }
+.doar-muted { color: var(--dsh-text-secondary, inherit); opacity: .78; font-size: 12.5px; }
+
+.doar-glyph { position: relative; display: inline-flex; width: 16px; height: 16px; align-items: center; justify-content: center; flex: none; }
+.doar-glyph-logo { width: 16px; height: 16px; object-fit: contain; }
+.doar-glyph-fallback { width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .5; }
+.doar-glyph-dot { position: absolute; right: -2px; bottom: -2px; width: 6px; height: 6px; border-radius: 50%; background: #8a8f98; box-shadow: 0 0 0 1.5px var(--dsh-bg, #16181d); }
+.doar-glyph[data-status="running"] .doar-glyph-dot { background: #3b82f6; }
+.doar-glyph[data-status="done"] .doar-glyph-dot { background: #1e9e6b; }
+.doar-glyph[data-status="failed"] .doar-glyph-dot { background: #d04437; }
+.doar-glyph[data-status="canceled"] .doar-glyph-dot { background: #8a8f98; }
+.doar-glyph[data-status="attention"] .doar-glyph-dot, .doar-glyph[data-status="waiting"] .doar-glyph-dot { background: #d7901c; }
+
+.doar-toolcard { display: flex; flex-direction: column; gap: 6px; margin: 4px 0; padding: 9px 11px; border: 1px solid var(--dsh-border, rgba(128, 128, 128, .28)); border-radius: 9px; background: var(--dsh-surface, rgba(127, 127, 127, .04)); color: inherit; }
+.doar-toolcard.is-error { border-color: color-mix(in srgb, #d04437 45%, transparent); }
+.doar-toolcard-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.doar-toolcard-brand { width: 16px; height: 16px; }
+.doar-toolcard-title { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doar-toolcard-open { margin-left: auto; flex: none; font: inherit; font-size: 12px; padding: 3px 9px; border: 1px solid var(--dsh-border, rgba(128, 128, 128, .35)); border-radius: 7px; background: transparent; color: inherit; cursor: pointer; }
+.doar-toolcard-open:hover { background: rgba(127, 127, 127, .12); }
+.doar-toolcard-description { font-size: 12.5px; color: var(--dsh-text-secondary, inherit); white-space: pre-wrap; overflow-wrap: anywhere; }
+.doar-toolcard-name { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: var(--dsh-text-secondary, inherit); }
+.doar-toolcard-error { margin: 0; font-size: 12px; color: var(--dsh-danger, #c0392b); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow: auto; }
+
+.doar-viewer { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; padding: 12px 14px 20px; box-sizing: border-box; color: inherit; font-size: 13px; }
+.doar-viewer-head { flex: none; min-width: 0; }
+.doar-viewer-title { display: flex; align-items: flex-start; gap: 9px; min-width: 0; }
+.doar-viewer-brand { width: 20px; height: 20px; margin-top: 1px; }
+.doar-viewer-title-text { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.doar-viewer-name { font-size: 14px; font-weight: 550; line-height: 1.35; overflow-wrap: anywhere; }
+.doar-viewer-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; font-size: 11.5px; color: var(--dsh-text-secondary, inherit); }
+.doar-status { display: inline-flex; align-items: center; gap: 5px; }
+.doar-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #8a8f98; }
+.doar-status--running::before { background: #3b82f6; }
+.doar-status--done::before { background: #1e9e6b; }
+.doar-status--failed::before { background: #d04437; }
+.doar-status--attention::before, .doar-status--waiting::before { background: #d7901c; }
+.doar-readonly { font-size: 10.5px; border: 1px solid var(--dsh-border, rgba(128, 128, 128, .35)); border-radius: 5px; padding: 0 4px; opacity: .8; }
+
+.doar-cli { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 9px 10px; border: 1px solid var(--dsh-border, rgba(128, 128, 128, .25)); border-radius: 9px; background: var(--dsh-surface, rgba(127, 127, 127, .04)); }
+.doar-cli-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.doar-cli-title { font-size: 11.5px; font-weight: 550; color: var(--dsh-text-secondary, inherit); }
+.doar-cli-actions { display: flex; gap: 6px; margin-left: auto; }
+.doar-cli-actions button { font: inherit; font-size: 12px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--dsh-border, rgba(128, 128, 128, .35)); background: transparent; color: inherit; cursor: pointer; white-space: nowrap; }
+.doar-cli-actions button:hover:not(:disabled) { background: rgba(127, 127, 127, .12); }
+.doar-cli-actions button:disabled { opacity: .42; cursor: default; }
+.doar-cli-command { display: block; padding: 6px 8px; border-radius: 6px; background: rgba(127, 127, 127, .1); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
+.doar-cli-hint { font-size: 11.5px; line-height: 1.45; color: var(--dsh-text-secondary, inherit); }
+
+.doar-viewer-body { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding-right: 2px; }
+.doar-transcript { display: flex; flex-direction: column; gap: 14px; }
+.doar-input { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-left: 2px solid var(--dsh-border, rgba(128, 128, 128, .4)); }
+.doar-role { font-size: 11px; font-weight: 550; color: var(--dsh-text-secondary, inherit); letter-spacing: .01em; }
+.doar-input-state { font-size: 10.5px; font-weight: 400; margin-left: 4px; opacity: .8; }
+.doar-turn { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--dsh-border, rgba(128, 128, 128, .18)); }
+.doar-turn-number { font-size: 11px; color: var(--dsh-text-secondary, inherit); }
+.doar-turn-sections { display: flex; flex-direction: column; gap: 8px; }
+.doar-section { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.doar-section-agent { font-size: 11px; color: var(--dsh-text-secondary, inherit); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.doar-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.doar-outcome { font-size: 11.5px; color: var(--dsh-text-secondary, inherit); }
+.doar-notice { font-size: 12px; color: var(--dsh-text-secondary, inherit); padding: 5px 8px; border-radius: 6px; background: rgba(127, 127, 127, .08); overflow-wrap: anywhere; }
+.doar-reasoning, .doar-tool { border: 1px solid var(--dsh-border, rgba(128, 128, 128, .22)); border-radius: 7px; background: rgba(127, 127, 127, .035); overflow: hidden; }
+.doar-reasoning summary, .doar-tool summary { padding: 5px 8px; font-size: 12px; cursor: pointer; color: var(--dsh-text-secondary, inherit); list-style: none; }
+.doar-reasoning summary::-webkit-details-marker, .doar-tool summary::-webkit-details-marker { display: none; }
+.doar-reasoning summary::before, .doar-tool summary::before { content: "▸"; display: inline-block; margin-right: 5px; transition: transform .12s; }
+.doar-reasoning[open] summary::before, .doar-tool[open] summary::before { transform: rotate(90deg); }
+.doar-reasoning pre, .doar-tool pre { margin: 0; padding: 8px 10px; border-top: 1px solid var(--dsh-border, rgba(128, 128, 128, .16)); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 300px; overflow: auto; }
+.doar-tool summary { display: flex; align-items: center; gap: 7px; }
+.doar-tool-name { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: inherit; }
+.doar-tool-result { margin-left: auto; font-size: 10.5px; opacity: .75; }
+.doar-tool--failed .doar-tool-result { color: #d04437; }
+.doar-tool--ok .doar-tool-result { color: #1e9e6b; }
+.doar-tool-date, .doar-tool-output { display: flex; flex-direction: column; }
+.doar-empty { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; color: var(--dsh-text-secondary, inherit); }
+.doar-empty p { margin: 0; line-height: 1.5; }
+.doar-last-outcome summary { cursor: pointer; font-size: 12px; }
+.doar-last-outcome pre { margin: 6px 0 0; padding: 8px 10px; border-radius: 7px; background: rgba(127, 127, 127, .08); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 280px; overflow: auto; font-size: 12px; }
+.doar-banner { padding: 8px 12px; border-radius: 7px; font-size: 12.5px; }

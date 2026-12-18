@@ -1,6 +1,7 @@
 /** Host half of oar-orchestrator: DSH's Leader over local Codex / Claude Code via OAR. */
 import type { Context, Volatile } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
+import { dshPath } from '@deepseek-ai/dsh-home-paths'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 // Type-only imports bring service/event declarations into this Context.
 import type {} from '@deepseek-ai/dsh-agent'
@@ -16,6 +17,7 @@ import { OarRuntimeRemote } from './remote.ts'
 import type { OarInstallation, OarPort } from './oar/types.ts'
 import { openDomainStore, type StorageDomainFacility } from './store.ts'
 import { createStartTool } from './tools.ts'
+import { TranscriptLog } from './transcript.ts'
 import { makePolicy } from './state.ts'
 import type { ClaudePermissionMode, CodexPermissionMode, PolicySnapshot, RuntimeId } from './types.ts'
 
@@ -74,18 +76,25 @@ function runtimeEnabled(runtime: RuntimeId, config: Config): boolean {
 }
 
 export async function apply(ctx: Context, config: Config): Promise<void> {
-  await applyWithDeps(ctx, config)
+  const transcripts = new TranscriptLog(dshPath('state', 'oar-orchestrator', 'transcripts'))
+  await applyWithDeps(ctx, config, { transcripts })
 }
 
 /** Test seam: the same plugin with an injected OarPort instead of real CLIs. */
-export async function applyWithDeps(ctx: Context, config: Config, deps: { readonly port?: OarPort } = {}): Promise<void> {
+export async function applyWithDeps(ctx: Context, config: Config, deps: {
+  readonly port?: OarPort
+  readonly transcripts?: TranscriptLog
+} = {}): Promise<void> {
   const facility = ctx.get('storageDomain') as StorageDomainFacility | undefined
   if (facility === undefined) {
     throw new Error(`${PREFIX} storageDomain service is unavailable; cannot open subagent_external`)
   }
   const store = await openDomainStore(facility)
   const port = deps.port ?? new OarRuntimePort()
-  const engine = new OrchestratorEngine({ ctx, store, port })
+  const engine = new OrchestratorEngine({
+    ctx, store, port,
+    ...(deps.transcripts === undefined ? {} : { transcripts: deps.transcripts }),
+  })
   ctx.provide('oarOrchestrator', engine)
   await engine.init()
 

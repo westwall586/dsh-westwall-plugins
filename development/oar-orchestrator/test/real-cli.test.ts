@@ -1,5 +1,5 @@
-/** Opt-in end-to-end through the real OAR runtime and the local Codex CLI. */
-import test from 'node:test'
+/** Opt-in end-to-end through the real OAR runtime and the local Codex / Claude Code CLI. */
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -27,7 +27,19 @@ class TestSessionQuery extends (SessionQueryEngine as unknown as new (ctx: Conte
   override async searchEvents(): Promise<never> { throw new Error('unused') }
 }
 
-test('real Codex CLI: start, settle notice, then continue the same native session', { skip: !RUN, timeout: 180_000 }, async (t) => {
+type RealRuntime = 'codex' | 'claude'
+
+/**
+ * Start an external agent through the plugin's real OAR port and local CLI,
+ * wait for the completed notice, then continue the same native session.
+ */
+async function realCliRoundTrip(t: TestContext, runtime: RealRuntime): Promise<void> {
+  const startToolName = runtime === 'codex' ? 'subagent_oar_codex' : 'subagent_oar_claude_code'
+  const handleName = runtime === 'codex' ? 'codex-1' : 'claude-1'
+  const config = runtime === 'codex'
+    ? { codexEnabled: true, codexPermission: 'inherit', claudeEnabled: false, claudePermission: 'dontAsk' }
+    : { codexEnabled: false, codexPermission: 'inherit', claudeEnabled: true, claudePermission: 'dontAsk' }
+
   const dir = await mkdtemp(join(tmpdir(), 'dsh-oar-real-'))
   const ctx = new Context()
   t.after(async () => { try { await ctx.fiber.dispose() } finally { await rm(dir, { recursive: true, force: true }) } })
@@ -47,15 +59,15 @@ test('real Codex CLI: start, settle notice, then continue the same native sessio
     inject: ['tools', 'agents', 'subagents', 'systemPrompt', 'workingDirectory', 'storageDomain'],
     apply: (pluginCtx: Context, config: never) => applyWithDeps(pluginCtx, config),
   }
-  await ctx.plugin(plugin as never, { codexEnabled: true, codexPermission: 'inherit', claudeEnabled: false, claudePermission: 'dontAsk' } as never)
+  await ctx.plugin(plugin as never, config as never)
   const root: Agent = await harness.create(brandString<SessionId>(randomUUID()), { provider: 'mock', model: 'mock' }, { cwd: dir })
 
   adapter.push(
-    toolCallResponse([{ id: 'c1', name: 'subagent_oar_codex', args: { description: 'say pong', prompt: 'Reply with exactly the word: pong' } }]),
+    toolCallResponse([{ id: 'c1', name: startToolName, args: { description: 'say pong', prompt: 'Reply with exactly the word: pong' } }]),
     textResponse('started'),
     textResponse('seen notice'),
   )
-  await send(root, 'start an external codex agent')
+  await send(root, `start an external ${runtime} agent`)
   const engine = ctx.oarOrchestrator!
   await waitFor(() => engine.allRecords()[0]?.phase === 'idle', 170_000)
   const first = engine.allRecords()[0]!
@@ -71,7 +83,7 @@ test('real Codex CLI: start, settle notice, then continue the same native sessio
 
   adapter.push(textResponse('seen second notice'))
   const sendTool = ctx.tools.get('send_message', root)!
-  const sent = await sendTool.execute({ agent: 'codex-1', message: 'Reply with exactly the word: ping' }, {
+  const sent = await sendTool.execute({ agent: handleName, message: 'Reply with exactly the word: ping' }, {
     agent: root, signal: new AbortController().signal, callId: 'c2',
   } as never) as { messageId: string }
   assert.equal(typeof sent.messageId, 'string')
@@ -80,4 +92,12 @@ test('real Codex CLI: start, settle notice, then continue the same native sessio
   assert.equal(second.lastOutcome?.stopReason, 'completed')
   assert.match(second.lastOutcome?.text ?? '', /ping/i)
   assert.equal(second.nativeSessionId, first.nativeSessionId)
+}
+
+test('real Codex CLI: start, settle notice, then continue the same native session', { skip: !RUN, timeout: 180_000 }, async (t) => {
+  await realCliRoundTrip(t, 'codex')
+})
+
+test('real Claude Code CLI: start, settle notice, then continue the same native session', { skip: !RUN, timeout: 180_000 }, async (t) => {
+  await realCliRoundTrip(t, 'claude')
 })

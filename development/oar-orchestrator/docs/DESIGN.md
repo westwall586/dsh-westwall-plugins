@@ -50,6 +50,8 @@
 - `test/ptc.test.ts`：真实 PTC root（fake PtcRuntime）下 `getAll` 只有 `run_code`、控制工具作为 `tools.*` 绑定下一步可用。
 - `test/settings.test.ts`：启用开关与探测状态对启动工具的影响。
 
+- `test/real-cli.test.ts`：默认跳过。设 `OAR_REAL_CLI=1` 后，用真实 OAR 与真实 Codex / Claude Code CLI 各跑一遍启动、完成通知、`send_message` 续接同一原生会话。
+
 按主笔记的测试分层，真实 Codex/Claude 的 CLI 验收是人工/显式层；默认 `pnpm test` 不调用真实模型或 CLI。
 
 ## 已知限制（与主笔记一致）

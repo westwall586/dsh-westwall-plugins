@@ -118,7 +118,7 @@ export function ProfileFormDialog({ mode, profile, api, sources, text, onClose, 
     setError(null)
     if (next && dshHome.trim() === '') {
       const profileName = editing ? profile.name : name.trim()
-      if (profileName !== '') setDshHome(`~/.dsh-web-profiles/${profileName}`)
+      if (profileName !== '') setDshHome(`~/.dsh-${profileName}`)
     }
   }
 

@@ -49,7 +49,7 @@ export interface ControllerOptions {
   isPortListening?: (port: number, host: string) => Promise<boolean>
   isPortBindable?: (port: number, host: string) => Promise<boolean>
   listAddresses?: () => LocalAddress[]
-  /** Parent directory for the default isolated DSH_HOME (homedir/.dsh-web-profiles). */
+  /** User home directory for the default isolated DSH_HOME (<root>/.dsh-<profile>). */
   dataHomeRoot?: string
 }
 
@@ -110,7 +110,7 @@ export class WebProfilesController {
     this.listen = options.isPortListening ?? ((port, host) => isPortListening(port, host))
     this.bindable = options.isPortBindable ?? ((port, host) => isPortBindable(port, host))
     this.listAddresses = options.listAddresses ?? (() => listLocalAddresses())
-    this.dataHomeRoot = options.dataHomeRoot ?? join(homedir(), '.dsh-web-profiles')
+    this.dataHomeRoot = options.dataHomeRoot ?? homedir()
   }
 
   private hostAvailable(host: string): boolean {
@@ -313,7 +313,7 @@ export class WebProfilesController {
     const pathRaw = raw.path
     const dshHome = pathRaw === undefined || pathRaw === null
       || (typeof pathRaw === 'string' && pathRaw.trim() === '')
-      ? join(this.dataHomeRoot, name)
+      ? join(this.dataHomeRoot, `.dsh-${name}`)
       : normalizeDshHome(pathRaw)
     const fromRaw = raw.definitionFrom
     if (fromRaw !== undefined && fromRaw !== null && typeof fromRaw !== 'string') {

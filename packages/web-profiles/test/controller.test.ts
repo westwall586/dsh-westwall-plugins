@@ -482,7 +482,7 @@ test('an isolated DSH_HOME is seeded from the chosen Web profile and used by the
     const sourceDir = join(home, 'profiles', 'web')
     await writeFile(join(sourceDir, 'seed-marker.txt'), 'from-web')
     const report = join(home, 'child-report.json')
-    const dataHome = join(dataRoot, 'demo')
+    const dataHome = join(dataRoot, '.dsh-demo')
     controller = makeController(home, install, {
       dataHomeRoot: dataRoot,
       env: { ...process.env, FAKE_DSH_REPORT: report },
@@ -549,7 +549,7 @@ test('creating an isolated profile without a source seeds the official Web templ
     controller = makeController(home, install, { dataHomeRoot: dataRoot })
     await controller.list()
     const port = await controller.suggestPort()
-    const dataHome = join(dataRoot, 'fresh')
+    const dataHome = join(dataRoot, '.dsh-fresh')
     await controller.create({ name: 'fresh', port, description: '', dshHome: { mode: 'isolated' } })
     const created = (await controller.list()).profiles.find(item => item.name === 'fresh')!
     assert.deepEqual(created.dshHome, { path: dataHome, displayPath: dataHome, definitionFrom: null })
@@ -626,7 +626,7 @@ test('deleting a profile keeps its isolated DSH_HOME unless deleteDshHome is ask
     await addProfile(home, 'demo')
     controller = makeController(home, install, { dataHomeRoot: dataRoot })
     const port = (await controller.list()).profiles[0]!.port
-    const dataHome = join(dataRoot, 'demo')
+    const dataHome = join(dataRoot, '.dsh-demo')
     await controller.update({ name: 'demo', port, description: '', dshHome: { mode: 'isolated' } })
     await controller.start('demo')
     await waitFor(async () => (await controller!.list()).profiles[0]!.state.kind === 'running', 6000)
@@ -662,7 +662,7 @@ test('the copied command carries the isolated DSH_HOME and provisions the defini
     const install = await makeFakeInstall(home)
     await addProfile(home, 'demo')
     const report = join(home, 'child-report.json')
-    const dataHome = join(dataRoot, 'demo')
+    const dataHome = join(dataRoot, '.dsh-demo')
     const controller = makeController(home, install, {
       dataHomeRoot: dataRoot,
       env: { ...process.env, FAKE_DSH_REPORT: report },

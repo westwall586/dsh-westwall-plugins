@@ -99,7 +99,7 @@
   "form.isolation.isolated": "独立 DSH_HOME",
   "form.isolation.sharedHint": "会话、工作区、登录和设置与其他 Profile 共用同一个 DSH_HOME。",
   "form.isolation.isolatedHint": "这个 Profile 使用独立的 DSH_HOME，会话、工作区、登录和设置与其他 Profile 分开。",
-  "form.isolation.dshHomePlaceholder": "~/.dsh-web-profiles/<英文名>",
+  "form.isolation.dshHomePlaceholder": "~/.dsh-<英文名>",
   "form.isolation.dshHomeHint": "留空使用默认目录。也可以填绝对路径或 ~/ 开头的路径。",
   "form.isolation.definitionTemplate": "官方 Web 模板",
   "form.isolation.definitionMissing": "当前不可用",

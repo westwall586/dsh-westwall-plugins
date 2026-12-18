@@ -57,7 +57,7 @@
 
 ### 数据隔离（独立 DSH_HOME）
 
-DSH 的 profile 只隔离插件组合：同一 `$DSH_HOME` 下的 profile 共用会话、工作区、登录和设置。要在 Web Profiles 里给一个 Web profile 完全独立的数据，在新建或编辑对话框的「数据隔离」选择「独立 DSH_HOME」并填写目录；留空时用 `~/.dsh-web-profiles/<英文名>`。列表的 DSH_HOME 列会显示「共享」或这个目录。
+DSH 的 profile 只隔离插件组合：同一 `$DSH_HOME` 下的 profile 共用会话、工作区、登录和设置。要在 Web Profiles 里给一个 Web profile 完全独立的数据，在新建或编辑对话框的「数据隔离」选择「独立 DSH_HOME」并填写目录；留空时用 `~/.dsh-<英文名>`。列表的 DSH_HOME 列会显示「共享」或这个目录。
 
 - 只有这个 profile 的 DSH 子进程使用独立目录，Web Profiles 自己的配置、锁、运行记录和日志仍在共享 `$DSH_HOME`。独立目录不能与共享 `$DSH_HOME` 重叠（不能是它，也不能位于其中），也不能与其他 profile 的独立目录重叠。
 - 首次启动（或首次复制启动命令）时，插件会在这个目录的 `profiles/<英文名>` 创建 profile 定义。默认「Profile 定义来源」是「官方 Web 模板」；也可以选择一个 Desktop 当前已有的 Web profile，复制它的插件和配置（`package.json`、`cordis.patch.yml`、`node_modules` 等）。目录里已有同名 profile 时直接使用，不覆盖，之后两边也不再同步。「复制命令」同样会带上这个目录。
@@ -90,7 +90,7 @@ DSH 的 profile 只隔离插件组合：同一 `$DSH_HOME` 下的 profile 共用
 | 「端口已被占用」或「被未托管进程占用」 | 先用占用端口的程序停掉，或在 ⋯ →「编辑」里换一个端口。直接运行的 `dsh --profile ...` 不归控制台管理。 |
 | 「心跳中断，端口仍被占用」 | Runner 可能已经退出，但 DSH 子进程仍在占用端口。先看日志；确认并结束占用端口的进程后点「重试启动」。控制台不会自动强杀。 |
 | 「登录地址不可用，请重新启动该 Profile」 | 该进程的登录地址文件缺失或校验失败。点第一格停止，再启动一次换新的登录地址。 |
-| 提示「独立 DSH_HOME 不能与共享 DSH_HOME 重叠」或「不能与 Profile…的独立目录重叠」 | 换一个不与共享 home、其他独立目录重叠的目录。默认目录是 `~/.dsh-web-profiles/<英文名>`。 |
+| 提示「独立 DSH_HOME 不能与共享 DSH_HOME 重叠」或「不能与 Profile…的独立目录重叠」 | 换一个不与共享 home、其他独立目录重叠的目录。默认目录是 `~/.dsh-<英文名>`。 |
 | 提示「Profile 定义来源…不存在或不是 Web Profile」 | 来源 profile 已被删除。编辑该 profile，重新选择来源或「官方 Web 模板」后启动。 |
 | 开启独立 DSH_HOME 后看不到原来的会话，要求重新登录 | 新的 DSH_HOME 从空数据开始，这是预期行为。原有数据仍在共享 `$DSH_HOME`；切回「与 Desktop 共用」可以再看到它。 |
 | 启动提示「DSH_HOME 中没有 Profile…的定义」 | 独立目录里的 profile 定义被删除了。停止后在面板点「启动」或重新复制命令，会按当前来源重新创建。 |

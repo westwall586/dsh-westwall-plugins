@@ -72,7 +72,7 @@ export class WebProfilesController {
         this.listen = options.isPortListening ?? ((port, host) => isPortListening(port, host));
         this.bindable = options.isPortBindable ?? ((port, host) => isPortBindable(port, host));
         this.listAddresses = options.listAddresses ?? (() => listLocalAddresses());
-        this.dataHomeRoot = options.dataHomeRoot ?? join(homedir(), '.dsh-web-profiles');
+        this.dataHomeRoot = options.dataHomeRoot ?? homedir();
     }
     hostAvailable(host) {
         return host === LOOPBACK_HOST || this.listAddresses().some(entry => entry.address === host);
@@ -275,7 +275,7 @@ export class WebProfilesController {
         const pathRaw = raw.path;
         const dshHome = pathRaw === undefined || pathRaw === null
             || (typeof pathRaw === 'string' && pathRaw.trim() === '')
-            ? join(this.dataHomeRoot, name)
+            ? join(this.dataHomeRoot, `.dsh-${name}`)
             : normalizeDshHome(pathRaw);
         const fromRaw = raw.definitionFrom;
         if (fromRaw !== undefined && fromRaw !== null && typeof fromRaw !== 'string') {

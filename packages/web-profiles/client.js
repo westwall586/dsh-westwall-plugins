@@ -135,7 +135,7 @@ var DshWebProfilesClient = (() => {
     "form.isolation.isolated": "Dedicated DSH_HOME",
     "form.isolation.sharedHint": "Sessions, workspaces, sign-in, and settings are shared with other profiles in the same DSH_HOME.",
     "form.isolation.isolatedHint": "This profile uses its own DSH_HOME. Its sessions, workspaces, sign-in, and settings stay separate from other profiles.",
-    "form.isolation.dshHomePlaceholder": "~/.dsh-web-profiles/<name>",
+    "form.isolation.dshHomePlaceholder": "~/.dsh-<name>",
     "form.isolation.dshHomeHint": "Leave empty for the default directory. Absolute paths and paths starting with ~/ are accepted.",
     "form.isolation.definitionTemplate": "Official Web template",
     "form.isolation.definitionMissing": "unavailable now",
@@ -266,7 +266,7 @@ var DshWebProfilesClient = (() => {
     "form.isolation.isolated": "独立 DSH_HOME",
     "form.isolation.sharedHint": "会话、工作区、登录和设置与其他 Profile 共用同一个 DSH_HOME。",
     "form.isolation.isolatedHint": "这个 Profile 使用独立的 DSH_HOME，会话、工作区、登录和设置与其他 Profile 分开。",
-    "form.isolation.dshHomePlaceholder": "~/.dsh-web-profiles/<英文名>",
+    "form.isolation.dshHomePlaceholder": "~/.dsh-<英文名>",
     "form.isolation.dshHomeHint": "留空使用默认目录。也可以填绝对路径或 ~/ 开头的路径。",
     "form.isolation.definitionTemplate": "官方 Web 模板",
     "form.isolation.definitionMissing": "当前不可用",
@@ -1432,7 +1432,7 @@ var DshWebProfilesClient = (() => {
       setError(null);
       if (next && dshHome.trim() === "") {
         const profileName = editing ? profile.name : name.trim();
-        if (profileName !== "") setDshHome(`~/.dsh-web-profiles/${profileName}`);
+        if (profileName !== "") setDshHome(`~/.dsh-${profileName}`);
       }
     }
     async function handleSubmit(event) {

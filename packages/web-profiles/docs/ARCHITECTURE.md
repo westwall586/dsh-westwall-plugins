@@ -66,7 +66,7 @@
 
 状态目录、锁目录、运行目录由 Runner 以 0700 创建/校正。日志里的 `token=` 值和已捕获的 token 字面量都替换为 `••••`；复制到终端的也是脱敏后的行。
 
-独立 DSH_HOME 是别的目录树：控制面只写其中的 `profiles/<name>`（首次种子复制），DSH 子进程自己写 `sessions/`、`storages/`、状态和缓存。默认目录是 `~/.dsh-web-profiles/<name>`。独立 home 不能与共享 home 或另一个 profile 的独立 home 重叠（相等、包含或位于其中都算重叠）；比较前用 `canonicalizePath()` 解析已存在部分的符号链接。
+独立 DSH_HOME 是别的目录树：控制面只写其中的 `profiles/<name>`（首次种子复制），DSH 子进程自己写 `sessions/`、`storages/`、状态和缓存。默认目录是 `~/.dsh-<name>`。独立 home 不能与共享 home 或另一个 profile 的独立 home 重叠（相等、包含或位于其中都算重叠）；比较前用 `canonicalizePath()` 解析已存在部分的符号链接。
 
 ## 创建与删除
 

@@ -99,7 +99,7 @@
   "form.isolation.isolated": "Dedicated DSH_HOME",
   "form.isolation.sharedHint": "Sessions, workspaces, sign-in, and settings are shared with other profiles in the same DSH_HOME.",
   "form.isolation.isolatedHint": "This profile uses its own DSH_HOME. Its sessions, workspaces, sign-in, and settings stay separate from other profiles.",
-  "form.isolation.dshHomePlaceholder": "~/.dsh-web-profiles/<name>",
+  "form.isolation.dshHomePlaceholder": "~/.dsh-<name>",
   "form.isolation.dshHomeHint": "Leave empty for the default directory. Absolute paths and paths starting with ~/ are accepted.",
   "form.isolation.definitionTemplate": "Official Web template",
   "form.isolation.definitionMissing": "unavailable now",

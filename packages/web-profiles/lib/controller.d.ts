@@ -13,7 +13,7 @@ export interface ControllerOptions {
     isPortListening?: (port: number, host: string) => Promise<boolean>;
     isPortBindable?: (port: number, host: string) => Promise<boolean>;
     listAddresses?: () => LocalAddress[];
-    /** Parent directory for the default isolated DSH_HOME (homedir/.dsh-web-profiles). */
+    /** User home directory for the default isolated DSH_HOME (<root>/.dsh-<profile>). */
     dataHomeRoot?: string;
 }
 export declare class WebProfilesController {
